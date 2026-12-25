@@ -652,7 +652,7 @@ try {
 
     await step("burst: a third message while two wait joins the waiting request, not silence (#26353)", async () => {
       clearQueue(agents, mailbox);
-      const sent = platform.sent.length;
+      const sent = platform.textsToOwner().length;
       platform.text("wamid.busy-1", "first quick message");
       platform.text("wamid.busy-2", "second quick message");
       await until(

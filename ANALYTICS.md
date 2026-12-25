@@ -246,7 +246,7 @@ queue: an event that fails to send is dropped. Each extension event and property
 | `live_activity_action` | Are iPhone Live Activities and Android Live Updates used? | Mobile. `action` is `started` or `ended`. A Live Activity left from an earlier launch that the app ends also sends `ended` |
 | `usage_viewed` | Is the Usage view used? | Desktop and mobile. `scope` is `agent` or `server`. Desktop adds `range` (`7d`, `30d`, `90d`, `1y`) and `filtered` (an agent filter that the user selected); each change of these sends again |
 | `analytics_preference_changed` | How many users turn product analytics off? | Desktop, web, mobile and extension. `enabled: false`, sent once before tracking stops. Turning analytics on sends nothing |
-| `screen_view` | Which public website routes and articles are viewed in a session? | One safe view for `/`, `/join`, `/contact`, `/teams`, `/pricing`, `/download`, a `/download/<os>` page, a collection index, or a published article path, with allowlisted campaign tags and no hash |
+| `screen_view` | Which public website routes and articles are viewed in a session? | One safe view for `/`, `/join`, `/contact`, `/teams`, `/pricing`, `/changelog`, `/credits`, `/download`, a `/download/<os>` page, a marketplace tab, a `/plugins/<slug>` page, `/agents` (each shared agent page, without its ID), a collection index, or a published article path. Before the release with this list, the changelog, credits, plugin and shared agent pages reported `/`. Each view goes with allowlisted campaign tags and no hash |
 | `landing_viewed` | How much qualified landing traffic arrives? | Non-automation production page view |
 | `landing_download_clicked` | Which safe channel/placement drives downloads? | Allowlisted download link clicked. From the release with the Chrome extension card, the Chrome Web Store link reports `platform: chrome` |
 | `landing_link_clicked` | Which public resources are useful? | Allowlisted public link clicked. From the release with the download pages, the Download link in the content-page header reports `destination: download_page`, not `download_section`. From the release with the contact form, `destination: contact` is a Contact link to `/contact`, and the X link reports `destination: x`. Before, both reported `contact` and opened X. From the release with the OpenBot for Teams section, its Contact us button reports `placement: teams_section`. From the release with the For Teams page, a link to `/teams` reports `destination: teams`, and a link inside that page reports `placement: teams_page`. From the release with the pricing page, a link to `/pricing` reports `destination: pricing`, and a link inside that page reports `placement: pricing_page` |
@@ -294,8 +294,10 @@ reported only as its registrable domain), referrers, user-authored names such as
 routine or skill name, file names, local paths, commands, credentials and API tokens, invitation
 values, raw errors, or local identifiers. Model token counts are numbers, not credentials or
 identifiers, and can be sent.
-Website events use only the fixed paths `/`, `/join`, `/news`, and `/guides`, or the
-path of an article published in `src/lib/news.ts` or `src/lib/guides.ts`. Article slugs are an
+Website events use only the fixed paths of `FIXED_SCREEN_PATHS` in `apps/auth-api/src/lib/analytics.ts`, the
+path of a plugin page (`/plugins/<slug>`, a slug of the plugin catalog; the account service drops a first
+touch with an unknown slug), or the path of an article published in `src/lib/news.ts` or
+`src/lib/guides.ts`. A shared agent page reports `/agents`, never the ID of the agent. Article slugs are an
 editor-authored closed set, not visitor input: `safeScreenPath` and the `slug` property check look
 the slug up in those registries, and a path or slug that is not there reports `/` or is dropped
 rather than passed through. Paths are followed by the allowlisted campaign tags `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, and

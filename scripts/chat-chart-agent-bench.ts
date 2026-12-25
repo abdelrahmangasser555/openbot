@@ -211,6 +211,7 @@ const { values } = parseArgs({
     concurrency: { type: "string", default: "4" },
   },
 });
+if (Boolean(values.replace) !== Boolean(values.with)) throw new Error("Use --replace and --with together.");
 
 const provider = values.provider ?? (values.model?.startsWith("gpt-") ? "codex" : "claude");
 if (provider !== "codex" && provider !== "claude") throw new Error("Use --provider=codex or --provider=claude.");

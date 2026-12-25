@@ -43,8 +43,8 @@ const rendererQaLoop = [
 export function surfacesForFiles(files: string[]): VerificationSurface[] {
   const surfaces = new Set<VerificationSurface>();
   for (const file of files) {
-    if (file.startsWith("src/renderer/")) surfaces.add("renderer");
-    if (file.startsWith("src/main/") || file.startsWith("src/backend/") || file.startsWith("scripts/")) {
+    if (file.startsWith("src/renderer/") || file.startsWith("packages/ui/")) surfaces.add("renderer");
+    if (["src/main/", "src/backend/", "src/preload/", "scripts/"].some((prefix) => file.startsWith(prefix))) {
       surfaces.add("desktop");
     }
     if (file.startsWith("apps/mobile/")) surfaces.add("mobile");

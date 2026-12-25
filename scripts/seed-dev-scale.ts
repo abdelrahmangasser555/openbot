@@ -497,7 +497,7 @@ const SCALED_SCHEDULES: readonly RoutineSchedule[] = [
   { kind: "daily", time: "18:45" },
   { kind: "monthly", day: 12, time: "11:00" },
 ];
-const SCALED_RUN_HISTORY = 6;
+export const SCALED_RUN_HISTORY = 6;
 const SCALED_RUN_STATUSES = ["succeeded", "succeeded", "failed", "succeeded", "cancelled", "succeeded"] as const;
 
 function scaledSchedule(index: number): RoutineSchedule {

@@ -88,13 +88,13 @@ class SignalProxy {
   readonly #server;
   #blocked = false;
 
-  constructor(signalPort: () => number, localAddress: string) {
+  constructor(signalPort: () => number, clientAddress: string) {
     this.#server = createNetServer((downstream) => {
       if (this.#blocked) {
         downstream.destroy();
         return;
       }
-      const upstream = connect({ host: "127.0.0.1", port: signalPort(), localAddress });
+      const upstream = connect({ host: "127.0.0.1", port: signalPort() });
       this.#pairs.add(downstream);
       this.#pairs.add(upstream);
       const end = () => {
@@ -103,7 +103,18 @@ class SignalProxy {
         this.#pairs.delete(downstream);
         this.#pairs.delete(upstream);
       };
-      downstream.pipe(upstream);
+      let head = Buffer.alloc(0);
+      const forwardHead = (chunk: Buffer) => {
+        head = Buffer.concat([head, chunk]);
+        const requestLineEnd = head.indexOf("\r\n");
+        if (requestLineEnd < 0) return;
+        downstream.off("data", forwardHead);
+        upstream.write(head.subarray(0, requestLineEnd));
+        upstream.write(`\r\nX-Forwarded-For: ${clientAddress}`);
+        upstream.write(head.subarray(requestLineEnd));
+        downstream.pipe(upstream);
+      };
+      downstream.on("data", forwardHead);
       upstream.pipe(downstream);
       downstream.on("error", end).on("close", end);
       upstream.on("error", end).on("close", end);
@@ -176,6 +187,7 @@ async function startSignal(): Promise<void> {
       REMOTE_SIGNAL_PORT: String(signalPort),
       REMOTE_HEALTH_PORT: String(healthPort),
       REMOTE_TLS_DISABLED: "true",
+      REMOTE_TRUST_PROXY: "true",
       REMOTE_TICKET_PUBLIC_KEYS: JSON.stringify({ keys: [publicJwk] }),
       REMOTE_CONTROL_PLANE_URL: `http://127.0.0.1:${controlPlanePort}`,
       REMOTE_SESSION_SECRET: SESSION_SECRET,

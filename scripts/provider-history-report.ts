@@ -384,8 +384,8 @@ function parseOptions(argv: readonly string[]): Options {
     const argument = argv[index];
     if (argument === "--total-bytes") {
       const value = Number(argv[++index]);
-      if (!Number.isSafeInteger(value) || value < BYTES_PER_MIB)
-        throw new Error("--total-bytes must be at least 1 MiB.");
+      if (!Number.isSafeInteger(value) || value <= PER_MESSAGE_BYTES_LIMIT)
+        throw new Error("--total-bytes must be more than 256 MiB.");
       totalBytes = value;
     } else if (argument === "--output") {
       const value = argv[++index];

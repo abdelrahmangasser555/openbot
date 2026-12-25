@@ -205,7 +205,7 @@ async function runCodex(dir: string, events: Event[], steered: { at: number }): 
         events.push({ at: Date.now(), kind: "tool", detail: (getString(item, "command") ?? "").slice(0, 200) });
       if (method === "item/completed" && type === "agentMessage" && text)
         events.push({ at: Date.now(), kind: "text", detail: text });
-      if (method === "turn/completed") finish();
+      if (method === "turn/completed" && getString(params, "threadId") === threadId) finish();
     });
     const started = await client.request("turn/start", { threadId, input: [{ type: "text", text: TASK }] });
     const turnId = getString(getRecord(started, "turn"), "id") ?? "";

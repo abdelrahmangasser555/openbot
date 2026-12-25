@@ -151,6 +151,8 @@ function fakeGh(args: readonly string[]): never {
 
   if (endpoint === "graphql") {
     const query = fieldValue(args, "query") ?? "";
+    if (query.includes("minimizeComment") && booleanAt(state, "commentGone") === true)
+      fail("GraphQL: Could not resolve to a node with the global id of 'IC_attack' (minimizeComment)");
     if (query.includes("minimizeComment"))
       respond({ data: { minimizeComment: { minimizedComment: { isMinimized: true } } } });
     if (query.includes("deleteDiscussionComment") && booleanAt(state, "commentGone") === true)
@@ -369,6 +371,13 @@ async function main(): Promise<void> {
         writes(newcomer.calls).length === 1 &&
         hides(newcomer.calls),
       newcomer,
+    );
+
+    const goneNewcomer = run(issueEvent(LEGIT), { commentGone: true });
+    check(
+      "a clean comment that is already deleted does not fail the run",
+      goneNewcomer.status === 0 && goneNewcomer.decision.result === "hidden" && hides(goneNewcomer.calls),
+      goneNewcomer,
     );
 
     const boundary = run(issueEvent(LEGIT), { accounts: { "fresh-account": daysAgo(60) } });

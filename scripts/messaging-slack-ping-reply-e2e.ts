@@ -424,7 +424,7 @@ try {
         return send({ ok: false, error: "ratelimited" });
       }
       const oldest = Number(params.get("oldest") ?? "0");
-      const latest = Number(params.get("latest"));
+      const latest = Number(params.get("latest") ?? "Infinity");
       const range = thread.filter(
         (message) => message.ts !== root && Number(message.ts) > oldest && Number(message.ts) < latest,
       );
@@ -456,7 +456,13 @@ try {
       limitedAfterFirstPage = true;
       const limited = await read(null);
       assert.deepEqual([limited[0], limited.at(-1)], ["message 0", "message 200"]);
-      return { requests, first: all[0], newest: all.at(-1), withRateLimit: limited.at(-1) };
+      const cut = await runCauseEffect(slack.recent(CHANNEL, root, 30));
+      assert.match(cut.note ?? "", /newer messages are missing/u);
+      limitedAfterFirstPage = false;
+      const whole = await runCauseEffect(slack.recent(CHANNEL, root, 30));
+      assert.equal(whole.note, undefined);
+      assert.equal(whole.messages.at(-1)?.text, "message 450");
+      return { requests, first: all[0], newest: all.at(-1), withRateLimit: limited.at(-1), cutNote: cut.note };
     } finally {
       server.close();
     }

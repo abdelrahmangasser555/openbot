@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { dirname, join, parse, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -108,7 +108,8 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
   const version = catalogVersionNumber(spec.catalogVersion);
   const license = await readFile(join(sourceRoot, "licenses", "APACHE-2.0.txt"), "utf8");
   const openbotLicense = await readFile(join(projectRoot, "LICENSE"), "utf8");
-  const staging = await mkdtemp(join(tmpdir(), "openbot-production-catalog-"));
+  await mkdir(dirname(output), { recursive: true });
+  const staging = await mkdtemp(join(dirname(output), ".openbot-production-catalog-"));
 
   try {
     const skillOutput = join(staging, "skills");
@@ -711,7 +712,6 @@ function validateOutputTarget(output: string): void {
 }
 
 async function publishStaging(staging: string, output: string): Promise<void> {
-  await mkdir(dirname(output), { recursive: true });
   if (!(await pathExists(output))) {
     await rename(staging, output);
     return;

@@ -2,8 +2,9 @@ import { execFileSync, fork } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { joinTranscriptText } from "@openbot/contracts/transcript-text";
 import { createOpenBotLogger } from "@openbot/logging";
-import { joinTranscriptText, liveSegmentEnd } from "@openbot/ui/voice-segments";
+import { liveSegmentEnd } from "@openbot/ui/voice-segments";
 import {
   TRANSCRIPTION_SESSION_CONFIGS,
   transcriptionHostThreads,

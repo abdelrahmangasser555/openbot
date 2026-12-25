@@ -546,6 +546,52 @@ try {
     return { duplicateTag: duplicate.status, builtinDelete: builtin.status, missingTag: missing.status };
   });
 
+  await step("a split or moved plan payment does not skip the next periods", async () => {
+    const buyerId = await applied(ownerToken, {
+      kind: "customer-create",
+      customer: { name: "Split Buyer", currency: "EUR" },
+    });
+    assert.ok(buyerId, "The new customer has no id.");
+    await applied(ownerToken, {
+      kind: "plan-create",
+      plan: { customerId: buyerId, name: "Monthly", amountMinor: 3_000, every: "month", startsOn: "2026-01-10" },
+    });
+    const open = async () =>
+      (await ok(CRM_ROUTES.payments, ownerToken, { state: "open", customerId: buyerId }, decodeRemoteCrmPaymentPage))
+        .payments;
+    const pay = async () =>
+      applied(ownerToken, {
+        kind: "payment-paid",
+        paymentIds: (await open()).map((payment) => payment.id),
+        paidAt: "2026-03-12T09:00:00.000Z",
+      });
+    await applied(ownerToken, {
+      kind: "payment-split",
+      paymentId: (await open())[0]?.id ?? "",
+      parts: ["2026-01-10", "2026-02-09", "2026-03-11"].map((dueOn) => ({ amountMinor: 1_000, dueOn })),
+    });
+    assert.equal((await open()).length, 3);
+    await pay();
+    const afterSplit = await open();
+    assert.deepEqual(
+      afterSplit.map((payment) => payment.dueOn),
+      ["2026-02-10"],
+    );
+    await applied(ownerToken, {
+      kind: "payment-update",
+      paymentId: afterSplit[0]?.id ?? "",
+      patch: { dueOn: "2026-04-20" },
+    });
+    await pay();
+    const afterMove = await open();
+    assert.deepEqual(
+      afterMove.map((payment) => payment.dueOn),
+      ["2026-03-10"],
+    );
+    await applied(ownerToken, { kind: "customer-delete", customerId: buyerId });
+    return { afterSplit: afterSplit[0]?.dueOn, afterMove: afterMove[0]?.dueOn };
+  });
+
   await step("private fields and agent access: the owner sets both", async () => {
     const agent = await runCauseEffect(
       current().agents.createAgentProfile({
@@ -567,6 +613,14 @@ try {
     const text = JSON.stringify(read);
     for (const key of ['"open"', '"late"', '"paid"', '"amount"'])
       assert.ok(!text.includes(key), `The agent read ${key}: ${text}`);
+    const [open] = (
+      await ok(CRM_ROUTES.payments, ownerToken, { state: "open", customerId }, decodeRemoteCrmPaymentPage)
+    ).payments;
+    assert.ok(open?.planId, "The customer has no open plan payment.");
+    await applied(ownerToken, { kind: "payment-update", paymentId: open.id, patch: { label: "Secret tier" } });
+    await applied(ownerToken, { kind: "private-fields", fields: ["plans"] });
+    const withoutPlans = JSON.stringify(await Effect.runPromise(current().crm.agentCustomer(agent.id, customerId)));
+    assert.ok(!withoutPlans.includes("Secret tier"), `The agent read a private plan label: ${withoutPlans}`);
     await applied(ownerToken, { kind: "private-fields", fields: ["notes", "phone"] });
     return { privateFields: overview.privateFields, agents: overview.agentIds.length, agentId: agent.id };
   });

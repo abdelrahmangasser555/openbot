@@ -80,6 +80,7 @@ export class InspectorClient {
   }
 
   send(method: string, params: DynamicRecord = {}): Promise<unknown> {
+    if (this.#socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error("The Node inspector closed."));
     const id = this.#nextId;
     this.#nextId += 1;
     return new Promise((resolve, reject) => {

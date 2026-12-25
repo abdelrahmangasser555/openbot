@@ -227,15 +227,19 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
     missingValue: parseChatChart("type: line\nday,Runs\n2026-11-01,3\n2026-11-02,n/a")?.rows[1]?.[1],
     spaceDate: parseChatChart("type: heatmap\nday,Runs\n2026-11-01 10:00,3")?.rows[0]?.[0] ?? null,
     wideHeatmap: parseChatChart("type: heatmap\nday,Runs\n0024-01-01,1\n2024-01-01,5"),
+    cyclicFlow: parseChatChart("type: sankey\nFrom,To,Runs\nA,B,3\nB,A,2"),
+    joinedFlow: parseChatChart("type: sankey\nFrom,To,Runs\nA,B,3\nA,C,2\nB,C,1")?.rows.length ?? 0,
   };
   check(
-    "number, missing value, date and date span edges parse safely",
+    "number, missing value, date, date span and flow cycle edges parse safely",
     edges.groupedThousands === 1200 &&
       edges.decimalComma === null &&
       edges.symbolOnly === null &&
       edges.missingValue === null &&
       edges.spaceDate === "2026-11-01T10:00" &&
-      edges.wideHeatmap === null,
+      edges.wideHeatmap === null &&
+      edges.cyclicFlow === null &&
+      edges.joinedFlow === 3,
     edges,
   );
   const agentForms = {

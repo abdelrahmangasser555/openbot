@@ -329,7 +329,8 @@ reads that place in the user's own chat or in a routine, for example a routine t
 chat each morning. It reads only a place that the list shows. A turn that answers an external chat,
 or a teammate's turn on a request from it, cannot read a different place: a person there is not the
 OpenBot user. Slack can limit it to one read a minute; it
-then fails at once, and the agent can try again. Discord gives the text only of messages that
+then fails at once, and the agent can try again. When Slack stops the read of a long thread before its
+end, the result has a note that newer messages are missing. Discord gives the text only of messages that
 mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives the messages
 that this computer saw in the last 90 days. A Telegram file has only its name until an agent asks for
 it: with `filesOf` and the ID of a message, the tool downloads the files of that message (up to 20 MB

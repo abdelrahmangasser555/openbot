@@ -243,6 +243,7 @@ const macApplications = join(root, "Applications");
 const macBundle = join(macApplications, "OpenBot.app");
 const windowsFolder = join(process.env.LOCALAPPDATA ?? "", "Programs", "OpenBot");
 const linuxAppImage = "/opt/OpenBot/OpenBot.AppImage";
+let linuxAppImageIsOurs = false;
 
 function executablePath(): string {
   if (target === "macos") return join(macBundle, "Contents", "MacOS", "OpenBot");
@@ -295,6 +296,7 @@ async function installPrevious(artifact: string): Promise<void> {
     throw new Error("/opt/OpenBot must exist and be writable, with the AppArmor profile installed.");
   });
   check(!existsSync(linuxAppImage), `${linuxAppImage} already exists. Use a computer with no OpenBot there.`);
+  linuxAppImageIsOurs = true;
   await copyFile(artifact, linuxAppImage);
   await chmod(linuxAppImage, 0o755);
 }
@@ -998,5 +1000,5 @@ try {
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true }).catch(() => undefined);
-  if (target === "linux" || target === "linux-arm64") await rm(linuxAppImage, { force: true }).catch(() => undefined);
+  if (linuxAppImageIsOurs) await rm(linuxAppImage, { force: true }).catch(() => undefined);
 }

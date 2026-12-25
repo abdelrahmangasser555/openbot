@@ -2197,8 +2197,9 @@ function agentRoutineOf(routine: OwnedRoutineRecord): Routine {
   return { ...fields, agentId: ownerId, trigger };
 }
 
-function routineChanges(input: UpdateRoutineInput | UpdateChannelRoutineInput) {
+function routineChanges(input: (UpdateRoutineInput | UpdateChannelRoutineInput) & { timezone?: string }) {
   return {
+    ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
     ...(input.name === undefined ? {} : { name: input.name }),
     ...(input.instruction === undefined ? {} : { instruction: input.instruction }),
     ...(input.active === undefined ? {} : { active: input.active }),
@@ -29632,6 +29633,24 @@ try {
         isDeepStrictEqual(onceIds(onceAfterOnce), ["routine-once", createdId]) &&
         errorIs(missing, 400, sourceText("error.backend.routineGone")),
       [summary(toDaily), summary(releasedAfterDaily), summary(backToOnce), summary(onceAfterOnce), summary(missing)],
+    );
+
+    const moved = await call("POST", ROUTINES_ONCE_ROUTES.update, {
+      token: adaToken,
+      ...v9,
+      json: {
+        owner: agentOwner,
+        id: createdId,
+        schedule: { kind: "once", date: "2026-12-06", time: "11:00" },
+        timezone: "America/New_York",
+      },
+    });
+    check(
+      "an update of a `once` routine with a time zone moves the routine to that zone, and an update without one keeps the zone",
+      moved.status === 200 &&
+        field(moved.body, "routine", "timezone") === "America/New_York" &&
+        field(backToOnce.body, "routine", "timezone") === field(created.body, "routine", "timezone"),
+      [summary(backToOnce), summary(moved)],
     );
 
     const channels = channelService;

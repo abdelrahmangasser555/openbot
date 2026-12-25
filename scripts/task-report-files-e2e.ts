@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import type { AgentEvent, AttachmentSummary, ConversationMessage } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
+import { AttachmentGateway } from "../src/backend/agent/attachment-gateway";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import type { OpenBotToolResponse } from "../src/backend/agent/routine-tools";
 import { AgentStore } from "../src/backend/agent-store";
@@ -218,6 +219,36 @@ try {
     store.createAgent({ name: "Lead", description: "Starts tasks", avatarSeed: "task-files", avatarHue: null }),
   );
   const mainThread = store.ensureThreadIdNow(agent.id);
+
+  await step("A generated file that OpenBot cannot save is a typed failure and leaves no message", async () => {
+    const gateway = new AttachmentGateway({
+      conversation,
+      mailbox,
+      sharedRoot: store.sharedRoot,
+      hooks: { emit: () => {}, emitError: () => {} },
+    });
+    const saved = await Effect.runPromise(
+      Effect.result(
+        gateway.addGeneratedMessage({
+          agentId: agent.id,
+          threadId: mainThread,
+          turnId: "unsaved-turn",
+          messageId: "unsaved-message",
+          file: { bytes: new TextEncoder().encode("unsaved"), name: "unsaved.txt", mimeType: "text/plain" },
+          text: "",
+          itemType: "agent_attachment",
+          eventType: "e2e.unsaved-file",
+          detail: () => {
+            throw new Error("The disk is full.");
+          },
+        }),
+      ),
+    );
+    assert.equal(saved._tag, "Failure", "The caller can handle the failure.");
+    const messages = conversation.ensureSnapshot(agent.id, mainThread).messages;
+    assert.ok(!messages.some((message) => message.id === "unsaved-message"), "The chat has no message for the file.");
+    return { result: saved._tag };
+  });
 
   await step("A task attaches 3 files: all go to the main chat, and the report has the note", async () => {
     const started = await startTask(agent.id, mainThread, "Three files");

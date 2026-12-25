@@ -361,9 +361,10 @@ function loadForms(): Form[] {
     });
 }
 
-function formSections(body: string): Map<string, string> {
+function formSections(form: Form, body: string): Map<string, string> {
   const sections = new Map<string, string>();
-  const parts = body.replace(/\r\n/g, "\n").split(/^### (.+)$/m);
+  const labels = form.fields.map((field) => RegExp.escape(field.label)).join("|");
+  const parts = body.replace(/\r\n/g, "\n").split(new RegExp(`^### (${labels})[ \\t]*$`, "mu"));
   for (let index = 1; index < parts.length; index += 2)
     sections.set(column(parts, index).trim(), column(parts, index + 1).trim());
   return sections;
@@ -403,8 +404,11 @@ function checkIssue(number: number): void {
   }
   addLabel(number, LABEL_EXTERNAL, labelList);
 
-  const sections = formSections(read(`repos/${repository}/issues/${number}`, '.body // ""'));
-  const results = loadForms().map((form) => ({ form, missing: missingAnswers(form, sections) }));
+  const body = read(`repos/${repository}/issues/${number}`, '.body // ""');
+  const results = loadForms().map((form) => {
+    const sections = formSections(form, body);
+    return { form, sections, missing: missingAnswers(form, sections) };
+  });
   const complete = results.find((result) => result.missing.length === 0);
   if (complete !== undefined) {
     record(false, "pass", `complete ${complete.form.file}`);
@@ -412,7 +416,7 @@ function checkIssue(number: number): void {
   }
 
   const best = results
-    .map((result) => ({ ...result, present: result.form.fields.filter((field) => sections.has(field.label)).length }))
+    .map((result) => ({ ...result, present: result.sections.size }))
     .sort((left, right) => right.present - left.present)[0];
   const reason =
     best === undefined || best.present === 0

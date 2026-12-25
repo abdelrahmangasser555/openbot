@@ -1622,14 +1622,14 @@ try {
 
   await check("A new process that gets the state after 8 s joins, and the old process stays linked", async () => {
     await stopRunningSlots();
-    const old = startSignal("L", healthA, healthB);
+    const old = startSignal("T", healthA, healthB);
     await waitReady(old);
     let joinAnswered = false;
     const proxy = await startSlowJoinProxy(slowJoinProxyPort, healthA, () => {
       joinAnswered = true;
     });
     const joinStarted = Date.now();
-    const next = startSignal("M", healthB, slowJoinProxyPort);
+    const next = startSignal("U", healthB, slowJoinProxyPort);
     const host = await newMember("host", "host-slow-join", "slow-join-host");
     try {
       let linkedDuringJoin = false;
@@ -1637,7 +1637,7 @@ try {
         linkedDuringJoin = await linkedStatus(healthA);
         if (!linkedDuringJoin) await new Promise((wake) => setTimeout(wake, 50));
       }
-      expect(linkedDuringJoin && !joinAnswered, "L did not link before the join answer reached M.");
+      expect(linkedDuringJoin && !joinAnswered, "T did not link before the join answer reached U.");
       await admit(host, host.firstTicket);
       const forwardAnswer = await fetch(`http://127.0.0.1:${healthB}/handoff/forward`, {
         method: "POST",
@@ -1645,16 +1645,16 @@ try {
         body: "{}",
       });
       await forwardAnswer.arrayBuffer();
-      expect(!joinAnswered, "The host was admitted after the join answer reached M.");
+      expect(!joinAnswered, "The host was admitted after the join answer reached U.");
       expect(
         forwardAnswer.status === 421 && forwardAnswer.headers.get(HANDOFF_NOT_HELD_HEADER) === HANDOFF_NOT_HELD,
-        `M answered a forward during the join with ${forwardAnswer.status}, not 421 not-held.`,
+        `U answered a forward during the join with ${forwardAnswer.status}, not 421 not-held.`,
       );
       await waitReady(next);
       const joinMilliseconds = Date.now() - joinStarted;
-      expect(said(next, "joined the running process"), "M did not join L.");
+      expect(said(next, "joined the running process"), "U did not join T.");
       const [linkedOld, linkedNew] = await Promise.all([linkedStatus(healthA), linkedStatus(healthB)]);
-      expect(linkedOld && linkedNew, `linked after the slow join: L ${linkedOld}, M ${linkedNew}`);
+      expect(linkedOld && linkedNew, `linked after the slow join: T ${linkedOld}, U ${linkedNew}`);
       expect(!said(old, "peer is gone") && !said(next, "peer is gone"), "A process unlinked during the slow join.");
       const claimAnswer = await fetch(`http://127.0.0.1:${healthB}/handoff/claim-ticket`, {
         method: "POST",
@@ -1662,9 +1662,9 @@ try {
         body: JSON.stringify(ticketClaims(host.firstTicket)),
       });
       const claim: { claimed: boolean } = await claimAnswer.json();
-      expect(claim.claimed === false, "M did not keep the ticket that L claimed through it during the join.");
+      expect(claim.claimed === false, "U did not keep the ticket that T claimed through it during the join.");
       counts.slowJoin = { answerDelayMilliseconds: SLOW_JOIN_ANSWER_MS, joinMilliseconds };
-      return `the join answer waited ${SLOW_JOIN_ANSWER_MS} ms; M joined in ${joinMilliseconds} ms, both stay linked, a host admitted on L during the join used M for the ticket claim, and M refuses that ticket`;
+      return `the join answer waited ${SLOW_JOIN_ANSWER_MS} ms; U joined in ${joinMilliseconds} ms, both stay linked, a host admitted on T during the join used U for the ticket claim, and U refuses that ticket`;
     } finally {
       host.peer?.socket.close();
       await closeServer(proxy);

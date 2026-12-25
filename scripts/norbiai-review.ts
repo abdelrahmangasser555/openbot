@@ -466,6 +466,7 @@ function loadHistory(config: Config) {
   };
   const comments: ParsedComment[] = [];
 
+  const commentsReadAt = new Date().toISOString();
   const pages = ghJson([
     "api",
     "--paginate",
@@ -503,16 +504,17 @@ function loadHistory(config: Config) {
     }
   }
 
-  let previous: { commit: string; createdAt: string; findings: Finding[]; withdrawn: Resolution[] } | null = null;
+  let previous: { commit: string; findings: Finding[]; withdrawn: Resolution[] } | null = null;
+  let since = "";
   if (latestReview) {
     const payload = extractFencedJson(latestReview.body);
     const parsed = parseReviewOutput(payload, false);
     const commit = isJsonObject(payload) ? readString(payload, "commit") : "";
     if (!parsed || !HEX_SHA_40.test(commit)) throw new Error("Cannot read the previous NorbiAI report.");
-    previous = { commit, createdAt: latestReview.createdAt, findings: parsed.findings, withdrawn: parsed.withdrawn };
+    previous = { commit, findings: parsed.findings, withdrawn: parsed.withdrawn };
+    since = (isJsonObject(payload) && readString(payload, "commentsReadAt")) || latestReview.createdAt;
   }
 
-  const since = previous?.createdAt ?? "";
   const candidates = comments.filter(
     (comment) =>
       comment.userType !== "Bot" &&
@@ -550,7 +552,7 @@ function loadHistory(config: Config) {
   }
 
   const canCompare = !previous?.findings.length || ensureReviewCommit(previous.commit);
-  return { previous, canCompare, maintainerComments, oldReviewIds, oldFailureIds };
+  return { previous, canCompare, commentsReadAt, maintainerComments, oldReviewIds, oldFailureIds };
 }
 
 function tryGit(args: string[]): string {
@@ -1269,6 +1271,7 @@ async function main(): Promise<number> {
       findings,
       withdrawn,
       ...(fixed.length ? { fixed } : {}),
+      commentsReadAt: history.commentsReadAt,
       meta,
     };
 

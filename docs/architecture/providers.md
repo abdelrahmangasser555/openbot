@@ -1422,10 +1422,11 @@ Go key does not help. When `hasOpenCodeMediaSignIn` finds no sign-in that can pa
 credits) stay, and their guidance sends an agent to them when it has no media tool of its own.
 
 A key keeps the tools only when its provider can pay for image or video models.
-`readOpenCodeMediaProviders` reads OpenCode's own catalog from `opencode.db` (kv
-`models-dev:v3:catalog` in 2.4, `models-dev:v2:catalog` in 2.2 and 2.3; the v3 `body` is a JSON
-string) and keeps the providers that have a model of type `image` or `video`, with their `env` key
-names. A provider entry or a model entry that does not decode is skipped. The result is cached
+`readOpenCodeMediaProviders` reads OpenCode's own catalog from `opencode.db` (the newest kv
+`models-dev:v<number>:catalog`). In the old layouts `body` is a record of providers with `env` and
+`models`, or that record as a JSON string. In the new layout (v10) `base` is a gzip JSON list of
+providers with `info.id`, `environment` and `models`. The check keeps the providers that have a model
+of type `image` or `video`, with their key names. A provider entry or a model entry that does not decode is skipped. The result is cached
 until the catalog `digest` changes, and only when the catalog row has the same `digest` as its
 `:meta` row. A Zen key (`opencode`, `OPENCODE_API_KEY`) always counts. Before OpenCode stores a
 catalog (its first start, or `OPENCODE_DB=:memory:`), or when the catalog cannot be read, the check

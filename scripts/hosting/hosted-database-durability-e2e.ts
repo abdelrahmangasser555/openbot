@@ -146,7 +146,7 @@ async function main(): Promise<void> {
     const check = await checkDatabase(boat, options.sandboxId);
     const restored = stoppedBootId === undefined ? undefined : check?.bootId !== stoppedBootId;
     logger.info("Checked the restored test database.", { cycle, restored, check });
-    if (check?.present === true && !isGood(check, options.mode)) {
+    if (isDamaged(check, options.mode, cycle > 1)) {
       await restoreOpenBotHook(boat, options.sandboxId);
       cycles.push({ cycle, check, restored, stoppedBy: await stop(boat, options.sandboxId) });
       break;
@@ -163,15 +163,16 @@ async function main(): Promise<void> {
     cycles.push({ cycle, check, restored, writer, pathView, writeSeconds, stoppedBy });
     logger.info("Stopped the sandbox during writes.", { cycle, writer, writeSeconds, stoppedBy });
   }
-  if (cycles.length === options.cycles && cycles.at(-1)?.writer !== undefined) {
+  const needsFinalCheck = cycles.length === options.cycles && cycles.at(-1)?.writer !== undefined;
+  if (needsFinalCheck) {
     await ensureRunning(boat, options.sandboxId);
     finalCheck = await checkDatabase(boat, options.sandboxId);
     if (finalCheck?.bootId === stoppedBootId) logger.warn("The sandbox did not start again before the final check.");
     await restoreOpenBotHook(boat, options.sandboxId);
     await stop(boat, options.sandboxId);
   }
-  const checks = [...cycles.map((cycle) => cycle.check), finalCheck];
-  const damaged = checks.filter((check) => check?.present === true && !isGood(check, options.mode)).length;
+  const damagedCycles = cycles.filter(({ cycle, check }) => isDamaged(check, options.mode, cycle > 1)).length;
+  const damaged = damagedCycles + (needsFinalCheck && isDamaged(finalCheck, options.mode, true) ? 1 : 0);
   const report = {
     sandboxId: options.sandboxId,
     mode: options.mode,
@@ -187,6 +188,11 @@ async function main(): Promise<void> {
   await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   logger.info("Wrote the durability report.", { reportPath, damaged, cycles: options.cycles });
   if (damaged > 0) process.exitCode = 1;
+}
+
+function isDamaged(check: DynamicRecord | null, mode: Mode, databaseExpected: boolean): boolean {
+  if (check?.present !== true) return databaseExpected;
+  return !isGood(check, mode);
 }
 
 function isGood(check: DynamicRecord, mode: Mode): boolean {

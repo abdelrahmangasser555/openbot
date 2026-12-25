@@ -1597,6 +1597,11 @@ try {
     assert(read.kind === "known" && read.event.type === "conversation-page");
     addNearPayments(read.event, event);
     assert.deepEqual(read.event.page.messages[0]?.nearPayment, payment);
+
+    const onDesktop = (capabilities: TeamCurrentCapability[]) =>
+      decodeRemoteBody("GET", PAGE_PATH, 200, wire, 10, capabilities, (value) => JSON.stringify(value));
+    assert.ok(onDesktop([TEAM_NEAR_PAYMENT_CAPABILITY]).includes('"nearPayment"'));
+    assert.ok(!onDesktop([]).includes('"nearPayment"'));
     return { bytes: encoded.length };
   });
 

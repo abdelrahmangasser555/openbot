@@ -2369,6 +2369,7 @@ async function main(): Promise<void> {
     if (whatsappLive) await runWhatsAppLiveProbe(browser);
     if (canvaLive) await runCanvaLiveProbe(browser);
     if (framerLive) await runFramerLiveProbe(browser, panelBounds);
+    if (amazonLive) await runAmazonLiveProbe(browser);
     await expectFailure(() => runCauseEffect(browser.act(tab.id, first.revision, { type: "click", ref: save.ref })));
 
     const current = await runCauseEffect(browser.snapshot(tab.id));

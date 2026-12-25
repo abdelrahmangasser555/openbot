@@ -47,7 +47,7 @@ import { writeSetupState } from "../src/main/setup-store";
 import { TeamStore } from "../src/main/team-store";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
 import { readScriptArguments } from "./script-arguments";
-import { NO_SCALE, parseSeedScale, type SeedScale, seedScale } from "./seed-dev-scale";
+import { NO_SCALE, parseSeedScale, SCALED_RUN_HISTORY, type SeedScale, seedScale } from "./seed-dev-scale";
 
 export const DEVELOPMENT_SEED_MANIFEST_FILE = "openbot-dev-seed-v1.json";
 
@@ -172,6 +172,7 @@ export interface DevelopmentSeedOptions {
 export interface DevelopmentSeedSummary {
   targetProfile: string;
   dryRun: boolean;
+  seeded: boolean;
   profileActive: boolean;
   agentModel: AgentModelId;
   agents: number;
@@ -196,7 +197,7 @@ export interface DevelopmentSeedSummary {
 const SEED_SUMMARY = {
   agents: 4,
   conversations: 4,
-  attachments: 13,
+  attachments: 14,
   teamMembers: 2,
   activeInvites: 1,
   sessions: 2,
@@ -259,6 +260,7 @@ export async function seedDevelopmentState(options: DevelopmentSeedOptions = {})
   const summary: DevelopmentSeedSummary = {
     targetProfile,
     dryRun: options.dryRun ?? false,
+    seeded: false,
     profileActive,
     agentModel: agentModel.model,
     ...SEED_SUMMARY,
@@ -267,6 +269,10 @@ export async function seedDevelopmentState(options: DevelopmentSeedOptions = {})
     attachments: SEED_SUMMARY.attachments + scale.attachments,
     channels: SEED_SUMMARY.channels + scale.channels,
     channelMessages: SEED_SUMMARY.channelMessages + scale.channels * scale.channelMessages,
+    routines: SEED_SUMMARY.routines + scale.agents * scale.routines,
+    routineRuns: SEED_SUMMARY.routineRuns + scale.agents * scale.routines * SCALED_RUN_HISTORY,
+    channelRoutines: SEED_SUMMARY.channelRoutines + scale.channels * scale.routines,
+    channelRoutineRuns: SEED_SUMMARY.channelRoutineRuns + scale.channels * scale.routines * SCALED_RUN_HISTORY,
   };
   if (options.dryRun) return summary;
   if (options.ifMissing && (await pathExists(targetProfile))) return summary;
@@ -292,7 +298,7 @@ export async function seedDevelopmentState(options: DevelopmentSeedOptions = {})
     throw error;
   }
 
-  return summary;
+  return { ...summary, seeded: true };
 }
 
 export async function isDevelopmentProfileActive(
@@ -1795,6 +1801,11 @@ async function main(): Promise<void> {
     scale: parsed.values.scale === undefined ? undefined : parseSeedScale(parsed.values.scale),
     instanceId: readDevelopmentInstanceId(process.env.OPENBOT_DEV_INSTANCE_ID),
   });
+  if (!dryRun && !summary.seeded) {
+    logger.info(`OpenBot development profile already exists: ${summary.targetProfile}`);
+    logger.info("The profile was kept. No files were changed.");
+    return;
+  }
   logger.info(dryRun ? "OpenBot development seed dry run:" : "OpenBot development state seeded:");
   logger.info(`- profile: ${summary.targetProfile}`);
   logger.info(`- profile active: ${summary.profileActive ? "yes" : "no"}`);

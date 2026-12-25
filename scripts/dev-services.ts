@@ -364,12 +364,7 @@ async function main(): Promise<void> {
       ? await attachMobileTunnels(specs)
       : null;
 
-  try {
-    await runDevelopmentServices(specs, stack, readyFile, idleMinutes);
-  } catch (error) {
-    closeTunnels?.();
-    throw error;
-  }
+  await runDevelopmentServices(specs, stack, readyFile, idleMinutes, closeTunnels);
 }
 
 export function developmentInstanceIdForStart(input: {
@@ -508,6 +503,7 @@ async function runDevelopmentServices(
   stack: DevStackRecord | null,
   readyFile: string,
   idleMinutes: number,
+  closeTunnels: (() => void) | null,
 ): Promise<void> {
   rmSync(readyFile, { force: true });
   logger.info(`Starting: ${specs.map((spec) => spec.name).join(", ")}`);
@@ -530,6 +526,7 @@ async function runDevelopmentServices(
   const stopAll = async (signal: NodeJS.Signals): Promise<void> => {
     if (stopping) return;
     stopping = true;
+    closeTunnels?.();
     idleStop?.cancel();
     removalStop?.cancel();
     unpublishInstances();

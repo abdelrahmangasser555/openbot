@@ -3,12 +3,14 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { gzipSync } from "node:zlib";
 import { sourceText } from "@openbot/i18n/source";
 import { refusedSessionFailure } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { CustomProviderConfig } from "../src/backend/opencode-config";
+import { OPENCODE_GO_KEY_PLUGIN } from "../src/backend/opencode-go-key-plugin";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients } from "./provider-fakes/host";
 
@@ -49,6 +51,8 @@ interface Report {
     textCustomProviderKey: (boolean | null)[];
     compatibleCustomProviderKey: (boolean | null)[];
     envKeyWithoutCatalog: (boolean | null)[];
+    packedCatalogTextKey: (boolean | null)[];
+    packedCatalogMediaKey: (boolean | null)[];
     userConfigKey: (boolean | null)[];
     otherProviderKey: (boolean | null)[];
   };
@@ -86,6 +90,24 @@ function seedOpenCodeCatalog() {
   insert.run("models-dev:v3:catalog", JSON.stringify({ updatedAt: 1, digest: "d1", body: JSON.stringify(body) }));
   insert.run("models-dev:v3:catalog:meta", JSON.stringify({ updatedAt: 1, digest: "d1" }));
   catalog.close();
+}
+
+function seedPackedOpenCodeCatalog() {
+  const providers = [
+    { info: { id: "openai" }, environment: ["OPENAI_API_KEY"], models: [{ id: "image", type: "image" }] },
+    { info: { id: "deepseek" }, environment: ["DEEPSEEK_API_KEY"], models: [{ id: "m", type: "chat" }] },
+  ];
+  const base = gzipSync(JSON.stringify(providers)).toString("base64");
+  const catalog = new DatabaseSync(join(openCodeData, "opencode.db"));
+  const insert = catalog.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)");
+  insert.run("models-dev:v10:catalog", JSON.stringify({ updatedAt: 2, digest: "d2", version: 1, base }));
+  insert.run("models-dev:v10:catalog:meta", JSON.stringify({ updatedAt: 2, digest: "d2" }));
+  catalog.close();
+}
+
+function goKeyPlugins(entries: readonly LogEntry[]): string[] {
+  const loaded = entries.find((entry) => entry.event === "spawn")?.plugins ?? [];
+  return loaded.filter((address) => address.endsWith(OPENCODE_GO_KEY_PLUGIN.id));
 }
 
 function open(cli: AgentCliInfo, providerStateDirectory?: string): AgentClient {
@@ -241,6 +263,20 @@ try {
     [null, null],
     "Before OpenCode stores its catalog, a provider key keeps the image and video tools as before.",
   );
+  seedPackedOpenCodeCatalog();
+  process.env.DEEPSEEK_API_KEY = "text-provider";
+  const packedCatalogTextKey = await mediaToolsOfNewProcess().finally(() => {
+    delete process.env.DEEPSEEK_API_KEY;
+  });
+  assert.deepEqual(packedCatalogTextKey, [false, false], "The packed catalog shows that a text provider has no media.");
+  process.env.OPENAI_API_KEY = "other-provider";
+  const packedCatalogMediaKey = await mediaToolsOfNewProcess().finally(() => {
+    delete process.env.OPENAI_API_KEY;
+  });
+  assert.deepEqual(packedCatalogMediaKey, [null, null], "The packed catalog keeps the tools of a media provider.");
+  const withoutPackedCatalog = new DatabaseSync(join(openCodeData, "opencode.db"));
+  withoutPackedCatalog.exec("DELETE FROM kv");
+  withoutPackedCatalog.close();
   seedOpenCodeCatalog();
 
   const userConfig = join(root, "config", "opencode", "opencode.json");
@@ -399,6 +435,8 @@ try {
     textCustomProviderKey,
     compatibleCustomProviderKey,
     envKeyWithoutCatalog,
+    packedCatalogTextKey,
+    packedCatalogMediaKey,
     userConfigKey,
     otherProviderKey,
   };
@@ -440,7 +478,7 @@ try {
   await rm(log, { force: true });
   const withPlugin = open(secondMajorCli, join(root, "provider-state"));
   const { error: pluginError } = await runTurn(withPlugin, await startThread(withPlugin, { cwd: workspace }));
-  const plugins = (await readJsonl<LogEntry>(log)).find((entry) => entry.event === "spawn")?.plugins ?? [];
+  const plugins = goKeyPlugins(await readJsonl<LogEntry>(log));
   assert.equal(
     plugins.length,
     1,
@@ -466,7 +504,7 @@ try {
   await rm(log, { force: true });
   await startThread(open(secondMajorCli, join(root, "provider-state")), { cwd: workspace });
   endpoints = [];
-  const endpointPlugins = (await readJsonl<LogEntry>(log)).find((entry) => entry.event === "spawn")?.plugins ?? [];
+  const endpointPlugins = goKeyPlugins(await readJsonl<LogEntry>(log));
   assert.deepEqual(endpointPlugins, [], "A custom provider named opencode-go keeps its own key handling.");
   report.endpointPlugins = endpointPlugins;
 

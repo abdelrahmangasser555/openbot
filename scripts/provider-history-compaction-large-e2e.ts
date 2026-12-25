@@ -90,7 +90,11 @@ if (child === "compact") {
 }
 
 const sizeGb = Number(flag("size-gb") ?? "1.6");
-if (!(sizeGb > 0)) throw new Error("Usage: bun scripts/provider-history-compaction-large-e2e.ts [--size-gb=<GB>]");
+if (!(sizeGb >= 1.5)) {
+  throw new Error(
+    "Usage: bun scripts/provider-history-compaction-large-e2e.ts [--size-gb=<GB>]. The size must be at least 1.5.",
+  );
+}
 const targetBytes = sizeGb * GIB;
 const vacuum = process.argv.includes("--vacuum");
 

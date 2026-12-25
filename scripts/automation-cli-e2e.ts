@@ -838,6 +838,33 @@ try {
       return routines.get("routine-1")?.active === false;
     },
   );
+  await check(
+    "routine update accepts --paused",
+    ["routine", "update", "Ada", "routine-1", "--paused", "--name", "Plan"],
+    0,
+    () => routines.get("routine-1")?.active === false,
+  );
+  await check(
+    "routine create accepts --pause",
+    [
+      "routine",
+      "create",
+      "Ada",
+      "Later",
+      "--instruction",
+      "Wait",
+      "--schedule",
+      '{"kind":"daily","time":"09:00"}',
+      "--pause",
+      "--json",
+    ],
+    0,
+    (run) => {
+      const { id, active } = parsed(run).routine;
+      routines.delete(id);
+      return active === false;
+    },
+  );
   const runPath = "/v1/agents/agent-ada/routines/routine-1/run";
   atLimit = true;
   const skippedRun = await postForText(runPath, {});

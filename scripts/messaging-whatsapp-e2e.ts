@@ -49,6 +49,7 @@ import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore, type MessagingOrigin } from "../src/backend/mailbox-store";
+import { chunkMarkdown } from "../src/backend/messaging/messaging-chunks";
 import { type MessagingCredentials, MessagingService } from "../src/backend/messaging/messaging-service";
 import { MessagingStatusPosts } from "../src/backend/messaging/messaging-status-posts";
 import type { MessagingLink } from "../src/backend/messaging/messaging-store";
@@ -721,6 +722,13 @@ async function run() {
     assert.equal(closeDecision(405, true, false, false), "declined");
     assert.equal(closeDecision(405, true, false, true), "retry");
     assert.equal(closeDecision(405, false, false, true), "retry");
+    const longLine = "a".repeat(2_500);
+    assert.deepEqual(chunkMarkdown(`\`\`\`json\n${longLine}\n\`\`\``, 2_000), [
+      `\`\`\`\n${longLine.slice(0, 1_992)}\n\`\`\``,
+      `\`\`\`\n${longLine.slice(1_992)}\n\`\`\``,
+    ]);
+    const fullBlock = `\`\`\`\n${"a".repeat(990)}\n${"b".repeat(1_001)}\n\`\`\``;
+    assert.deepEqual(chunkMarkdown(fullBlock, 2_000), [fullBlock]);
     const delays = [0, 1, 5, 20].map((attempt) => [backoffDelay(attempt, () => 0), backoffDelay(attempt, () => 1)]);
     assert.deepEqual(delays[0], [1_500, 2_500]);
     assert.ok((delays[3]?.[1] ?? 0) <= 37_500 && (delays[3]?.[0] ?? 0) >= 22_500, "The backoff is not capped.");
@@ -3470,6 +3478,17 @@ async function run() {
           numberForLid: async (lid: string) =>
             lid === `${OWNER_LID}@lid` ? OWNER : lid === LID_FRIEND_CHAT ? LID_FRIEND : null,
         };
+        const listMention = await whatsAppInbound(
+          message({
+            chat: GROUP,
+            participant: LID_FRIEND_CHAT,
+            text: `@${OWNER_LID} fix these:\n\n- one\n  - two`,
+            mentions: [`${OWNER_LID}@lid`],
+          }),
+          context,
+        );
+        assert.ok(listMention?.type === "message");
+        assert.equal(listMention.message.text, "fix these:\n\n- one\n  - two");
         const ownMention = await whatsAppInbound(
           message({
             chat: GROUP,

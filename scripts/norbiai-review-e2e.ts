@@ -676,6 +676,25 @@ function main(): void {
       "Used the new range after main advanced and checked the maintainer response.",
     );
 
+    const duringReview = run(commit2Sha, {
+      comments: [
+        reviewComment(
+          201,
+          `<!-- norbiai-review -->\n\`\`\`\`json\n${JSON.stringify({ commit: commit1Sha, findings: [], withdrawn: [], commentsReadAt: "2026-12-18T10:50:00.000Z" })}\n\`\`\`\``,
+        ),
+        {
+          id: 202,
+          user: { login: "maintainer", type: "User" },
+          author_association: "MEMBER",
+          created_at: "2026-12-18T10:55:00Z",
+          body: "COMMENT_DURING_REVIEW",
+        },
+      ],
+    });
+    assert(duringReview.claudeCalls[0]?.prompt.includes("COMMENT_DURING_REVIEW"));
+    assert(!Number.isNaN(Date.parse(String(duringReview.posted().data.commentsReadAt))));
+    check("comment-during-review", "Read a maintainer comment that was posted while the last review ran.");
+
     const notes = commit({
       "changelog.d/change.md": "### Fixed\n\n- Release note.\n",
       "apps/mobile/changelog.d/change.md": "### Fixed\n\n- Mobile release note.\n",

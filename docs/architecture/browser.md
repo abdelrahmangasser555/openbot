@@ -1041,9 +1041,10 @@ that the page added before the picker starts still gets them. A click on an elem
 note keeps the note text, the element label, the page URL (with no fragment), a CSS selector, a short
 part of the outer HTML, the element text and, when the page has one, its source location. The host
 removes secrets from the text with the tab's `scrubText`, and the limits are in
-`BROWSER_ELEMENT_NOTE_LIMITS`. A secret tab or a tab with a typed secret cannot pick. An agent
-input action on the tab (`act`, an input tool or step, `fill_card`) stops the picker first, so the
-picker does not catch the agent's clicks and keys. The notes stay.
+`BROWSER_ELEMENT_NOTE_LIMITS`. A tab has at most 20 notes: the picker stops when note 20 is saved, and
+a new start then fails with a message. A secret tab or a tab with a typed secret cannot pick. An agent
+input action on the tab (`act`, an input tool or step, `fill_card`, `submit_secret`) stops the picker
+first, so the picker does not catch the agent's clicks and keys. The notes stay.
 
 When the picker stops and the page has unsent notes, the numbered pins stay on the page as a passive
 layer, so the user can still see which elements the notes refer to. The passive layer is `inert` and

@@ -197,6 +197,31 @@ try {
     return { open: openOrdinary(agent.id) };
   });
 
+  await step("A thread that a teammate starts keeps a started thread that waits for the user", async () => {
+    const agent = await newAgent("Helper");
+    const open = Array.from({ length: INPUT_LIMITS.agentTasks - 1 }, (_, index) => {
+      const task = tasks.create(agent.id, `Job ${index}`, "agent");
+      lastActivity(task, now - (INPUT_LIMITS.agentTasks - index) * 60_000);
+      return task;
+    });
+    const [oldest, secondOldest] = open;
+    assert.ok(oldest && secondOldest);
+    threadsWaitingForUser.add(oldest.threadId);
+    const started = await Effect.runPromise(
+      tasks.startForTeammate(
+        agent.id,
+        "One more job",
+        () => null,
+        () => Effect.void,
+      ),
+    );
+    assert.equal(started.status, "started");
+    assert.equal(isOpen(oldest), true, "A started thread that waits for the user is not archived.");
+    assert.equal(isOpen(secondOldest), false, "The next oldest finished thread is archived.");
+    threadsWaitingForUser.clear();
+    return { kept: oldest.title, archived: secondOldest.title };
+  });
+
   await step(
     "An agent archives its finished threads after approval, also user and routine threads (#20455)",
     async () => {

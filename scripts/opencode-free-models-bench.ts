@@ -752,7 +752,9 @@ async function main(): Promise<void> {
   );
   const ranking = models
     .map((model) => {
-      const own = runs.filter((run) => run.model === model && tasks.some((task) => task.id === run.task));
+      const own = runs.filter(
+        (run) => run.model === model && run.repeat < REPEATS && tasks.some((task) => task.id === run.task),
+      );
       const passed = own.filter((run) => run.pass);
       return {
         model,

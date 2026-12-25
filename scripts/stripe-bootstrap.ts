@@ -310,6 +310,7 @@ function priceMatches(
   optional: readonly BillingOptionalCurrency[],
 ): boolean {
   return (
+    price.active !== false &&
     !includesTax(price) &&
     price.product === productId(plan) &&
     price.currency === "eur" &&

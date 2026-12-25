@@ -127,6 +127,8 @@ const claude = fromAgentInfo.provider === "claude";
 try {
   await step("main asks another agent", async (details) => {
     const word = `M1${run}`;
+    const answer = (m: ConversationMessage) => m.senderAgentId === to && m.text.includes("4");
+    const answersBefore = count(await bridge.main(from), answer);
     const tasksBefore = (await bridge.tasks(from)).length + (await bridge.tasks(to)).length;
     await bridge.send(from, ask(word, "What is 2+2?", toAgentInfo.name));
     await waitFor(
@@ -140,10 +142,10 @@ try {
       page,
       "A gets the answer in its own chat",
       () => bridge.main(from),
-      (s) => has(s, (m) => m.senderAgentId === to && m.text.includes("4")) && idle(s),
+      (s) => count(s, answer) > answersBefore && idle(s),
       TURN_MS,
     );
-    details.answerInMain = has(back, (m) => m.senderAgentId === to);
+    details.answerInMain = count(back, answer) > answersBefore;
     const tasksAfter = (await bridge.tasks(from)).length + (await bridge.tasks(to)).length;
     details.threadsStarted = tasksAfter - tasksBefore;
     assert.equal(tasksAfter, tasksBefore, "A message between agents started a thread.");
