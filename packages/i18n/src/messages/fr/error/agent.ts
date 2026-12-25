@@ -198,6 +198,8 @@ export const messages = {
     "Un autre programme utilise encore le dossier de cet agent, par exemple un programme que l’agent a lancé. Fermez ce programme ou redémarrez l’ordinateur sur lequel cet agent fonctionne, puis supprimez à nouveau l’agent.",
   "error.agent.deleteFolderNoPermission":
     "OpenBot n’a pas l’autorisation de supprimer certains fichiers du dossier de cet agent. Demandez à l’administrateur de l’ordinateur sur lequel cet agent fonctionne de les supprimer, puis supprimez à nouveau l’agent.",
+  "error.agent.deletedFolderHeld":
+    "Un autre programme utilise encore le dossier d’un agent supprimé. Fermez ce programme et OpenBot supprimera le dossier automatiquement.",
   "error.agent.deleteWhenFolderFree":
     "Un autre travail dans OpenBot utilise encore le dossier de cet agent. OpenBot supprime cet agent quand ce travail se termine. Si OpenBot se ferme ou redémarre avant, supprimez à nouveau cet agent.",
   "error.agent.duplicationBusy": "Cet agent est déjà en cours de duplication.",

@@ -51,6 +51,8 @@ export const messages = {
     "{previous} beëindigde de beurt zonder antwoord. Overgeschakeld naar {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} heeft geen tegoed meer. Overgeschakeld naar {model}. Voeg tegoed toe en selecteer het daarna om het weer te gebruiken.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google heeft dit Google-account uitgeschakeld voor Gemini. Overgeschakeld naar {model}. Vraag Google hier om het account weer in te schakelen: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google zegt dat je account {previous} niet kan gebruiken. Overgeschakeld naar {model}. Selecteer het om het opnieuw te proberen.",
   "status.agent.modelReturnedAfterError": "Teruggeschakeld naar {model} na de fout bij de aanbieder.",
@@ -200,6 +202,7 @@ export const messages = {
   "status.agent.agentCoordinating": "Ik stem af met een andere agent…",
   "status.agent.agentResponseReviewing": "Ik bekijk het antwoord van de andere agent…",
   "status.agent.commandRunningUnnamed": "Een opdracht wordt uitgevoerd…",
+  "status.agent.stepsRunning": { one: "{count} stap wordt uitgevoerd…", other: "{count} stappen worden uitgevoerd…" },
   "status.agent.toolStepWorking": "Ik werk de volgende stap met een tool af…",
   "status.agent.toolsFinding": "Zoekt de juiste tool…",
   "status.agent.toolsReading": "Leest hoe de tools werken…",

@@ -43,6 +43,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "أنهى {previous} الدور بدون إجابة. تم التبديل إلى {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "لم يتبق رصيد في {previous}. تم التبديل إلى {model}. لاستخدامه مرة أخرى، أضف رصيدًا ثم اختره.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "عطّلت Google حساب Google هذا لاستخدام Gemini. تم التبديل إلى {model}. لطلب تفعيل الحساب مرة أخرى من Google: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "تقول Google إن حسابك لا يمكنه استخدام {previous}. تم التبديل إلى {model}. لتجربته مرة أخرى، اختره.",
   "status.agent.modelReturnedAfterError": "تمت العودة إلى {model} بعد خطأ المزوّد.",
@@ -191,6 +193,14 @@ export const messages = {
   "status.agent.agentCoordinating": "جارٍ التنسيق مع وكيل آخر…",
   "status.agent.agentResponseReviewing": "جارٍ مراجعة رد الوكيل الآخر…",
   "status.agent.commandRunningUnnamed": "جارٍ تشغيل أمر…",
+  "status.agent.stepsRunning": {
+    zero: "لا خطوات قيد التنفيذ",
+    one: "جارٍ تنفيذ خطوة واحدة…",
+    two: "جارٍ تنفيذ خطوتين…",
+    few: "جارٍ تنفيذ {count} خطوات…",
+    many: "جارٍ تنفيذ {count} خطوةً…",
+    other: "جارٍ تنفيذ {count} خطوة…",
+  },
   "status.agent.toolStepWorking": "جارٍ العمل على الخطوة التالية بمساعدة الأدوات…",
   "status.agent.toolsFinding": "جارٍ البحث عن الأداة المناسبة…",
   "status.agent.toolsReading": "جارٍ قراءة طريقة استخدام الأدوات…",

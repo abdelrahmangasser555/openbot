@@ -250,6 +250,7 @@ export interface WfnBoard {
   startedAt: (id: string) => string | undefined;
   progress: (id: string) => WorkflowAgentProgress | undefined;
   error: (id: string) => string | undefined;
+  tries: (id: string) => number;
   retry?: ((id: string) => void) | undefined;
   retryResult?: ((id: string, result: string) => void) | undefined;
   catalogs: () => WorkflowCatalogs;
@@ -288,6 +289,7 @@ export interface WfnBoard {
   record: (id: string, value: string) => void;
   viewing: () => number | null;
   view: (run: number | null) => void;
+  showLatestRun: () => void;
   connected: (node: string, side: WfnPortSide, type: WfnPortType, branch?: string) => boolean;
   drawsLine: (node: string, side: WfnPortSide, type: WfnPortType, branch?: string) => boolean;
   armed: (node: string, side: WfnPortSide, type: WfnPortType, branch?: string) => boolean;
@@ -330,6 +332,7 @@ export interface BoardOptions {
   startedAt?: (id: string) => string | undefined;
   progress?: (id: string) => WorkflowAgentProgress | undefined;
   error?: (id: string) => string | undefined;
+  tries?: (id: string) => number;
   retry?: (id: string) => void;
   retryResult?: (result: string) => void;
   runFrom?: (id: string) => void;
@@ -853,6 +856,11 @@ export function createBoard(options: BoardOptions) {
     setState((draft) => {
       delete draft.picked[id];
     });
+  const view = (run: number | null) =>
+    setState((draft) => {
+      draft.viewing = run;
+      draft.picked = {};
+    });
   const retryResultOf = (retry: (result: string) => void) => (id: string, result: string) => {
     unpick(id);
     retry(result);
@@ -1026,6 +1034,7 @@ export function createBoard(options: BoardOptions) {
     startedAt: (id) => options.startedAt?.(id),
     progress: (id) => options.progress?.(id),
     error: (id) => options.error?.(id),
+    tries: (id) => options.tries?.(id) ?? 1,
     retry: options.retry,
     retryResult: options.retryResult && retryResultOf(options.retryResult),
     runFrom: options.runFrom,
@@ -1077,11 +1086,10 @@ export function createBoard(options: BoardOptions) {
     },
     record: add,
     viewing: () => state.viewing,
-    view: (run) =>
-      setState((draft) => {
-        draft.viewing = run;
-        draft.picked = {};
-      }),
+    view,
+    showLatestRun: () => {
+      if (untrack(() => state.viewing) !== null) view(null);
+    },
     connected: (node, side, type, branch) =>
       state.edges.some((edge) => {
         if (edge.type !== type) return false;

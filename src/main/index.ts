@@ -1524,6 +1524,7 @@ async function presentApplication(): Promise<void> {
         iconPath: await linuxLauncherIconPath(),
         isPackaged: app.isPackaged,
         executablePath: process.execPath,
+        appVersion: app.getVersion(),
       }),
     );
     ownsLinuxDesktopEntry = entryPath !== null;
@@ -2015,10 +2016,8 @@ if (!hasSingleInstanceLock) {
         if (principalId === webhookPrincipalId) return;
         webhookPrincipalId = principalId;
         built.eventsRuntime.setAccountPrincipal(principalId);
-        if (principalId !== null) {
-          built.eventsRuntime.syncRoutes({ all: true });
-          Effect.runFork(built.openbotMcp.resumePublicAddress());
-        }
+        if (principalId !== null) built.eventsRuntime.syncRoutes({ all: true });
+        Effect.runFork(built.openbotMcp.resumePublicAddress());
       };
       built.centralAuth.on("changed", refreshWebhookRoutes);
       let webhookHostId = host.getStatus().serverId;
@@ -2029,6 +2028,7 @@ if (!hasSingleInstanceLock) {
         const principalId = built.webhookPrincipal();
         if (hostIdentityChanged && principalId !== null && status.serverId !== null)
           built.eventsRuntime.syncRoutes({ all: true });
+        if (hostIdentityChanged) Effect.runFork(built.openbotMcp.resumePublicAddress());
       };
       teardown.push(0, "event service listeners", () => {
         stopFollowUps();

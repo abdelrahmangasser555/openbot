@@ -3708,6 +3708,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setConversationPanelElement,
     setAttachmentPickerElement,
     setScrollElement,
+    followsLatest: () => stickToLatest,
     setStickToLatest,
     followReaderScroll,
     setUnreadMessagesDividerElement,

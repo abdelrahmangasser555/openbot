@@ -83,6 +83,7 @@ import {
   withWholeApproval,
 } from "@openbot/team-client/runtime-attention";
 import { markRemoteSync } from "@openbot/team-client/sync-profile";
+import { shownTurnProgress } from "@openbot/team-client/turn-progress";
 import { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 import { duplicateSection as duplicateSectionWith } from "@openbot/ui/features/sidebar/duplicate-section";
 import { currentText } from "@openbot/ui/text";
@@ -215,7 +216,14 @@ interface WebWorkspaceState {
   prompts: Array<Extract<AgentEvent, { type: "prompt" }>>;
   progress: Record<
     string,
-    { turnId: string; detail: string; running?: boolean; activity?: string; retry?: TurnRetryWait }
+    {
+      turnId: string;
+      detail: string;
+      running?: boolean;
+      activity?: string;
+      retry?: TurnRetryWait;
+      openCount?: number;
+    }
   >;
   takeovers: BrowserTakeoverRequest[];
   contextStates: Record<string, AgentContextState>;
@@ -823,27 +831,32 @@ export function createWebWorkspace(
             draft.prompts = draft.prompts.filter((item) => String(item.requestId) !== String(event.requestId));
           });
         } else if (event.type === "turn-progress") {
-          const { turnId, error } = event;
-          const detail = cleanAgentMessageText(event.detail);
+          const { turnId, error, callId } = event;
+          const shown = shownTurnProgress(event);
+          const detail = cleanAgentMessageText(shown.detail);
           setState((draft) => {
-            const shown = draft.progress[event.agentId];
+            const previous = draft.progress[event.agentId];
             if (
-              shown?.turnId === turnId &&
-              shown.detail === detail &&
-              shown.running === (event.running ? true : undefined) &&
-              shown.activity === (event.activity || undefined) &&
-              sameData(shown.retry, event.retry)
+              previous?.turnId === turnId &&
+              previous.detail === detail &&
+              previous.running === (event.running ? true : undefined) &&
+              previous.activity === (shown.activity || undefined) &&
+              previous.openCount === shown.openCount &&
+              sameData(previous.retry, event.retry)
             )
               return;
             draft.progress[event.agentId] = {
               turnId,
               detail,
               ...(event.running ? { running: true } : {}),
-              ...(event.activity ? { activity: event.activity } : {}),
+              ...(shown.activity ? { activity: shown.activity } : {}),
+              ...(shown.openCount ? { openCount: shown.openCount } : {}),
               ...(event.retry ? { retry: event.retry } : {}),
             };
           });
-          setStepLines((lines) => appendTurnStepLine(lines, turnId, detail, error));
+          setStepLines((lines) =>
+            appendTurnStepLine(lines, turnId, cleanAgentMessageText(event.detail), error, undefined, undefined, callId),
+          );
         } else if (event.type === "agent-task-step") {
           const { turnId, step, error } = event;
           const detail = cleanAgentMessageText(event.detail);

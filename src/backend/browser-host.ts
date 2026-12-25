@@ -111,6 +111,7 @@ import {
   locationOwner,
 } from "./browser-location";
 import {
+  closeAfterPageLeaves,
   describeBrowserTarget,
   isCommittedNavigationTimeout,
   isPageKeptOpen,
@@ -760,7 +761,10 @@ export class BrowserHost {
   readonly #statePath: string;
   #stateWritePath: string;
   readonly #tabs = new Map<string, BrowserHostTab>();
-  readonly #closingTabDrains = new Map<string, Fiber.Fiber<void, BrowserOperationError>>();
+  readonly #closingTabDrains = new Map<
+    string,
+    { tab: BrowserHostTab; drain: Fiber.Fiber<void, BrowserOperationError> }
+  >();
   readonly #listeners = new Set<(...args: BrowserHostEvents["changed"]) => void>();
   readonly #documentListeners = new Set<(...args: BrowserHostEvents["documentChanged"]) => void>();
   readonly #siteVisitListeners = new Set<(...args: BrowserHostEvents["siteVisited"]) => void>();
@@ -1437,8 +1441,8 @@ export class BrowserHost {
     engine.releaseDialogs();
     this.#forgetLocation(tab.id);
     yield* engine.destroy();
-    yield* browserSync(() => {
-      if (tab.closing || this.#destroying || this.#tabs.get(tab.id) !== tab) return;
+    const replaced = yield* browserSync(() => {
+      if (tab.closing || this.#destroying || this.#tabs.get(tab.id) !== tab) return false;
       const next = this.#createView(undefined, this.#tabSession(tab));
       this.#mountView(next);
       next.setBounds(view.getBounds());
@@ -1447,10 +1451,11 @@ export class BrowserHost {
       tab.engine = engine.forContents(next.webContents);
       this.#bindTabEvents(tab);
       this.#unmountView(view);
-      if (!contents.isDestroyed()) contents.close();
       this.#releaseScriptedDocument(tab);
       this.#syncAttachedView();
+      return true;
     });
+    if (replaced) yield* closeAfterPageLeaves(contents);
   });
 
   onChanged(listener: (...args: BrowserHostEvents["changed"]) => void): () => void {
@@ -2149,9 +2154,7 @@ export class BrowserHost {
             host: logUrlHost(tab.requestedUrl),
             pendingOperations: tab.pendingOperations,
           });
-          yield* browserSync(() => {
-            if (!tab.contents.isDestroyed()) tab.contents.close();
-          });
+          yield* closeAfterPageLeaves(tab.contents);
           drained = yield* queueDrains(CLOSED_PAGE_DRAIN_MS);
         }
         yield* Effect.all(childDrains, { concurrency: "unbounded", discard: true });
@@ -2159,9 +2162,7 @@ export class BrowserHost {
         yield* tab.engine.destroy();
         if (drained) yield* Scope.close(tab.scope, Exit.void);
         else yield* Effect.forkDetach(Scope.close(tab.scope, Exit.void), { startImmediately: true });
-        yield* browserSync(() => {
-          if (!tab.contents.isDestroyed()) tab.contents.close();
-        });
+        yield* closeAfterPageLeaves(tab.contents);
         const privateSession = tab.privateSession;
         if (privateSession && ![...this.#tabs.values()].some((other) => other.privateSession === privateSession))
           yield* this.#privateSessions.release(privateSession, [tab.contents]);
@@ -2170,11 +2171,11 @@ export class BrowserHost {
       this.#scope,
       { startImmediately: true, uninterruptible: true },
     );
-    this.#closingTabDrains.set(tab.id, destroy);
+    this.#closingTabDrains.set(tab.id, { tab, drain: destroy });
     const results = yield* Effect.all([Fiber.join(destroy), this.#persistState()].map(Effect.exit), {
       concurrency: "unbounded",
     });
-    if (this.#closingTabDrains.get(tab.id) === destroy) this.#closingTabDrains.delete(tab.id);
+    if (this.#closingTabDrains.get(tab.id)?.drain === destroy) this.#closingTabDrains.delete(tab.id);
     const failure = results.find(Exit.isFailure);
     if (failure) return yield* Effect.failCause(failure.cause);
   }, Effect.uninterruptible).bind(this);
@@ -4481,7 +4482,7 @@ export class BrowserHost {
     const result = yield* Effect.exit(
       Effect.gen({ self: this }, function* () {
         const persistence = yield* Effect.forkIn(this.#persistState(), this.#scope, { startImmediately: true });
-        const drains = [...this.#closingTabDrains.values()].map(Fiber.join);
+        const drains = [...this.#closingTabDrains.values()].map(({ drain }) => Fiber.join(drain));
         for (const target of this.#persistentSessions()) target.flushStorageData();
         for (const tab of this.#tabs.values()) {
           tab.closing = true;
@@ -4492,7 +4493,7 @@ export class BrowserHost {
               yield* Deferred.await(tab.queue);
               yield* tab.engine.destroy();
               yield* Scope.close(tab.scope, Exit.void);
-              if (!tab.contents.isDestroyed()) tab.contents.close();
+              yield* closeAfterPageLeaves(tab.contents);
             }),
           );
         }
@@ -4559,6 +4560,10 @@ export class BrowserHost {
     tabSession: BrowserTabSession,
   ): Effect.fn.Return<void, BrowserOperationError> {
     const partition = browserTabPartition(tabSession);
+    const closing = [...this.#closingTabDrains.values()].filter(
+      ({ tab }) => tab.tabSession && browserTabPartition(tab.tabSession) === partition,
+    );
+    yield* Effect.forEach(closing, ({ drain }) => Fiber.await(drain), { concurrency: "unbounded", discard: true });
     if (this.tabIdsInSession(tabSession).length > 0)
       return yield* browserFailure(new Error(sourceText("error.backend.browserSessionInUse")));
     if (!this.#tabSessions.has(partition) && !existsSync(join(app.getPath("sessionData"), "Partitions", partition)))

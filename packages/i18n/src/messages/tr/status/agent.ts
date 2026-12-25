@@ -46,6 +46,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous} turu yanıt vermeden bitirdi. {model} modeline geçildi.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} için kredi kalmadı. {model} modeline geçildi. Yeniden kullanmak için kredi ekleyin ve sonra seçin.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google, bu Google hesabını Gemini için devre dışı bıraktı. {model} modeline geçildi. Google’dan hesabı yeniden etkinleştirmesini istemek için: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google, hesabınızın {previous} kullanamayacağını söylüyor. {model} modeline geçildi. Yeniden denemek için seçin.",
   "status.agent.modelReturnedAfterError": "Sağlayıcı hatasından sonra {model} modeline geri dönüldü.",
@@ -194,6 +196,7 @@ export const messages = {
   "status.agent.agentCoordinating": "Başka bir ajanla eşgüdüm sağlanıyor…",
   "status.agent.agentResponseReviewing": "Diğer ajanın yanıtını inceliyorum…",
   "status.agent.commandRunningUnnamed": "Bir komut çalıştırılıyor…",
+  "status.agent.stepsRunning": { one: "{count} adım çalıştırılıyor…", other: "{count} adım çalıştırılıyor…" },
   "status.agent.toolStepWorking": "Araç destekli sonraki adım yürütülüyor…",
   "status.agent.toolsFinding": "Uygun araç aranıyor…",
   "status.agent.toolsReading": "Araçların kullanımı okunuyor…",

@@ -633,6 +633,12 @@ to a specific post. The host checks the provider, account and sole viewer again 
 It omits a combined post if any item changed, closed, disappeared, or belongs to a paused topic.
 The data gives no permission to act.
 
+A routine owns a request to be reminded, such as "remind me at 15:00". The chat agent makes a one-time
+routine for it, and Proactivity makes no item, so the user gets one reminder at the requested time. When
+the request has only a day, the agent chooses a time and says so. When it has neither, the agent asks. The
+review model marks such a request with `reminder`, in any language, and `mergeReview` drops the marked
+item. A wait for a reply and a change to an open item stay in Proactivity.
+
 For a possible plan or change in the main chat, the agent can get a short instruction about
 Proactivity. When the user shares or changes a plan, the agent should reply in one short line.
 It can mention a check-in for a new plan if the message fits in the source quote and
@@ -869,6 +875,14 @@ agent checks keep separate counts. Neither has a daily request limit.
    A focused investigation uses the usual background setting. For an approval, the model
    can request one additional excerpt of the linked chat message. A request to send, book
    or pay is outside this review. The host does not retry an invalid response.
+   If the provider does not finish the answer, for example at the time limit, the messages
+   stay in the queue for at most three tries. The host waits one hour, then four hours. Check now
+   starts the next try. A newer chat message is reviewed at its usual time without the waiting
+   messages, and a waiting message holds no reminder. A new try also sends the person's later
+   messages in that chat, up to 40, so a finished or cancelled plan does not come back. It saves
+   nothing from those later messages alone. If they do not fit, the host drops the waiting
+   messages. A message changes the saved schedule only at its first review, so a new try does not
+   restore a cancelled event. Each try has its own reservation.
    A later correction can invalidate the result.
 4. After the provider starts a private thread and before it receives the prompt, the host
    claims the work and reserves its estimated cost in one
@@ -1850,7 +1864,8 @@ does the start or restore fail. At start and then each hour, the host also archi
 count as activity, reading does not. Routine threads are not part of either. When the user asks, the agent can
 also archive its finished threads with `archive_threads`, also the ones that the user or a routine started
 (#20455). The host keeps only the threads that pass the same idle check, and shows a confirm card with them
-(`OpenBotToolRouter.#archiveThreads`, `archiveThreadsCardSpec`). On approval it checks again and archives
+(`OpenBotToolRouter.#archiveThreads`, `archiveThreadsCardSpec`). For each other thread the agent gets the reason, such as the
+teammate whose reply the thread waits for (`AgentTasks.whyNotArchivable`, #40293). On approval it checks again and archives
 the ones that are still idle (`AgentTasks.archiveIdle`). The tool does not work in a channel or in an external
 chat, because other people read the titles there. A person can also archive finished threads by age: the thread
 list in the chat header on desktop and the web (`ThreadArchiveMenu`), and the thread list of one agent on the phone,
@@ -2077,6 +2092,9 @@ to test again. A saved change reaches the agents from their next turn.
 The finish check can also run when an agent reports a block or asks the user to sign in
 without using a tool. The check compares the request with the work, the answer and the
 agent's current instruction file. It uses the same file limit and secret masking as the agent.
+The check often runs on a smaller model than the agent, and Claude Code tells each process its own
+model name. So the check gets the model of the agent's last turn, and the rule that its own
+environment is only about itself. Without them, it told a Sonnet agent to say that it is Haiku (#40315).
 After an instruction change, the check decides whether a promised action is due now or
 describes the new rule for future requests. It also checks a reply that gives a result and
 then says what the agent will do, unless the agent clearly names an immediate step. It can
@@ -2148,7 +2166,11 @@ check gives no result, or the agent has no finish check, the step continues as i
 teammate's reply to the request of the wait gets no such continuation. Retries after an empty answer and
 recovery after a dropped stream do not look at waits of other messages (#35323). An open wait of a
 `start_task` task also counts for the main chat (`AgentTasks.reportsToMainChat`), because each such task
-reports there when its turn ends on the wait, also when a routine started the task.
+reports there when its turn ends on the wait, also when a routine started the task. A wait that a routine
+run opened counts for the main chat and for the thread of the routine, because the run shows its report in
+the main chat (#40604). This rule is only for the finish check: `AgentWaits.#requestChatOf` still decides
+where a wake goes. The check gets the note and the request of each open wait, so work that no wait covers
+continues.
 
 A run of an agent routine in its background thread also continues, but only on proof (#15210). When the run ends
 with an answer and its own plan has open steps, OpenBot asks the finish check. Only a "continue" verdict with a gap
@@ -2390,6 +2412,12 @@ while a refused hold of the account lasts. Pi, OpenCode and other providers that
 key for each model keep the hold on the one model. `TurnLifecycle` records the hold when the error comes, before the end of the turn picks a backup,
 so no backup model on the refused account runs, and a backup on another provider or account takes over.
 A completed turn on that account, or a new sign-in (`credentialChanged`), ends the hold (#19025).
+A Google account that Google disabled for a Terms of Service violation (`isGeminiAccountDisabled`) has the
+same account-wide hold, but with no end time, and the agent does not go back by itself
+(`isLastingGeminiRefusal`): a saved return to a model of that account is dropped. A new sign-in, a completed turn
+on the account, or a user who selects a model of it ends the hold or tries it again. The hold is in memory, so an
+app restart also ends it. The error keeps Google's appeal link. A second Google account runs only when the
+user put it in the backup order, because Google can suspend accounts that a tool switches (#39472).
 A message in the agent's own chat, in a task or from a routine that waits because the provider needs a
 sign-in (the `sign-in` hold) also moves to the first ready backup when the agent switches without
 asking (`DrainScheduler.waitsForMissingSignIn`, #37945). The return check for the agent's own model
@@ -2448,7 +2476,8 @@ The answer of the new turn shows as a second message. A turn that takes a messag
 ends the mark for the older answer. A task report that the agent gets during a self-started turn says that the text is
 not the final answer. While a task runs or waits, `history_search` and `history_read` with its `taskId`
 give `running: true` or the count of the messages from agents that wait (`waitingAgentMessages`), and the result
-of the last finished turn as `previousOutcome`, not `outcome`. The text of an agent's message still shows
+of the last finished turn as `previousOutcome`, not `outcome`. When the turn ended but the thread still has open
+work, such as a teammate's reply or background work, they give the reason as `openWork` beside `outcome` (#40293). The text of an agent's message still shows
 only after its turn ends (#32143).
 
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
@@ -2617,7 +2646,11 @@ true (`#onlyCommandsHoldPrompt`):
 OpenBot sends no `session/cancel`, so the command runs on. The next message ends the old prompt in the CLI,
 also with a command that still runs. When the CLI answers the old prompt, OpenBot books its usage on the turn
 that sent it. If the CLI refuses the old prompt during the reply after the command, that reply fails with the
-error. OpenBot sends no background wake prompt while such an old prompt is open. A reply that comes while a
+error. OpenBot sends no background wake prompt while such an old prompt is open. An old prompt that stays
+open with no command left means that the agent still works, for example on the report of a second command.
+The turn then does not end 3 s after a `usage_update`: it ends when the CLI answers the old prompt, or after
+`ACP_OWN_REPLY_QUIET_MS` with no update (`#openPromptGoesOn`, #40216). A message that the user sends in that time closes the shown reply, so its
+answer comes below it. If the CLI refuses the message, it goes back to the queue (`outlivingPrompt`). A reply that comes while a
 command still runs, such as a timer report, keeps the wait. A later turn that fails also keeps it, unless the
 user stopped that turn or OpenBot cancelled the session. After a failed turn no prompt is open, and the CLI
 sends no `usage_update` for its report, so that report ends after `ACP_OWN_REPLY_QUIET_MS` with no update. Threads, teammate requests, channels, chat apps,
@@ -3009,6 +3042,14 @@ accept it deletes the agents one after the other and reports `ok` or the error f
 the sidebar or Library cleanup fails after an agent is deleted, the tool logs it and reports the
 agent as deleted; the next start removes the places of agents that are gone. `scripts/agent-delete-tool-e2e.ts`
 checks these rules.
+On Windows, a program that uses the agent's folder keeps the folder from removal, for example the
+provider process that this agent shares with others. `AgentRemoval` then removes the agent and its
+record at once, and `LeftAgentFolders` saves the folder that is left in `agent-folder-removals/` in the
+user data folder (#40165). After each idle check of the providers, also after a restart,
+`AgentService` tries to remove these folders again. It waits while work uses a provider process that
+can hold the folder. When a different program holds the folder, it shows one `agent_folder_held` error and
+goes on. It never removes the folder of an agent that is in the list again. The `delete_agent` result
+marks such an agent with `folderLeft: true`.
 An agent delete also deletes the provider history of the agent's chats (#35373). Before it removes
 any record, `AgentRemoval` lists the provider sessions of every thread of the agent (main chat, tasks,
 execution and channel-context threads, `ProviderSessions.agentOwnedProviderSessions`). It deletes them
@@ -3379,12 +3420,16 @@ the file stays under a single-use token with the SHA-256 of its central director
 500,000 files (`INSTANCE_TRANSFER_LIMITS`). `apply` first adds the custom providers that are missing. It never saves a custom ACP agent:
 a saved custom agent starts its command to list its models, so a warning names the agent and its command,
 and the user adds it again after checking it. The models of an added provider are not listed yet: a save does not wait for
-model discovery, and the provider has no key until the user enters it. So an agent on such a model starts
+model discovery, and the provider has no key until the user enters it. So when OpenCode or Pi is ready, an agent on such a model starts
 on the default model, and a warning asks the user to choose it again when the provider is ready. Then it creates each selected agent through
 `AgentService` and the local skill library. Files go to the workspace root, and a name that is already
 there is saved beside it. Like the export, the import never writes `.openbot/` or the skill folders. An agent whose step fails is deleted with the skill revisions it published,
-and the others continue. A model that this computer does not offer, or whose provider is off, leaves
-the agent on the default model with a warning. Last, it adds MCP servers whose name is new, turned off, because a file can name any command, creates
+and the others continue. When the provider of an agent is not ready here (`modelListPending`), its model list
+is not known. The agent then keeps the model and effort of the file (`keepUnlistedModel`), and a warning asks the
+user to connect the provider. When the provider starts later and does not list the model,
+`moveAgentsOffUnlistedModels` moves the agent as it does for a removed model. A model that a ready provider does
+not offer, a custom ACP agent that is not here, or a provider that is off leaves the agent on the default model
+with a warning. Last, it adds MCP servers whose name is new, turned off, because a file can name any command, creates
 missing sidebar sections by name and assigns the new agents, connects routine flows with the new
 routine ids, and copies Shared files that are not already there. The result lists the providers that
 were signed in on the other computer and are not signed in here, each with a sign-in button.

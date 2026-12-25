@@ -209,6 +209,8 @@ const MISTRAL_OTHER_CALLS = [
   { toolCallId: "vibe-edit", title: "mcp_openbot.send_message", kind: "edit", untitledPermission: true },
 ];
 
+const MISTRAL_COMMAND = { toolCallId: "vibe-shell", title: "bash: ls", kind: "execute", untitledPermission: true };
+
 const ACCENTED_FOLDER = "Résumés";
 
 function sandboxCalls(name: string) {
@@ -480,6 +482,7 @@ interface Report {
   cursorWebUnconfined?: Run;
   cursorWebOtherFlavor?: Run;
   mistral?: Run;
+  mistralUnconfined?: Run;
   sandbox?: Run;
   copilot?: Record<string, Run>;
   failure?: string;
@@ -778,6 +781,31 @@ try {
   for (const call of MISTRAL_OTHER_CALLS)
     assert.equal(mistral.outcomes[call.toolCallId], "reject", `${call.toolCallId} keeps its card.`);
   assert.equal(mistral.cards.length, MISTRAL_OTHER_CALLS.length, "Only the other Mistral calls show a card.");
+
+  const mistralUnconfined = await run("mistral-unconfined", false, MISTRAL_ACP_FLAVOR, [
+    ...MISTRAL_BRIDGE_CALLS,
+    ...MISTRAL_OTHER_CALLS,
+    MISTRAL_COMMAND,
+  ]);
+  report.mistralUnconfined = mistralUnconfined;
+  assert.equal(mistralUnconfined.status, "completed", "The unconfined Mistral turn completes.");
+  for (const call of MISTRAL_BRIDGE_CALLS)
+    assert.equal(
+      mistralUnconfined.outcomes[call.toolCallId],
+      "allow",
+      `${call.toolCallId} runs without a card at Ask first.`,
+    );
+  for (const call of [...MISTRAL_OTHER_CALLS, MISTRAL_COMMAND])
+    assert.equal(
+      mistralUnconfined.outcomes[call.toolCallId],
+      "reject",
+      `${call.toolCallId} keeps its card at Ask first.`,
+    );
+  assert.equal(
+    mistralUnconfined.cards.length,
+    MISTRAL_OTHER_CALLS.length + 1,
+    "At Ask first, only Mistral calls that are not OpenBot tools show a card.",
+  );
 
   const sandbox = await run("sandbox", true, ANTIGRAVITY_ACP_FLAVOR, sandboxCalls("sandbox"), [], true);
   report.sandbox = sandbox;
