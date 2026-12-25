@@ -151,7 +151,12 @@ async function ask<T>(request: XRequest, decode: (value: unknown) => T, windowId
   }
 }
 
-let flushing: Promise<Set<string>> | null = null;
+interface OutboxFlush {
+  tried: Set<string>;
+  sent: Set<string>;
+}
+
+let flushing: Promise<OutboxFlush> | null = null;
 let flushingForced = false;
 
 const LABELS_KEY = "openbot.x-labels.v1";
@@ -186,14 +191,18 @@ function changeOutbox<T>(change: () => Promise<T>): Promise<T> {
   return next;
 }
 
-function flushOutbox(force = false, triedBefore: ReadonlySet<string> = new Set()): Promise<Set<string>> {
+function flushOutbox(force = false, triedBefore: ReadonlySet<string> = new Set()): Promise<OutboxFlush> {
   if (flushing) {
     if (!force || flushingForced) return flushing;
-    return flushing.then((tried) => flushOutbox(true, new Set([...triedBefore, ...tried])));
+    return flushing.then(async (before) => {
+      const next = await flushOutbox(true, new Set([...triedBefore, ...before.tried]));
+      return { tried: next.tried, sent: new Set([...before.sent, ...next.sent]) };
+    });
   }
   flushingForced = force;
   flushing = (async () => {
     const tried = new Set<string>();
+    const sent = new Set<string>();
     try {
       const now = Date.now();
       const stored = await readOutbox();
@@ -218,6 +227,7 @@ function flushOutbox(force = false, triedBefore: ReadonlySet<string> = new Set()
           decodeXSendResult,
         ).catch(() => null);
         if (answer?.ok) {
+          sent.add(post.id);
           void track("x_reply_action", { action: "sent", attempts: post.attempts });
           if (labels)
             await notify(
@@ -251,7 +261,7 @@ function flushOutbox(force = false, triedBefore: ReadonlySet<string> = new Set()
         await chrome.alarms.clear(OUTBOX_ALARM);
         await closeOffscreenIfIdle();
       }
-      return tried;
+      return { tried, sent };
     } finally {
       flushing = null;
     }
@@ -339,7 +349,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (isDynamicRecord(message) && message.kind === OUTBOX_FLUSH_MESSAGE && fromExtensionPage(sender)) {
     void flushOutbox(true).then(
-      () => sendResponse({}),
+      ({ sent }) => sendResponse({ sent: [...sent] }),
       () => sendResponse({}),
     );
     return true;

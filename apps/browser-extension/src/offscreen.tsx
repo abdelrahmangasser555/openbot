@@ -89,11 +89,21 @@ const reconnects = createReconnectLoop({
   async connectAgain(hostId, connected) {
     const current = target;
     if (!current || current.hostId !== hostId) return;
-    await current.connection.connect(current.host);
-    if (target === current) connected();
+    const granted = await current.connection.connect(current.host);
+    if (target !== current) return;
+    if (!sameCapabilities(granted, current.capabilities)) {
+      current.link.dispose();
+      current.capabilities = granted;
+      current.link = createClientBrowserLink({ request: current.connection.request, capabilities: granted });
+    }
+    connected();
   },
   fail: () => dropTarget(),
 });
+
+function sameCapabilities(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((entry) => right.includes(entry));
+}
 
 function dropTarget() {
   reconnects.stop();

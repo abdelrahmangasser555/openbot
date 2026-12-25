@@ -110,6 +110,7 @@ interface Report {
   islandAfterNavigation?: string;
   heldTooLong?: Step;
   sentCount?: string;
+  valueAfterMacSelectAll?: string;
   screenshots: string[];
   passed: boolean;
 }
@@ -237,6 +238,22 @@ try {
   assert.equal(report.sentCount, "1", "The agent click reached the page.");
   report.islandAfterAgentClick = await island(page);
   assert.equal(report.islandAfterAgentClick, AGENT, "The click of the agent does not take control from it.");
+
+  if (process.platform === "darwin") {
+    const fieldRef = /\[(e\d+)\] input text "Company"/u.exec(report.snapshotAfterDone.text)?.[1];
+    assert.ok(fieldRef);
+    const steps: ClientBrowserCommand[] = [
+      { kind: "click", tabId, target: { ref: fieldRef } },
+      { kind: "press", tabId, key: "Meta+A" },
+      { kind: "press", tabId, key: "Backspace" },
+    ];
+    for (const step of steps) {
+      const result = await command(step);
+      assert.ok(result.ok, result.text);
+    }
+    report.valueAfterMacSelectAll = await page.locator("#company").inputValue();
+    assert.equal(report.valueAfterMacSelectAll, "", "Meta+A selects the full text of the field on a Mac.");
+  }
 
   await page.evaluate(() =>
     document.querySelector("openbot-agent-overlay")?.shadowRoot?.getElementById("handoff")?.click(),

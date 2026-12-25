@@ -1334,6 +1334,21 @@ const NAMED_KEYS: Record<string, { code: string; keyCode: number; text?: string 
 };
 const MODIFIERS: Record<string, number> = { Alt: 1, Control: 2, Ctrl: 2, Meta: 4, Cmd: 4, Shift: 8 };
 
+const MAC_EDITING_COMMANDS: ReadonlyMap<string, string> = new Map([
+  ["4+KeyA", "selectAll"],
+  ["4+KeyC", "copy"],
+  ["4+KeyX", "cut"],
+  ["4+KeyV", "paste"],
+  ["4+KeyZ", "undo"],
+  ["12+KeyZ", "redo"],
+]);
+
+function macEditingCommands(code: string, modifiers: number): { commands?: string[] } {
+  if (!navigator.userAgent.includes("Macintosh")) return {};
+  const command = MAC_EDITING_COMMANDS.get(`${modifiers}+${code}`);
+  return command === undefined ? {} : { commands: [command] };
+}
+
 function typesText(key: string): boolean {
   const main = key.split("+").pop() || "+";
   const named = NAMED_KEYS[main === " " ? "Space" : main];
@@ -1414,7 +1429,13 @@ async function pressKey(id: number, key: string): Promise<void> {
   } else throw new BrowserCommandError("failed", `Unknown key: ${main}.`);
   const text = modifiers & (2 | 4) ? undefined : event.text;
   const base = { modifiers, key: event.key, code: event.code, windowsVirtualKeyCode: event.keyCode };
-  await send(id, "Input.dispatchKeyEvent", text ? { ...base, type: "keyDown", text } : { ...base, type: "rawKeyDown" });
+  await send(
+    id,
+    "Input.dispatchKeyEvent",
+    text
+      ? { ...base, type: "keyDown", text }
+      : { ...base, type: "rawKeyDown", ...macEditingCommands(event.code, modifiers) },
+  );
   await send(id, "Input.dispatchKeyEvent", { ...base, type: "keyUp" });
 }
 
