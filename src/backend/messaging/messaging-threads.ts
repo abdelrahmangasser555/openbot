@@ -44,6 +44,7 @@ import {
   type MessageTarget,
   type MessagingPlace,
   type PostChange,
+  WhatsAppMissedTags,
   WhatsAppPostNeedsConfirmation,
   WhatsAppSentIds,
 } from "./messaging-types";
@@ -312,6 +313,8 @@ const HISTORY_TIMEOUT_MS = 15_000;
 const OUTBOUND_START_WAIT_MS = 60_000;
 const FILES_TIMEOUT_MS = 120_000;
 const FILES_NO_ANSWER = "The files did not arrive in time. Try again in a few minutes.";
+const MISSED_TAGS_REASON =
+  "The message was posted, but these tags are plain text and notified nobody: OpenBot found no one member of the group for them. Do not post the message again only because of this. Tell the user who was not notified, and check the number with them. A tag is @ and the full number with its country code, digits only, with no +.";
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
 const POST_CHANGE_NO_ANSWER =
   "Discord did not answer in time. The change can be applied already: check the post before you try again.";
@@ -619,6 +622,7 @@ export class MessagingThreads {
       return historyResult(read.history, "channel");
     }
     const sentIds: string[] = [];
+    const missedTags = new Set<string>();
     const answer =
       call.tool === "messaging_list_places"
         ? yield* outbound.places(record.connectionId).pipe(
@@ -636,6 +640,7 @@ export class MessagingThreads {
             .pipe(
               Effect.provideService(WhatsAppPostNeedsConfirmation, true),
               Effect.provideService(WhatsAppSentIds, sentIds),
+              Effect.provideService(WhatsAppMissedTags, missedTags),
             );
     const ping = "ping" in answer ? answer.ping : undefined;
     const messageId = "posted" in answer ? answer.messageId : undefined;
@@ -658,9 +663,11 @@ export class MessagingThreads {
         connectionId: record.connectionId,
         platformChannelId: answer.ping?.platformChannelId ?? call.place,
       });
-    if (!("posted" in answer) || !answer.ping) return openBotToolResult(answer);
+    if (!("posted" in answer)) return openBotToolResult(answer);
     const { ping: _sentPing, ...result } = answer;
-    return openBotToolResult(result);
+    return openBotToolResult(
+      missedTags.size ? { ...result, notNotified: [...missedTags], notNotifiedReason: MISSED_TAGS_REASON } : result,
+    );
   });
 
   #postChangeAskers(

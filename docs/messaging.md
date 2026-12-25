@@ -244,6 +244,9 @@ this change deletes the agent with the last number, and the dialog says so.
   later, the answer is a new message. ✅ (done), ❌ (failed) or 🫡 (stopped) on your message shows the end.
 - An answer or a post that mentions a person as `@<user ID>` (the phone number) pings that person. An
   edit pings nobody, so an answer with a mention is a new message, and "Working on it…" is deleted.
+  In a group, OpenBot finds the person in the member list, also when a Brazilian or Mexican number is
+  written in its other form. A tag that matches no one member is plain text and pings nobody. The
+  result of `messaging_post` names these tags, so the agent can tell you.
 - Personal WhatsApp has no buttons. An approval ends with "Reply 1 to approve or 2 to deny." Only the
   person who wrote the request can answer it. `stop` stops the request.
 - Short messages that one person sends within 1.5 seconds become one request.

@@ -351,6 +351,10 @@ export const WhatsAppSentIds = Context.Reference<string[] | null>("openbot/Whats
   defaultValue: () => null,
 });
 
+export const WhatsAppMissedTags = Context.Reference<Set<string> | null>("openbot/WhatsAppMissedTags", {
+  defaultValue: () => null,
+});
+
 export const WhatsAppPostWaitsForConnection = Context.Reference<boolean>("openbot/WhatsAppPostWaitsForConnection", {
   defaultValue: () => true,
 });

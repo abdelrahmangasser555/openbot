@@ -131,6 +131,13 @@ const MEMBER = "48600100900";
 const MEMBER_LID = "888001";
 const FRIEND_LID = "888002";
 const HIDDEN_LID = "200123456789012";
+const BRAZIL_MEMBER = { typed: "5511988887777", account: "551188887777", lid: "888003" };
+const MEXICO_MEMBER = { typed: "525587654321", account: "5215587654321" };
+const HIDDEN_BRAZIL_MEMBER = { typed: "5541977776666", account: "554177776666", lid: "888004" };
+const LIDS = new Map([
+  [`${LID_FRIEND}@s.whatsapp.net`, LID_FRIEND_CHAT],
+  [`${HIDDEN_BRAZIL_MEMBER.account}@s.whatsapp.net`, `${HIDDEN_BRAZIL_MEMBER.lid}@lid`],
+]);
 const PAIRING_CODE: string = "ABCD1234";
 const lidDirectId = "IN-LID-DIRECT";
 const UNREADABLE_LABEL = "[A WhatsApp message that OpenBot cannot read]";
@@ -221,7 +228,7 @@ class FakeSocket implements WhatsAppSocket {
     lidMapping: {
       getPNForLID: async (lid: string) =>
         lid.startsWith("999") ? `${LID_FRIEND}@s.whatsapp.net` : lid.startsWith(OWNER_LID) ? OWNER_JID : null,
-      getLIDForPN: async (pn: string) => (pn === `${LID_FRIEND}@s.whatsapp.net` ? LID_FRIEND_CHAT : null),
+      getLIDForPN: async (pn: string) => LIDS.get(pn) ?? null,
     },
   };
 
@@ -678,7 +685,12 @@ async function readHistory(
   return JSON.parse(text);
 }
 
-async function postAs(agents: AgentService, agentId: string, place: string, text: string): Promise<void> {
+interface PostResult {
+  posted: boolean;
+  notNotified?: string[];
+}
+
+async function postAs(agents: AgentService, agentId: string, place: string, text: string): Promise<PostResult> {
   const result = await runCauseEffect(
     agents.messaging.outboundTool(
       agentId,
@@ -688,7 +700,9 @@ async function postAs(agents: AgentService, agentId: string, place: string, text
       () => Effect.succeed([]),
     ),
   );
-  assert.ok(result.success, result.contentItems[0]?.text);
+  const answer = result.contentItems[0]?.text ?? "";
+  assert.ok(result.success, answer);
+  return JSON.parse(answer);
 }
 
 async function leadReply(
@@ -4625,6 +4639,54 @@ async function run() {
           assert.ok(welcome && "mentions" in welcome.content, "A person who just joined got no notification.");
           assert.deepEqual(welcome.content.mentions, [joined.id], "A person who just joined got no notification.");
           return { text: expectedText, mentions: expectedMentions, joined: welcome.content.mentions };
+        } finally {
+          phone.members = [];
+          await runCauseEffect(messaging.listWhatsAppGroups(OWNER));
+        }
+      },
+    );
+
+    await step(
+      "messaging_post: a group tag finds the other number form, and the result names each tag that notified nobody (#40717)",
+      async () => {
+        phone.members = [
+          { id: `${MEMBER_LID}@lid`, phoneNumber: `${MEMBER}@s.whatsapp.net` },
+          { id: `${BRAZIL_MEMBER.lid}@lid`, phoneNumber: `${BRAZIL_MEMBER.account}@s.whatsapp.net` },
+          { id: `${MEXICO_MEMBER.account}@s.whatsapp.net` },
+          { id: `${HIDDEN_BRAZIL_MEMBER.lid}@lid` },
+        ];
+        await runCauseEffect(messaging.listWhatsAppGroups(OWNER));
+        const post = async (text: string) => {
+          const from = phone.sent.length;
+          const result = await postAs(agents, "agent-whatsapp-e2e", GROUP, text);
+          assert.ok(result.posted, "The group post was not sent.");
+          const sent = phone.sent.slice(from).filter((entry) => entry.jid === GROUP && "text" in entry.content);
+          assert.equal(sent.length, 1, "The group did not get one message.");
+          const content = sent[0]?.content;
+          assert.ok(content && "text" in content);
+          return { result, text: content.text, mentions: "mentions" in content ? content.mentions : undefined };
+        };
+        try {
+          const found = await post(
+            `Hi @${MEMBER}, @${BRAZIL_MEMBER.typed}, @${MEXICO_MEMBER.typed} and @${HIDDEN_BRAZIL_MEMBER.typed}`,
+          );
+          assert.equal(
+            found.text,
+            `Hi @${MEMBER_LID}, @${BRAZIL_MEMBER.lid}, @${MEXICO_MEMBER.account} and @${HIDDEN_BRAZIL_MEMBER.lid}`,
+          );
+          assert.deepEqual(found.mentions, [
+            `${MEMBER_LID}@lid`,
+            `${BRAZIL_MEMBER.lid}@lid`,
+            `${MEXICO_MEMBER.account}@s.whatsapp.net`,
+            `${HIDDEN_BRAZIL_MEMBER.lid}@lid`,
+          ]);
+          assert.equal(found.result.notNotified, undefined, "The result names a tag that notified its member.");
+          const missedText = `Hi @${MEMBER}, @${STRANGER} and @+${MEMBER}. Run \`ping @${STRANGER}\``;
+          const missed = await post(missedText);
+          assert.equal(missed.text, missedText.replace(`@${MEMBER},`, `@${MEMBER_LID},`));
+          assert.deepEqual(missed.mentions, [`${MEMBER_LID}@lid`]);
+          assert.deepEqual(missed.result.notNotified, [`@${STRANGER}`, `@+${MEMBER}`]);
+          return { found, missed };
         } finally {
           phone.members = [];
           await runCauseEffect(messaging.listWhatsAppGroups(OWNER));
