@@ -38,12 +38,14 @@ interface ReceiptRow {
 export interface DatabaseCoreOptions {
   userDataPath: string;
   checkIntegrity?: ((databasePath: string) => Effect.Effect<readonly unknown[] | null>) | undefined;
+  onMigrated?: (() => void) | undefined;
 }
 
 export class DatabaseCore {
   readonly path: string;
   readonly #legacyBackupRoot: string;
   readonly #checkIntegrity: DatabaseCoreOptions["checkIntegrity"];
+  readonly #onMigrated: DatabaseCoreOptions["onMigrated"];
   #db: DatabaseSync | null = null;
   #checkpointer: WalCheckpointer | null = null;
   #searchIndexer: MessageSearchIndexer | null = null;
@@ -54,6 +56,7 @@ export class DatabaseCore {
     this.path = join(options.userDataPath, "openbot.db");
     this.#legacyBackupRoot = join(options.userDataPath, "legacy-backup-v1");
     this.#checkIntegrity = options.checkIntegrity;
+    this.#onMigrated = options.onMigrated;
   }
 
   initialize = Effect.fn("DatabaseCore.initialize")(function* (this: DatabaseCore) {
@@ -77,7 +80,10 @@ export class DatabaseCore {
         if (!closedCleanly && !needsMigration) yield* this.#assertIntact(db);
         const checkAfterMigration = yield* storedSync(() => {
           this.#db = db;
-          return applyOpenBotMigrations(db, { closedCleanly: closedCleanly || !needsMigration });
+          return applyOpenBotMigrations(db, {
+            closedCleanly: closedCleanly || !needsMigration,
+            onMigrated: this.#onMigrated,
+          });
         });
         if (checkAfterMigration) yield* hadSchema ? this.#assertIntact(db) : storedSync(() => assertQuickCheck(db));
         yield* storedIO(() => chmod(this.path, 0o600));

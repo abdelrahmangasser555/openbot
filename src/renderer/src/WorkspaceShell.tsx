@@ -327,9 +327,11 @@ export function WorkspaceShell(props: {
       scope.retry();
     } else void retryServerConnection(server.id);
   };
+  const thisComputerServerStarting = () =>
+    activeServer()?.thisComputer === true && activeServer()?.state === "connecting" && scope.connection.synced;
   const connectionPhase = () =>
     serverWorkspacePhase({
-      hostedSleep: activeServer()?.hostedSleep,
+      hostedSleep: activeServer()?.hostedSleep ?? (thisComputerServerStarting() ? "waking" : undefined),
       updating: activeServer()?.hostRestart?.state === "restarting",
       blocked: serversLoadFailed(),
       waiting: scope.connection.failed,
@@ -377,7 +379,12 @@ export function WorkspaceShell(props: {
             id: server.id,
             name: server.name,
             ready: scope.loaded(),
-            quiet: Boolean(server.hostedSleep || server.hostRestart?.state === "restarting" || blockedRemoteServer()),
+            quiet: Boolean(
+              server.hostedSleep ||
+                server.hostRestart?.state === "restarting" ||
+                blockedRemoteServer() ||
+                thisComputerServerStarting(),
+            ),
             barVisible: connectionBarVisible(),
           }
         : null;

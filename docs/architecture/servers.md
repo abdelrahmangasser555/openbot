@@ -2986,6 +2986,11 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   child's `OPENBOT_LOCAL_SERVER_WORKING` line, reason `agent-turn`). After an unexpected exit, the desktop starts the child again
   after 5 seconds, at most 3 times in 10 minutes. The owner password is registered for redaction
   and is never logged.
+- **Start time.** The child writes `OPENBOT_LOCAL_SERVER_STARTING` every 10 seconds until its
+  services are ready, and after each database migration. The desktop stops a child that writes no
+  line in the first 90 seconds, or that is silent for 10 minutes after a starting line. The long
+  limit is necessary because a SQLite step on a large database blocks the main thread of the
+  child, so its timer cannot write (#40458).
 - **Provider sign-ins.** A server made since #15846 has the folder `provider-homes` in its user
   data. At each start, `LocalServers` gives the child its own `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and
   `GROK_HOME` there, so its default provider account is its own: a sign-in or a sign-out on one

@@ -32,6 +32,7 @@ import {
   LOCAL_SERVER_MEMBERS_REQUEST,
   LOCAL_SERVER_OWNER_USERNAME,
   LOCAL_SERVER_READY_PREFIX,
+  LOCAL_SERVER_STARTING_LINE,
   LOCAL_SERVER_WORKING_PREFIX,
   type LocalKeyRequest,
   type LocalServerCommand,
@@ -57,7 +58,8 @@ export class LocalServerFailure extends Schema.TaggedError<LocalServerFailure>()
 
 const { io: localIO, sync: localSync, rewrap: toLocalServerFailure } = causeHelpers(LocalServerFailure);
 
-const READY_TIMEOUT = Duration.seconds(90);
+const FIRST_LINE_LIMIT_MS = 90_000;
+const STARTING_SILENCE_LIMIT_MS = 10 * 60_000;
 const STOP_GRACE = Duration.seconds(6);
 const TRASH_RETRIES = 20;
 const TRASH_RETRY_DELAY = Duration.millis(500);
@@ -164,6 +166,22 @@ function startFailure(): LocalServerFailure {
 
 function damagedDatabaseFailure(): LocalServerFailure {
   return new LocalServerFailure({ cause: new Error(sourceText("error.remote.localServerDatabaseDamaged")) });
+}
+
+function readyBeforeSilence(
+  ready: Deferred.Deferred<LocalServerReady, LocalServerFailure>,
+  silenceEndsAt: () => number,
+): Effect.Effect<LocalServerReady, LocalServerFailure> {
+  return Effect.suspend(() => {
+    const remainingMs = silenceEndsAt() - performance.now();
+    if (remainingMs <= 0) return Effect.fail(startFailure());
+    return Deferred.await(ready).pipe(
+      Effect.timeoutOrElse({
+        duration: Duration.millis(remainingMs),
+        orElse: () => readyBeforeSilence(ready, silenceEndsAt),
+      }),
+    );
+  });
 }
 
 interface RunningChild {
@@ -359,6 +377,7 @@ export interface LocalServersOptions {
   log: { info: (message: string) => void; warn: (message: string, detail?: unknown) => void };
   platform: NodeJS.Platform;
   telemetryOff: () => boolean;
+  onStarting?: (serverId: string) => void;
   spawn?: SpawnChild;
 }
 
@@ -1034,9 +1053,15 @@ export class LocalServers {
     const running: RunningChild = { child, siteUploads: new Set(), stopping: false };
     this.#running.set(entry.id, running);
     if (this.#options.telemetryOff() !== telemetryOff) this.#send(entry.id, { type: "telemetry", off: !telemetryOff });
+    if (entry.serverId) this.#options.onStarting?.(entry.serverId);
     const ready = Deferred.makeUnsafe<LocalServerReady, LocalServerFailure>();
+    let silenceEndsAt = performance.now() + FIRST_LINE_LIMIT_MS;
     if (child.stdout)
       createInterface({ input: child.stdout }).on("line", (line) => {
+        if (line === LOCAL_SERVER_STARTING_LINE) {
+          silenceEndsAt = performance.now() + STARTING_SILENCE_LIMIT_MS;
+          return;
+        }
         if (line === LOCAL_SERVER_MEMBERS_REQUEST) {
           this.#readMembers(entry.id);
           return;
@@ -1075,9 +1100,7 @@ export class LocalServers {
     });
 
     return yield* Effect.gen({ self: this }, function* () {
-      const value = yield* Deferred.await(ready).pipe(
-        Effect.timeoutOrElse({ duration: READY_TIMEOUT, orElse: () => Effect.fail(startFailure()) }),
-      );
+      const value = yield* readyBeforeSilence(ready, () => silenceEndsAt);
       const pinned = yield* this.#pin(entry, value);
       this.#announce();
       const attach: LocalServerAttachInput = {

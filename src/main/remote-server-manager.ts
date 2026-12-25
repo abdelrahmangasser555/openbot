@@ -1656,6 +1656,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#emitChanged();
   }
 
+  showLocalServerStarting(serverId: string): void {
+    if (!this.#store.has(serverId)) return;
+    this.#connections.setState(serverId, "connecting");
+    this.#emitChanged();
+  }
+
   setThisComputerMembersListener(listener: (serverId: string) => void): void {
     this.#thisComputerMembersChanged = listener;
   }
