@@ -4,6 +4,7 @@ import {
   containsSecretBesidesSavedValues,
   createOpenBotLogger,
   type LogValue,
+  redactDataCell,
   redactPostText,
   redactSecrets,
   redactText,
@@ -178,6 +179,56 @@ describe("redactText", () => {
       'note {"email":"jan@example.com","apiKey":"[redacted]"}',
     );
     expect(redactSecrets('{"jan@example.com":"Bearer abcdef123456"}')).toBe('{"jan@example.com":"[redacted]"}');
+  });
+
+  it.each([
+    '{"key":"11111111-2222-3333-4444-555555555555","title":"row one"}',
+    '[{"key":1},{"key":null},{"Key":"m2"}]',
+    '{"rows":[{"key":"m1","at":{"key":"m2"}}]}',
+  ])("keeps a record key in a data cell: %s", (cell) => {
+    expect(redactDataCell(cell)).toBe(cell);
+    expect(redactSecrets(cell)).not.toBe(cell);
+    expect(redactText(cell)).not.toBe(cell);
+  });
+
+  it("masks a saved secret and a key format in the record key of a data cell and in logs", () => {
+    const saved = "record-key-saved-secret-7316";
+    const format = `ghp_${"a1B2".repeat(9)}`;
+    registerSecretValue(saved);
+    for (const secret of [saved, format, "Bearer abcdef123456"]) {
+      for (const cell of [`{"key":"${secret}"}`, `{"key":"id ${secret}"}`, `row {"key":"${secret}"} end`]) {
+        for (const rules of [redactDataCell, redactSecrets, redactText]) expect(rules(cell)).not.toContain(secret);
+      }
+      expect(redactValue({ key: secret })).toEqual({ key: "[redacted]" });
+    }
+  });
+
+  it.each([
+    '{"apiKey":"hidden-1"}',
+    '{"keys":["hidden-1"]}',
+    '{"key":{"k":"hidden-1"}}',
+    '{"key":["hidden-1"]}',
+    '{"key":"{\\"k\\":\\"hidden-1\\"}"}',
+    '{"name":"api_key","key":"hidden-1"}',
+    '{"key":"token","value":"hidden-1"}',
+    '{"headers":{"key":"hidden-1"}}',
+    'row {"name":"api_key","key":"hidden-1"} end',
+    '{"Name":"DB_PASSWORD","Key":"hidden-1"}',
+    '{"key":"[1,\\u0022hidden-1\\u0022]"}',
+    '{"key":"[hidden-1]"}',
+    '{"key":"m1"}\n{"key":"hidden-1"}',
+    '"name":"api\\u005fkey","key":"hidden-1"}',
+    '"key":"https:\\/\\/hooks.slack.com\\/services\\/hidden-1","n":1}',
+    'password := {"id":"a","key":"hidden-1"}',
+    '"password": {\n "id": "a",\n "key": "hidden-1"\n} end',
+  ])("masks a secret field in a data cell as in other agent text: %s", (cell) => {
+    expect(redactDataCell(cell)).toBe(redactSecrets(cell));
+    expect(redactDataCell(cell)).not.toContain("hidden-1");
+  });
+
+  it("does not return a changed number as the record key of a data cell", () => {
+    const cell = '{"key":1234567890123456789,"apiKey":"x"}';
+    expect(redactDataCell(cell)).toBe('{"key":"[redacted]","apiKey":"[redacted]"}');
   });
 
   it("masks only key formats in a chat app post", () => {

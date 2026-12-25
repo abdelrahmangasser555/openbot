@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { redactSecrets } from "@openbot/logging";
+import { redactDataCell, redactSecrets } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import { AGENT_DATABASE_LIMITS } from "../agent-data/agent-database-protocol";
@@ -135,7 +135,7 @@ function readResult(result: AgentDatabaseQueryResult) {
   if (bytes > QUERY_RESULT_BYTES)
     return openBotToolFailure("The column names exceed the page size. Select fewer columns or use shorter aliases.");
   for (const row of result.rows) {
-    const masked = row.map((cell) => (typeof cell === "string" ? redactSecrets(cell) : cell));
+    const masked = row.map((cell) => (typeof cell === "string" ? redactDataCell(cell) : cell));
     bytes += Buffer.byteLength(JSON.stringify(masked)) + (rows.length === 0 ? 0 : 1);
     if (bytes > QUERY_RESULT_BYTES) {
       if (!rows.length)

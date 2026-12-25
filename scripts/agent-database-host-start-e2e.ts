@@ -541,10 +541,26 @@ async function checkQueryPages(tables: AgentTables) {
   assert.ok(sent.rows[0]?.[1] === `${prefix}[redacted]`, "The tool must mask a saved secret after character 2,000.");
   const saved = await Effect.runPromise(tables.query(select, []));
   assert.ok(saved.ok && saved.value.rows[0]?.[1] === stored, "Masking a reply must not change the stored value.");
+  const record = JSON.stringify({ key: "11111111-2222-3333-4444-555555555555", title: "row one" });
+  const saveRecord = async (text: string) => {
+    const reply = await Effect.runPromise(
+      handleDataTool("execute_data", { sql: "UPDATE wide_00 SET value = ?1 WHERE true", params: [text] }, "A", tables),
+    );
+    assert.ok(reply?.success, "The record was not saved.");
+  };
+  await saveRecord(record);
+  const read = queryPage.parse(JSON.parse(await run(select, []))).rows[0]?.[1];
+  assert.equal(read, record, "The tool must return the record ID in a key field.");
+  await saveRecord(read);
+  const rewritten = await Effect.runPromise(tables.query(select, []));
+  assert.ok(rewritten.ok && rewritten.value.rows[0]?.[1] === record, "Saving a read row must keep its record ID.");
+  await saveRecord(JSON.stringify({ key: secret, apiKey: "unsaved-value", title: "row two" }));
+  const maskedRecord = queryPage.parse(JSON.parse(await run(select, []))).rows[0]?.[1];
+  assert.equal(maskedRecord, JSON.stringify({ key: "[redacted]", apiKey: "[redacted]", title: "row two" }));
   const expanded = queryPage.parse(JSON.parse(await run(sql, [`${secret} `.repeat(20), 0])));
   assert.ok(expanded.truncated && expanded.returnedRows === expanded.rows.length && expanded.returnedRows > 0);
   assert.ok(expanded.rows.every(([, value]) => value === "[redacted] ".repeat(20)));
-  return { hostBytes, reads, wideTables: shared.length, maskedRows: expanded.returnedRows };
+  return { hostBytes, reads, wideTables: shared.length, maskedRows: expanded.returnedRows, record: read, maskedRecord };
 }
 
 function stdioHost(args: string[], readyDelayMs = 0, replyDelayMs = 0): AgentDatabaseHostProcess {

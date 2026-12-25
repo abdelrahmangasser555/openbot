@@ -35,6 +35,8 @@ const SECRET_KEY = new RegExp(`^(?:${SECRET_LABEL}|keys?)$`, "iu");
 
 const JSON_BARE_KEY = /("keys?"\s*:\s*)(\[redacted\]|"[^"]*"|'[^']*'|[^\s,;)}\]]+)/giu;
 
+const NAME_OR_KEY = /^(?:name|key)$/iu;
+const RECORD_KEY = /^key$/iu;
 const HEADER_KEY = /^headers$/iu;
 
 const MAX_PARAM_LENGTH = 2_000;
@@ -186,6 +188,10 @@ export function redactSecrets(value: string): string {
   return redact(value, false, "keepPastScanBound");
 }
 
+export function redactDataCell(value: string): string {
+  return redact(value, false, "keepPastScanBound", true);
+}
+
 export function redactSecretsKeepingUnscanned(value: string): string {
   return redact(value, false, "keep");
 }
@@ -277,10 +283,11 @@ function isWholeToken(value: string, start: number, end: number): boolean {
 
 type UnscannedText = "drop" | "keepPastScanBound" | "keep";
 
-function redact(value: string, emails: boolean, unscanned: UnscannedText = "drop"): string {
+function redact(value: string, emails: boolean, unscanned: UnscannedText = "drop", keepsRecordKey = false): string {
   const marked = markRegisteredSecrets(value);
   const redacted =
-    redactSerializedJson(marked, emails) ?? applyTextRules(redactEmbeddedJson(marked, emails, unscanned), emails);
+    redactSerializedJson(marked, emails, keepsRecordKey) ??
+    applyTextRules(redactEmbeddedJson(marked, emails, unscanned), emails);
   return marked === value ? redacted : redacted.replace(MARKERS, "[redacted]");
 }
 
@@ -440,10 +447,10 @@ function redactEmbeddedJson(value: string, emails: boolean, unscanned: Unscanned
 
 const parseLogValue: (text: string) => LogValue = JSON.parse;
 
-function parseRedacted(candidate: string, emails: boolean): string | null {
+function parseRedacted(candidate: string, emails: boolean, keepsRecordKey = false): string | null {
   try {
     const parsed = parseLogValue(candidate);
-    const converted = convertValue(parsed, new Set<object>(), { emails, unscanned: "drop" });
+    const converted = convertValue(parsed, new Set<object>(), { emails, unscanned: "drop", keepsRecordKey });
     if (unchangedKeyCount(parsed, converted) === writtenKeyCount(candidate)) return candidate;
     return JSON.stringify(converted) ?? null;
   } catch {
@@ -526,10 +533,10 @@ function redactAssignedValue(_match: string, label: string, value: string): stri
   return `${label}${quote}[redacted]${quote}`;
 }
 
-function redactSerializedJson(value: string, emails: boolean): string | null {
+function redactSerializedJson(value: string, emails: boolean, keepsRecordKey: boolean): string | null {
   const trimmed = value.trim();
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
-  return parseRedacted(trimmed, emails);
+  return parseRedacted(trimmed, emails, keepsRecordKey);
 }
 
 export function redactValue(value: LogValue): LogValue {
@@ -547,6 +554,7 @@ export function toSecretSafeValue(value: unknown): LogValue {
 interface ConversionRules {
   emails: boolean;
   unscanned: UnscannedText;
+  keepsRecordKey?: boolean;
 }
 
 const LOG_RULES: ConversionRules = { emails: true, unscanned: "drop" };
@@ -563,7 +571,7 @@ function convertSafely<T>(value: T, rules = LOG_RULES): LogValue {
 const MAX_CONVERSION_DEPTH = 32;
 
 function convertValue<T>(value: T, seen: Set<object>, rules: ConversionRules, depth = 0): LogValue {
-  const text = (input: string) => redact(input, rules.emails, rules.unscanned);
+  const text = (input: string) => redact(input, rules.emails, rules.unscanned, rules.keepsRecordKey);
   if (typeof value === "string") return text(value);
   if (value === null) return null;
   if (value === undefined) return undefined;
@@ -596,11 +604,13 @@ function convertValue<T>(value: T, seen: Set<object>, rules: ConversionRules, de
     const secretPair = entries.some(
       ([key, entry]) => (key === "name" || key === "key") && typeof entry === "string" && SECRET_KEY.test(entry),
     );
+    const showsKey = rules.keepsRecordKey && !entries.some(([key, entry]) => namesSecret(key, entry));
     return Object.fromEntries(
-      entries.map(([key, entry]): [string, LogValue] => [
-        text(key),
-        secretPair && key === "value" ? "[redacted]" : convertEntry(key, entry, seen, rules, depth),
-      ]),
+      entries.map(([key, entry]): [string, LogValue] => {
+        if (secretPair && key === "value") return [text(key), "[redacted]"];
+        if (showsKey && isRecordKey(key, entry)) return [text(key), convertValue(entry, seen, rules, depth + 1)];
+        return [text(key), convertEntry(key, entry, seen, rules, depth)];
+      }),
     );
   }
   try {
@@ -608,6 +618,15 @@ function convertValue<T>(value: T, seen: Set<object>, rules: ConversionRules, de
   } catch {
     return UNSERIALIZABLE;
   }
+}
+
+function namesSecret(key: string, entry: unknown): boolean {
+  return NAME_OR_KEY.test(key) && typeof entry === "string" && SECRET_KEY.test(entry);
+}
+
+function isRecordKey(key: string, entry: unknown): boolean {
+  if (!RECORD_KEY.test(key)) return false;
+  return typeof entry === "string" ? !/["{[]/u.test(entry) : entry === null || Number.isSafeInteger(entry);
 }
 
 function convertEntry(key: string, entry: unknown, seen: Set<object>, rules: ConversionRules, depth: number): LogValue {
