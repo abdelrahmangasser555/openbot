@@ -54,7 +54,7 @@ import {
   type McpShapeFailed,
   type McpToolRuntimes,
   mcpHandoffHeaders,
-  mcpLaunchEnvironment,
+  mcpLaunchEnvironmentForFiveMinuteCalls,
   NO_MCP_TOOL_RUNTIMES,
   type ResolvedMcpServer,
   toMcpShapeFailed,
@@ -1067,7 +1067,7 @@ function createTransport(
     ...(server.workingDirectory ? { cwd: server.workingDirectory } : {}),
     env: {
       ...getDefaultEnvironment(),
-      ...mcpLaunchEnvironment(server),
+      ...mcpLaunchEnvironmentForFiveMinuteCalls(server),
     },
   });
 }

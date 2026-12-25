@@ -1,7 +1,7 @@
 #!/bin/sh
 
 osascript=/usr/bin/osascript
-limit_seconds=90
+limit_seconds=${OPENBOT_APPLE_READ_LIMIT_SECONDS:-600}
 
 if [ "$*" != "-l JavaScript -" ]; then
   exec "$osascript" "$@"
@@ -11,7 +11,11 @@ script=$(cat)
 
 case $script in
   *removeEvent* | *saveEvent*) stuck_message= ;;
-  *"ObjC.import('EventKit')"* | *"Application('Calendar')"*)
+  *"ObjC.import('EventKit')"*)
+    limit_seconds=60
+    stuck_message="Calendar did not answer in $limit_seconds seconds."
+    ;;
+  *"Application('Calendar')"*)
     stuck_message="Calendar did not answer in $limit_seconds seconds, so OpenBot stopped this read. Do not repeat the same read. Tell the user: unlock the Mac, open System Settings › Privacy & Security › Calendars, and check that OpenBot has full access. Without it, reading events is very slow."
     ;;
   *"Application('Reminders')"*)

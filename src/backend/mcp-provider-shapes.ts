@@ -101,6 +101,7 @@ export type UsableMcpServer =
       workingDirectory: string;
       path: string | null;
       runtimeEnvironment?: Readonly<Record<string, string>>;
+      firstPathDirectory?: string;
       url: string;
       authorization: string | null;
       proxied: boolean;
@@ -115,6 +116,7 @@ export type UsableMcpServer =
       workingDirectory?: undefined;
       path?: undefined;
       runtimeEnvironment?: undefined;
+      firstPathDirectory?: undefined;
       url?: undefined;
       authorization?: undefined;
       proxied?: undefined;
@@ -203,6 +205,7 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       workingDirectory: expandHomePath(config.workingDirectory),
       path: catalog.firstPathDirectory ? prependToPath(path, catalog.firstPathDirectory) : path,
       ...(catalog.environment ? { runtimeEnvironment: catalog.environment } : {}),
+      ...(catalog.firstPathDirectory ? { firstPathDirectory: catalog.firstPathDirectory } : {}),
       url: "",
       authorization: null,
       proxied: false,
@@ -394,6 +397,16 @@ export function mcpLaunchEnvironment(server: UsableMcpServer): Record<string, st
   const environment = { ...server.runtimeEnvironment, ...mcpEnvironment(server.config) };
   if (server.path) environment.PATH = server.path;
   return environment;
+}
+
+const APPLE_READ_LIMIT_ENV = "OPENBOT_APPLE_READ_LIMIT_SECONDS";
+const APPLE_READ_LIMIT_FOR_FIVE_MINUTE_CALLS = "230";
+
+export function mcpLaunchEnvironmentForFiveMinuteCalls(server: UsableMcpServer): Record<string, string> {
+  const environment = mcpLaunchEnvironment(server);
+  return server.firstPathDirectory
+    ? { [APPLE_READ_LIMIT_ENV]: APPLE_READ_LIMIT_FOR_FIVE_MINUTE_CALLS, ...environment }
+    : environment;
 }
 
 export function mcpEnvironment(config: McpServerConfig): Record<string, string> {
@@ -707,7 +720,7 @@ export function codexMcpServers(
       record[name] = {
         command: server.command,
         args: server.args,
-        env: withReconnectValue(mcpLaunchEnvironment(server), MCP_RECONNECT_ENV, reconnect),
+        env: withReconnectValue(mcpLaunchEnvironmentForFiveMinuteCalls(server), MCP_RECONNECT_ENV, reconnect),
         startup_timeout_sec: CODEX_STDIO_STARTUP_TIMEOUT_SEC,
         ...(server.workingDirectory ? { cwd: server.workingDirectory } : {}),
       };
