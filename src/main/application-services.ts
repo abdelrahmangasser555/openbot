@@ -343,6 +343,14 @@ import {
   readDevelopmentHostEmail,
   startDevelopmentRemoteRole,
 } from "./development-remote-bootstrap";
+import {
+  applyDevSpaceSetup,
+  devSpaceEnabled,
+  mergeDevSpaceProviderEnvironment,
+  prepareDevSpaceFirstStart,
+  readVisibleAgentCount,
+  startDevSpaceStatus,
+} from "./devspace";
 import { DOWNLOAD_URL } from "./download-url";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
 import { DynamicIslandFailed, DynamicIslandWindowController, toDynamicIslandFailed } from "./dynamic-island-window";
@@ -797,6 +805,7 @@ const TEARDOWN_ORDER = {
   launchPublishRetry: 14.5,
   hostedServerActivity: 15,
   developmentActivity: 15.5,
+  devSpaceStatus: 15.6,
   serverMemory: 16,
   serverMode: 17,
   computerUseHighlight: 18,
@@ -2100,6 +2109,7 @@ export async function createApplicationServices({
   });
   browser.onChanged((tabs, activeTabId) => forwardBrowserDisplayState(LOCAL_SERVER_ID, { tabs, activeTabId }));
   const setupFile = join(app.getPath("userData"), SETUP_FILE);
+  if (devSpaceEnabled()) await prepareDevSpaceFirstStart(setupFile);
   const analyticsPreferenceFile = join(app.getPath("userData"), ANALYTICS_PREFERENCE_FILE);
   const updatePreferenceFile = join(app.getPath("userData"), UPDATE_PREFERENCE_FILE);
   const routineHoldFile = join(app.getPath("userData"), ROUTINE_HOLD_FILE);
@@ -3114,7 +3124,8 @@ export async function createApplicationServices({
       claudeUserSetup: () => claudeUserSetup.get().enabled,
       promptSuggestions: () => promptSuggestions.get().enabled,
       claudeCompactWindow: () => claudeCompactWindow.get().tokens,
-      providerEnvironment: (provider) => providerEnvironmentSetting.resolve(provider),
+      providerEnvironment: (provider) =>
+        mergeDevSpaceProviderEnvironment(provider, providerEnvironmentSetting.resolve(provider)),
       customProviders: () => modelReasoning.configs(),
       customAgents: () => customAgents.configs(),
       resolveCustomAgentCommand: resolveCustomAgent,
@@ -6078,6 +6089,12 @@ export async function createApplicationServices({
       yield* routineFlowRuntime.sweep();
       yield* workflowRuntime.sweep();
       yield* routineResultRuntime.recover();
+      if (devSpaceEnabled())
+        yield* applyDevSpaceSetup({
+          service,
+          userDataPath: app.getPath("userData"),
+          logger,
+        });
     }),
   );
   const restartReadinessWith = (agentServiceWork: readonly string[]): RestartReadiness =>
@@ -6191,6 +6208,17 @@ export async function createApplicationServices({
       onError: (message, error) => logger.warn(message, toLogValue(error)),
     });
     teardown.push(TEARDOWN_ORDER.developmentActivity, "the development activity mark", stopMarking);
+  }
+  if (devSpaceEnabled()) {
+    const stopDevSpaceStatus = startDevSpaceStatus({
+      userDataPath: app.getPath("userData"),
+      ready: () => agentInitialization.succeeded,
+      inUse: () => service.hasActiveWork().length > 0,
+      agentCount: () => readVisibleAgentCount(service.listAgents()),
+      nextRoutineDueAt: () => service.nextRoutineDueAt(),
+      onError: (error) => logger.warn("DevSpace could not write the status file.", toLogValue(error)),
+    });
+    teardown.push(TEARDOWN_ORDER.devSpaceStatus, "the DevSpace status file", stopDevSpaceStatus);
   }
   if (hostedServer) {
     const hostedServerStartRetry = new HostedServerStartRetry({
