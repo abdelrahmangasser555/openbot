@@ -40,13 +40,14 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const CLAUDE = agentProviderDescriptor("claude").displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: CLAUDE });
 const PROMPT_BLOCK = "UserPromptSubmit operation blocked by hook:\n[/hooks/check.sh]: Request refused.";
-const PROMPT_LATE =
-  "UserPromptSubmit operation blocked by hook:\nUserPromptSubmit hook callback timed out after 600000ms";
-const PROMPT_LIMIT =
-  "UserPromptSubmit operation blocked by hook:\n[/hooks/check.sh]: You've hit your usage limit. Not logged in.";
+const HOOK_REASONS = {
+  "HOOK-LATE": "UserPromptSubmit hook callback timed out after 600000ms",
+  "HOOK-CRASH": "Error: ENOENT: no such file\n    at check (/hooks/check.js:3:9)",
+  "HOOK-STOP": "Blocked by [policy 3]: remove the key.",
+  "HOOK-LIMIT": "You've hit your usage limit. Not logged in.",
+  "HOOK-BLOCK": "Request refused.",
+};
 const MESSAGE_LATE = sourceText("error.provider.claudeMessageLate");
-const PROMPT_CRASH =
-  "UserPromptSubmit operation blocked by hook:\n[[ -e /hooks/on ] && node check.js]: Error: ENOENT: no such file\n    at check (/hooks/check.js:3:9)";
 const MESSAGE_STOPPED = sourceText("error.provider.claudeMessageStopped");
 const messageStopped = (detail: string) => sourceText("error.provider.claudeMessageStoppedReason", { detail });
 const COMPACTION_STOP =
@@ -167,11 +168,16 @@ const turn = (message) => {
       permission_denials: [] }));
     return;
   }
-  const blocked = text.includes("HOOK-LATE") ? ${JSON.stringify(PROMPT_LATE)}
-    : text.includes("HOOK-CRASH") ? ${JSON.stringify(PROMPT_CRASH)}
-    : text.includes("HOOK-LIMIT") ? ${JSON.stringify(PROMPT_LIMIT)}
-    : text.includes("HOOK-BLOCK") ? ${JSON.stringify(PROMPT_BLOCK)} + "\\n\\n\\nOriginal prompt: " + text : null;
-  if (blocked !== null) {
+  const hook = Object.entries(${JSON.stringify(HOOK_REASONS)}).find(([name]) => text.includes(name));
+  if (hook) {
+    const [name, reason] = hook;
+    const start = "UserPromptSubmit operation blocked by hook:\\n";
+    const blocked = name === "HOOK-LATE" ? start + reason
+      : name === "HOOK-STOP" ? "Operation stopped by hook: " + reason
+      : start + "[/hooks/check.sh]: " + reason + "\\n\\n\\nOriginal prompt: " + text;
+    if (!text.includes("HOOK-OLD"))
+      write(frame({ type: "system", subtype: "informational", uuid: randomUUID(), content: blocked,
+        prompt_submit_outcome: { kind: "blocked_by_hook", prompt_kept: false, reason } }));
     write(frame({ type: "result", subtype: "success", is_error: false, uuid: randomUUID(),
       result: blocked,
       user_message_uuid: message.uuid, user_message_uuids: [message.uuid], duration_ms: 1, duration_api_ms: 0,
@@ -527,9 +533,11 @@ try {
   const rules = join(agent.workspacePath, "AGENTS.md");
   for (const [text, error] of [
     ["HOOK-LATE", MESSAGE_LATE],
-    ["HOOK-BLOCK", messageStopped("Request refused.")],
-    ["HOOK-LIMIT", messageStopped("You've hit your usage limit. Not logged in.")],
+    ["HOOK-BLOCK", messageStopped(HOOK_REASONS["HOOK-BLOCK"])],
+    ["HOOK-LIMIT", messageStopped(HOOK_REASONS["HOOK-LIMIT"])],
     ["HOOK-CRASH", MESSAGE_STOPPED],
+    ["HOOK-BLOCK HOOK-OLD", MESSAGE_STOPPED],
+    ["HOOK-STOP", messageStopped(HOOK_REASONS["HOOK-STOP"])],
   ] as const) {
     const id = randomUUID();
     const rule = `RULE-${id}`;
@@ -588,7 +596,7 @@ try {
   report.channelCases["HOOK-BLOCK"] = blocked;
   if (
     blocked.state !== "failed" ||
-    blocked.error !== messageStopped("Request refused.") ||
+    blocked.error !== messageStopped(HOOK_REASONS["HOOK-BLOCK"]) ||
     blocked.reply !== null ||
     blocked.turns !== 1
   )

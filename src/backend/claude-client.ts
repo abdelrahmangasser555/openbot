@@ -501,6 +501,7 @@ interface ActiveTurn {
   assistantMessages: Map<string, string>;
   requestUsage: Map<string, { model: string; usage: unknown }>;
   modelAnswered: boolean;
+  promptBlockReason: string;
   blockedPrompt: BlockedPrompt | null;
   toolCalls: Map<
     string,
@@ -3758,6 +3759,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       assistantMessages: new Map<string, string>(),
       requestUsage: new Map(),
       modelAnswered: false,
+      promptBlockReason: "",
       blockedPrompt: null,
       toolCalls: new Map(),
       usageLimit: null,
@@ -4164,6 +4166,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const requested = getString(restriction, "requested_model");
       const effective = getString(restriction, "effective_model");
       if (requested && effective) this.#followRestrictedModel(runtime, requested, effective);
+      const blockReason = getString(getRecord(message, "prompt_submit_outcome"), "reason");
+      if (runtime.activeTurn && blockReason) runtime.activeTurn.promptBlockReason = blockReason;
     }
     if (message.type === "system" && message.subtype === "status") {
       const status =
@@ -4615,11 +4619,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       queryLogger.info("Claude ended a turn of its own before the message's turn.", { threadId: runtime.id });
       return;
     }
-    if (turn && completed && !turn.modelAnswered) turn.blockedPrompt = blockedPromptOf(result);
+    if (turn && completed && !turn.modelAnswered) turn.blockedPrompt = blockedPromptOf(result, turn.promptBlockReason);
     if (turn?.blockedPrompt) {
       queryLogger.warn("A Claude hook stopped a message before the model got it.", {
         threadId: runtime.id,
-        cause: turn.blockedPrompt.causeCode,
+        message: turn.blockedPrompt.message,
       });
       yield* this.#completeTurn(runtime, "failed", turn.blockedPrompt.message);
       return;
@@ -5221,7 +5225,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                     : crashed
                       ? { causeCode: "provider_exited" }
                       : turn.blockedPrompt
-                        ? { causeCode: turn.blockedPrompt.causeCode }
+                        ? { causeCode: "unknown" }
                         : turn.refusedPrompt
                           ? { causeCode: "content_blocked" }
                           : {}),
@@ -5931,30 +5935,23 @@ function customEndpointBillingText(
 interface BlockedPrompt {
   message: string;
   shown: string;
-  causeCode: "content_blocked" | "unknown";
 }
 
-const PROMPT_BLOCK_START = /^UserPromptSubmit operation blocked by hook:?\s*/u;
-const PROMPT_HOOK_LATE = /^UserPromptSubmit hook callback timed out\b/u;
-const PROMPT_BLOCK_COMMAND = /^\[.*\]:\s*/u;
-const PROMPT_BLOCK_ORIGINAL = "\n\nOriginal prompt: ";
+const PROMPT_BLOCK_TEXT = /^(?:UserPromptSubmit operation blocked|Operation stopped) by hook\b/u;
+const PROMPT_HOOK_LATE = /^UserPromptSubmit operation blocked by hook:\s*UserPromptSubmit hook callback timed out\b/u;
 
-function blockedPromptOf(result: ClaudeStreamMessage): BlockedPrompt | null {
+function blockedPromptOf(result: ClaudeStreamMessage, reason: string): BlockedPrompt | null {
   const text = result.result ?? "";
-  if (result.num_turns !== 0 || !PROMPT_BLOCK_START.test(text)) return null;
-  const reason = (text.split(PROMPT_BLOCK_ORIGINAL)[0] ?? "").replace(PROMPT_BLOCK_START, "").trim();
-  if (PROMPT_HOOK_LATE.test(reason)) {
+  if (result.num_turns !== 0 || !PROMPT_BLOCK_TEXT.test(text)) return null;
+  if (PROMPT_HOOK_LATE.test(text)) {
     const message = sourceText("error.provider.claudeMessageLate");
-    return { message, shown: message, causeCode: "unknown" };
+    return { message, shown: message };
   }
   const message = sourceText("error.provider.claudeMessageStopped");
-  const detail = wholeWordsWithin(
-    reason.replace(PROMPT_BLOCK_COMMAND, ""),
-    USER_ERROR_MESSAGE_LIMIT - message.length - 2,
-  );
+  const detail = wholeWordsWithin(reason.trim(), USER_ERROR_MESSAGE_LIMIT - message.length - 2);
   const withReason = sourceText("error.provider.claudeMessageStoppedReason", { detail });
   const shown = detail !== "" && userErrorMessage(withReason, "") === withReason ? withReason : message;
-  return { message, shown, causeCode: "content_blocked" };
+  return { message, shown };
 }
 
 function wholeWordsWithin(text: string, limit: number): string {
