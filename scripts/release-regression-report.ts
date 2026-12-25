@@ -237,7 +237,7 @@ const activeSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   uniqExact(profile_id, toDate(created_at)) AS computer_days
 FROM events
-WHERE name IN ('system_startup', 'system_turn_completed', 'system_operation_failed')
+WHERE (name IN ('system_startup', 'system_operation_failed') OR (${turnsWithoutRoutines}))
   AND ${environment} AND ${inReleases(releases)}
 GROUP BY version`;
 

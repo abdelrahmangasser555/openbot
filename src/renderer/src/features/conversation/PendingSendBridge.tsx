@@ -63,6 +63,10 @@ export function createRemovedServerForgetting(pendingSends: PendingSendStore): v
   forgetRemovedServers(pendingSends, () => {
     const auth = centralAuth();
     if (auth.status !== "signed_in" || !serversLoaded() || serversLoadFailed()) return null;
-    return { accountId: auth.user.id, serverIds: servers().map((server) => server.id) };
+    return {
+      accountId: auth.user.id,
+      serverIds: servers().map((server) => server.id),
+      fresh: servers().some((server) => server.accountListed === true),
+    };
   });
 }

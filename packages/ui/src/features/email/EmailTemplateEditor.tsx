@@ -327,6 +327,7 @@ export function EmailTemplateDialog(props: {
                 {(current) => (
                   <form
                     class="email-template-dialog-form"
+                    data-own-save={dirty() ? "pending" : "done"}
                     onSubmit={(event) => {
                       event.preventDefault();
                       void save();

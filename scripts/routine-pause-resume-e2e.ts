@@ -678,9 +678,7 @@ try {
     await pass(new Date(Date.now() + 3 * 86_400_000));
     assert.equal(pausedEvents().length, 1);
 
-    fixture?.close();
-    fixture = undefined;
-    fixture = await openFixture(join(root, "sign-in"));
+    await freshFixture("sign-in");
     assert.deepEqual(routine(id).failureHold, paused.failureHold, "The reason stays after a restart.");
     assert.equal(current().pauseNotices().length, 1);
     current().scheduler.resumeFixed(current().agentId, { provider: "claude", accountId: null });
@@ -794,9 +792,7 @@ try {
     const hold = routine(id).failureHold;
     assert.equal(hold?.state, "slowed");
     assert.equal(Date.parse(hold.nextAt ?? "") - Date.now(), 60 * 60_000);
-    fixture?.close();
-    fixture = undefined;
-    fixture = await openFixture(join(root, "restart"));
+    await freshFixture("restart");
     assert.deepEqual(routine(id).failureHold, hold);
     await runCauseEffect(current().scheduler.test({ agentId: current().agentId, routineId: id }));
     const manual = current()

@@ -412,6 +412,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   #localMemberLimit: Pick<ServerSummary, "memberLimit" | "licenseRaisesMemberLimit"> = {};
   #keyChangedAt = new Map<string, number>();
   #accountHidden: ReadonlyMap<string, boolean> = new Map();
+  #accountListed = false;
   #thisComputerServers: ReadonlySet<string> = new Set();
   #chatWindowServerIds: ReadonlySet<string> = new Set();
   #registeredThisComputerServers: ReadonlySet<string> = new Set();
@@ -987,6 +988,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           notificationLevel:
             this.cachedNotificationLevels(server.id).server ?? this.#store.notificationLevel(server.id),
           ...(hidden === undefined ? {} : { hidden }),
+          ...(this.#accountListed ? { accountListed: true as const } : {}),
         };
       });
   }
@@ -3329,8 +3331,9 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     function* (this: RemoteServerManager): Effect.fn.Return<void, RemoteWorkflowError, RemoteRequest> {
       const transport = this.#webrtcTransport;
 
-      if (this.#accountHidden.size > 0) {
+      if (this.#accountHidden.size > 0 || this.#accountListed) {
         this.#accountHidden = new Map();
+        this.#accountListed = false;
         this.#emitChanged();
       }
       this.#attachments.clear();
@@ -3409,6 +3412,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     }
     for (const serverId of staleTransportHostIds) this.#clearServerConnectionState(serverId);
     yield* this.#store.replaceServers(servers);
+    if (!this.#accountListed) {
+      this.#accountListed = true;
+      this.#emitChanged();
+    }
   });
 
   #handleWebRtcEvent(serverId: string, event: AgentEvent | TeamRealtimeEvent | AgentTaskConversationChangeEvent): void {

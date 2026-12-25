@@ -361,6 +361,7 @@ export function WorkflowsCanvas(props: {
         <>
           <WorkflowCanvas
             workflow={workflow()}
+            saved={!workflows.unsaved()}
             features={features()}
             catalogs={catalogs}
             github={workflows.github}

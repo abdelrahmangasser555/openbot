@@ -81,6 +81,7 @@ interface StoreView {
   heldCount(serverId: string): number;
   movableCount(serverId: string): number;
   forgetServer(serverId: string): void;
+  keepServers(accountId: string, serverIds: readonly string[]): void;
 }
 
 interface DraftView {
@@ -462,6 +463,31 @@ const cases: { name: string; run: () => Promise<void> }[] = [
       other.setOnline(true);
       assert.deepEqual(other.states(), []);
       assert.equal(savedCount(), 0);
+      assert.equal(client.host.attempts, 0);
+    },
+  },
+  {
+    name: "A server that was removed while the app was closed loses its messages",
+    run: async () => {
+      let client = new Client(new Host(true));
+      client.write("still joined");
+      client = client.restart();
+      client.store.keepServers("account-other", []);
+      client.store.keepServers(ACCOUNT_ID, [SERVER_ID, "other-server"]);
+      assert.deepEqual(client.states(), ["still joined:held"]);
+      assert.equal(savedCount(), 1);
+      client.store.keepServers(ACCOUNT_ID, ["other-server"]);
+      assert.deepEqual(client.states(), []);
+      assert.equal(savedCount(), 0);
+      client.store.keepServers(ACCOUNT_ID, [SERVER_ID]);
+      client.write("joined again");
+      assert.equal(savedCount(), 1);
+      client.store.connect(null);
+      client.store.keepServers(ACCOUNT_ID, ["other-server"]);
+      assert.equal(savedCount(), 0);
+      client.connect();
+      client.setOnline(true);
+      assert.deepEqual(client.states(), []);
       assert.equal(client.host.attempts, 0);
     },
   },

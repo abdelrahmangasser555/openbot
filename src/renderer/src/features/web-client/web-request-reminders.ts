@@ -1,4 +1,5 @@
 import {
+  REQUEST_REMINDER_KEEP_MS,
   type RequestReminder,
   RequestReminders,
   type SavedRequestReminder,
@@ -59,14 +60,31 @@ function claimForThisTab(accountId: string, reminder: RequestReminder): RequestR
 export function createWebRequestReminders(options: {
   accountId: string;
   hostOnline: (hostId: string) => boolean;
+  hostHeld: (hostId: string) => boolean;
   deliver: (reminder: RequestReminder) => void;
-}): RequestReminders {
+}): Pick<RequestReminders, "observe" | "synced" | "dispose"> {
   const { accountId } = options;
   const storageKey = `${STORAGE_PREFIX}${accountId}`;
-  return new RequestReminders({
-    saved: readStored<SavedRequestReminder[]>(savedSchema, storageKey, []),
-    save: (open) => writeStored(storageKey, open.slice(-SAVED_LIMIT)),
-    waiting: (hostId) => options.hostOnline(hostId),
+  const adopted = new Set<string>();
+  const stored = () => readStored<SavedRequestReminder[]>(savedSchema, storageKey, []);
+  const ownsHost = (hostId: string) => {
+    if (!options.hostHeld(hostId)) adopted.delete(hostId);
+    return adopted.has(hostId);
+  };
+  const adopt = (hostId: string) => {
+    reminders.adopt(stored().filter((entry) => entry.serverId === hostId));
+    if (options.hostHeld(hostId)) adopted.add(hostId);
+  };
+  const saveOwn = (open: SavedRequestReminder[]) => {
+    const oldest = Date.now() - REQUEST_REMINDER_KEEP_MS;
+    const others = stored().filter((entry) => entry.askedAt > oldest && !ownsHost(entry.serverId));
+    const own = open.filter((entry) => ownsHost(entry.serverId));
+    writeStored(storageKey, [...others, ...own].slice(-SAVED_LIMIT));
+  };
+  const reminders = new RequestReminders({
+    saved: stored(),
+    save: saveOwn,
+    waiting: (hostId) => ownsHost(hostId) && options.hostOnline(hostId),
     deliver: (reminder) => {
       const requests = claimForThisTab(accountId, reminder);
       if (requests.length > 0) options.deliver({ ...reminder, requests });
@@ -76,4 +94,15 @@ export function createWebRequestReminders(options: {
       return () => clearInterval(timer);
     },
   });
+  return {
+    observe: (hostId, event) => {
+      if (!ownsHost(hostId)) adopt(hostId);
+      reminders.observe(hostId, event);
+    },
+    synced: (hostId, snapshot) => {
+      adopt(hostId);
+      reminders.synced(hostId, snapshot);
+    },
+    dispose: () => reminders.dispose(),
+  };
 }

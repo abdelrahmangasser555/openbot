@@ -177,6 +177,7 @@ export function createPendingSendStore(saving: PendingSendSaving = "none") {
   const connectionTimers = new Map<string, number>();
   const savedIds = new Set<string>();
   let link: PendingSendLink | null = null;
+  let listed: { accountId: string; serverIds: ReadonlySet<string> } | null = null;
   let closed = false;
 
   function save(send: PendingSend): void {
@@ -508,10 +509,14 @@ export function createPendingSendStore(saving: PendingSendSaving = "none") {
     for (const key of queues.keys()) pump(key);
   }
 
+  function goneServer(saved: SavedSend): boolean {
+    return listed?.accountId === saved.accountId && !listed.serverIds.has(saved.target.serverId);
+  }
+
   function restore(accountId: string): void {
     if (saving !== "restore") return;
     for (const saved of readSavedSends()) {
-      if (saved.accountId === accountId) take(saved);
+      if (saved.accountId === accountId && !goneServer(saved)) take(saved);
       else deleteSavedSend(saved.clientMessageId);
     }
   }
@@ -582,6 +587,14 @@ export function createPendingSendStore(saving: PendingSendSaving = "none") {
     dropRemote((send) => send.target.serverId === serverId);
   }
 
+  function keepServers(accountId: string, serverIds: readonly string[]): void {
+    const current = { accountId, serverIds: new Set(serverIds) };
+    listed = current;
+    if (link?.accountId === accountId) dropRemote((send) => !current.serverIds.has(send.target.serverId));
+    if (saving !== "restore") return;
+    for (const saved of readSavedSends()) if (goneServer(saved)) deleteSavedSend(saved.clientMessageId);
+  }
+
   function takeMovable(serverId: string): PendingSend[] {
     return dropRemote((send) => send.target.serverId === serverId && pendingSendMovable(send));
   }
@@ -632,6 +645,7 @@ export function createPendingSendStore(saving: PendingSendSaving = "none") {
     connect,
     resume,
     forgetServer,
+    keepServers,
     takeMovable,
     heldCount,
     movableCount,

@@ -276,6 +276,7 @@ export function EmailSignatureDialog(props: {
               </nav>
               <form
                 class="email-template-dialog-form"
+                data-own-save={changed() ? "pending" : "done"}
                 onSubmit={(event) => {
                   event.preventDefault();
                   void save();

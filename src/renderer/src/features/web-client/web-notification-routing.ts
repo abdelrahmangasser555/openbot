@@ -53,6 +53,7 @@ const RULES_CACHE_MS = 30_000;
 export function createWebNotificationRouting(options: {
   accountId: string;
   hostOnline: (hostId: string) => boolean;
+  hostHeld: (hostId: string) => boolean;
   workspace: Pick<WebWorkspace, "state" | "onHostEvent" | "onHostNotice">;
   notifications: ReturnType<typeof createWebServerNotifications>;
   t: TextValue["t"];
@@ -94,6 +95,7 @@ export function createWebNotificationRouting(options: {
   const reminders = createWebRequestReminders({
     accountId: options.accountId,
     hostOnline: options.hostOnline,
+    hostHeld: options.hostHeld,
     deliver: (reminder) => void remind(reminder),
   });
   onCleanup(() => reminders.dispose());

@@ -101,6 +101,7 @@ const weekly = (usedPercent: number): AccountUsage => ({
 
 let usage: AccountUsage = weekly(0);
 const readTimes: number[] = [];
+let sharedModels: string[] = [];
 const gate = new UsageLimitGate({
   store: new OneAgentStore(join(root, "user-data"), join(root, "home"), database),
   hooks: {
@@ -118,7 +119,7 @@ const gate = new UsageLimitGate({
     signInCoversAccount: () => false,
     readsUsage: () => true,
     offeredNoMore: () => {},
-    sharedModels: () => [],
+    sharedModels: () => sharedModels,
   },
 });
 const held = () => !gate.mayDrain(agent.id);
@@ -206,6 +207,28 @@ try {
   report.cases.push({
     name: "a spent Grok plan is held only while it has no credits",
     details: { minutesOnCredits: onCredits },
+    passed: true,
+  });
+
+  const [firstModel, secondModel] = ["opencode/first", "opencode/second"];
+  Object.assign(agent, { provider: "opencode", model: firstModel });
+  sharedModels = [firstModel, secondModel];
+  usage = { limits: [] };
+  const limited = () => sharedModels.map((model) => gate.isLimited({ provider: "opencode", accountId: null, model }));
+  const confirmed = () =>
+    sharedModels.map((model) => gate.returnCheck({ provider: "opencode", accountId: null, model }) === "confirmed");
+  await refused();
+  assert.deepEqual(limited(), [true, true], "Models with one shared limit are held together.");
+  await Effect.runPromise(gate.completed(agent.id, secondModel, undefined, now - MINUTE));
+  assert.deepEqual(limited(), [true, true], "A turn from before the limit frees no model.");
+  assert.deepEqual(confirmed(), [false, false], "A turn from before the limit proves no model.");
+  now += MINUTE;
+  await Effect.runPromise(gate.completed(agent.id, secondModel, undefined, now));
+  assert.deepEqual(limited(), [false, false], "A turn from after the limit frees both models.");
+  assert.deepEqual(confirmed(), [true, true], "A turn from after the limit proves both models.");
+  report.cases.push({
+    name: "an old turn on one model does not free the models that share its limit",
+    details: { models: sharedModels.length },
     passed: true,
   });
   report.passed = true;

@@ -987,7 +987,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   );
   forgetRemovedServers(controller.pendingSends, () =>
     workspace.state.hostsLoaded && !workspace.state.hostsError
-      ? { accountId: props.accountId, serverIds: workspace.state.hosts.map((host) => host.hostId) }
+      ? {
+          accountId: props.accountId,
+          serverIds: workspace.state.hosts.map((host) => host.hostId),
+          fresh: workspace.state.hostsListed,
+        }
       : null,
   );
   const agentHost = createMemo((): FirstAgentHost | undefined => {
@@ -1209,6 +1213,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   } = createWebNotificationRouting({
     accountId: props.accountId,
     hostOnline: (hostId) => untrack(servers).some((server) => server.id === hostId && server.state === "online"),
+    hostHeld: (hostId) => workspace.runtime.hosts?.holds(hostId) ?? true,
     workspace,
     notifications,
     t,

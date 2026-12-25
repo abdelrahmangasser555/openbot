@@ -295,6 +295,7 @@ export function FollowUpSettingsForm(props: FollowUpFormProps) {
             maxlength={FOLLOW_UP_LIMITS.focus}
             placeholder={t("followUps.example")}
             value={current().focus}
+            data-own-save={current().focus.trim() === props.snapshot.settings.focus.trim() ? "done" : "pending"}
             onInput={(event) => change({ focus: event.currentTarget.value })}
           />
         </label>

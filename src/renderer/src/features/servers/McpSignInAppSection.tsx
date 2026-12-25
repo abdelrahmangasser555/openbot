@@ -251,6 +251,7 @@ export function McpSignInAppSection(props: {
             ref={(element: HTMLInputElement) => {
               clientIdInput = element;
             }}
+            data-own-save={changed() ? "pending" : "done"}
             size="md"
             autocomplete="off"
             spellcheck={false}
@@ -312,6 +313,7 @@ export function McpSignInAppSection(props: {
             autocomplete="off"
             spellcheck={false}
             value={state.scope}
+            data-own-save={changed() ? "pending" : "done"}
             disabled={locked()}
             onValueChange={(value) =>
               setState((current) => {

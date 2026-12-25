@@ -417,14 +417,11 @@ function desktopApp(
     state?: HostState;
     preference?: UpdatePreference;
     installError?: Error;
-    release?: string;
     spreadMs?: number;
-    refusalRetryMs?: number;
   } = {},
 ) {
   const updater = new StagedReleaseUpdater();
   updater.installError = options.installError ?? null;
-  if (options.release) updater.release(options.release);
   const state = options.state ?? { ...DESKTOP_IDLE };
   const log: string[] = [];
   const announced: HostRestartState[] = [];
@@ -453,7 +450,7 @@ function desktopApp(
     graceMs: 0,
     automaticSpreadMs: options.spreadMs ?? 0,
     random: () => 0.5,
-    refusalRetryMs: options.refusalRetryMs ?? 5,
+    refusalRetryMs: 5,
     clientInUse: () => state.clientInUse,
     unattended: createUnattendedInstallPolicy(surroundings),
   });

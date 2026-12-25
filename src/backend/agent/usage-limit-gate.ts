@@ -757,13 +757,7 @@ export class UsageLimitGate {
     const named = trialFailed ? null : future(resetsAt);
     limit.resetsAt = named ?? future(limit.resetsAt);
     if (named !== null) limit.resetFromUsage = false;
-    if (!trialFailed)
-      this.#recovery.blocked(
-        key,
-        { provider, accountId, model: turnModel },
-        true,
-        limit.resetsAt === null ? null : limit.resetsAt * 1_000 + RESET_GRACE_MS,
-      );
+    if (!trialFailed) this.#blockRecovery(key, { provider, accountId, model: turnModel }, limit.resetsAt);
     const readReleased = this.#readReleased.get(key);
     this.#readReleased.delete(key);
     if (named !== null && readReleased !== undefined && readReleased * 1_000 > Date.now()) {
@@ -773,7 +767,7 @@ export class UsageLimitGate {
     if (!limit.readBlind) this.#blindRechecks.delete(key);
     this.#limits.set(key, limit);
     this.#arm(key, limit);
-    const reached = [limit, ...(limit.backupWait ? [] : this.#holdSharedModels(limit))];
+    const reached = [limit, ...(limit.backupWait ? [] : this.#holdSharedModels(limit, !trialFailed))];
     yield* this.#hooks.held(reached.flatMap((shared) => this.#heldAgents(shared)).map((held) => held.id));
     this.#hooks.emitRuntimeSnapshot();
     if (limit.resetsAt !== null) {
@@ -841,7 +835,11 @@ export class UsageLimitGate {
       if (endsOwnHold) this.#moveUpHolds.delete(holdKey);
       if (endsOwnHold && this.#movesUp.get(agentId)?.key === key) this.#movesUp.delete(agentId);
       if (this.#recovery.proven(key)) yield* this.#hooks.released({ provider, accountId, model: model ?? agent.model });
-      if (this.#limits.has(key)) yield* this.#release(key);
+      const limit = this.#limits.get(key);
+      if (limit) {
+        yield* this.#provenShared(limit, turnStartedAt);
+        yield* this.#release(key);
+      }
       if (this.#failures.has(key)) yield* this.#releaseFailure(key);
       if (turnStartedAt === null || turnStartedAt >= (this.#removals.get(key)?.failedAt ?? 0))
         yield* this.#releaseRemoval(key);
@@ -958,8 +956,26 @@ export class UsageLimitGate {
       .map((model) => ({ key: limitKey(limit.provider, limit.accountId, model), model }));
   }
 
-  #holdSharedModels(limit: UsageLimit): UsageLimit[] {
+  #blockRecovery(key: string, limit: UsageLimitKey, resetsAt: number | null): void {
+    this.#recovery.blocked(key, limit, true, resetsAt === null ? null : resetsAt * 1_000 + RESET_GRACE_MS);
+  }
+
+  readonly #provenShared = Effect.fn("UsageLimitGate.provenShared")(function* (
+    this: UsageLimitGate,
+    limit: UsageLimitKey,
+    turnStartedAt: number | null,
+  ) {
+    for (const { key, model } of this.#sharedKeys(limit)) {
+      if (this.#recovery.startedBefore(key, turnStartedAt)) continue;
+      if (this.#recovery.proven(key) && !this.#limits.has(key))
+        yield* this.#hooks.released({ provider: limit.provider, accountId: limit.accountId, model });
+    }
+  });
+
+  #holdSharedModels(limit: UsageLimit, block: boolean): UsageLimit[] {
     return this.#sharedKeys(limit).map(({ key, model }) => {
+      if (block)
+        this.#blockRecovery(key, { provider: limit.provider, accountId: limit.accountId, model }, limit.resetsAt);
       const held = this.#limits.get(key);
       const shared: UsageLimit = {
         ...limit,
@@ -1018,7 +1034,10 @@ export class UsageLimitGate {
     if (this.#limits.get(key) !== limit || limit.timer !== null || typeof resetsAt === "number") return;
     if (resetsAt === null || known === null) {
       if (named !== null) this.#readReleased.set(key, named);
-      if (resetsAt === null) this.#recovery.proven(key);
+      if (resetsAt === null) {
+        this.#recovery.proven(key);
+        yield* this.#provenShared(limit, null);
+      }
       yield* this.#release(key);
     } else this.#arm(key, limit);
   });
@@ -1056,6 +1075,8 @@ export class UsageLimitGate {
     limit.resetsAt = resetsAt;
     limit.resetFromUsage = true;
     this.#recovery.windowRead(key, resetsAt);
+    for (const shared of this.#sharedKeys(limit))
+      if (this.#limits.has(shared.key)) this.#recovery.windowRead(shared.key, resetsAt);
     this.#arm(key, limit);
     if (changed) this.#hooks.emitRuntimeSnapshot();
     return resetsAt;

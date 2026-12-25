@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   type AgentEvent,
+  type AgentRuntimeSnapshot,
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
   NOTIFICATION_KINDS,
@@ -45,6 +46,7 @@ import type { RequestId } from "../src/backend/protocol";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import type { NotificationRelayRequest } from "../src/main/push-notifications";
 import { createRequestReminderStore, startRequestReminders } from "../src/main/request-reminder-service";
+import { createWebRequestReminders } from "../src/renderer/src/features/web-client/web-request-reminders";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/desktop-notifications-e2e");
 const APP_VERSION = "0.0.0-e2e";
@@ -1265,6 +1267,104 @@ try {
     assert.deepEqual(left, [], "An answered request stayed in the file.");
     stop();
     return { reminders: count(), left };
+  });
+
+  await step("A server that moves to another web tab keeps its reminder and gives it once", async () => {
+    const stored = new Map<string, string>();
+    const checks = new Map<number, () => void>();
+    const real = {
+      window: globalThis.window,
+      now: Date.now,
+      setInterval: globalThis.setInterval,
+      clearInterval: globalThis.clearInterval,
+    };
+    let now = Date.parse("2026-12-20T10:00:00Z");
+    let timerId = 0;
+    const localStorage = {
+      get length() {
+        return stored.size;
+      },
+      key: (index: number) => [...stored.keys()][index] ?? null,
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+      removeItem: (key: string) => void stored.delete(key),
+    };
+    const awake = (durationMs: number) => {
+      for (const end = now + durationMs; now < end; ) {
+        now = Math.min(now + REQUEST_REMINDER_CHECK_MS, end);
+        for (const check of [...checks.values()]) check();
+      }
+    };
+    const openTab = (...hosts: string[]) => {
+      const held = new Set(hosts);
+      const sent: string[] = [];
+      const reminders = createWebRequestReminders({
+        accountId: "account-e2e",
+        hostOnline: () => true,
+        hostHeld: (hostId) => held.has(hostId),
+        deliver: ({ serverId, step: stage }) => sent.push(`${serverId}:${stage}`),
+      });
+      return { held, sent, reminders };
+    };
+    const question = prompt(90);
+    assert.ok(question.type === "prompt");
+    const { type: _type, ...pending } = question;
+    const snapshot = (open: boolean): AgentRuntimeSnapshot => ({
+      agents: [],
+      activeTurns: [],
+      work: [],
+      latestMessages: [],
+      failedTurns: [],
+      pendingPrompts: open ? [pending] : [],
+      pendingApprovals: [],
+      pendingBrowserTakeovers: [],
+      attentionComplete: true,
+    });
+    const storedHosts = () =>
+      [...stored]
+        .filter(([key]) => key.startsWith("openbot.web.request-reminders:"))
+        .flatMap(([, value]) => JSON.parse(value).map((entry: { serverId: string }) => entry.serverId))
+        .sort();
+    Object.assign(globalThis, {
+      window: { localStorage },
+      setInterval: (run: () => void) => {
+        timerId += 1;
+        checks.set(timerId, run);
+        return timerId;
+      },
+      clearInterval: (id: number) => void checks.delete(id),
+    });
+    Date.now = () => now;
+    try {
+      const first = openTab("moved-server", "second-server");
+      const second = openTab();
+      first.reminders.observe("moved-server", question);
+      awake(FIRST_REMINDER_MS - 5 * REQUEST_REMINDER_CHECK_MS);
+      first.held.delete("moved-server");
+      second.held.add("moved-server");
+      second.reminders.synced("moved-server", snapshot(true));
+      first.reminders.observe("second-server", question);
+      assert.deepEqual(storedHosts(), ["moved-server", "second-server"], "One tab removed the request of the other.");
+      awake(5 * REQUEST_REMINDER_CHECK_MS);
+      assert.deepEqual(first.sent, [], "The tab that lost the server reminded.");
+      assert.deepEqual(second.sent, ["moved-server:first"], "The move started the wait again.");
+      second.reminders.synced("moved-server", snapshot(false));
+      assert.deepEqual(storedHosts(), ["second-server"]);
+      first.reminders.synced("second-server", snapshot(false));
+      assert.deepEqual(storedHosts(), [], "The first tab saved the answered request again.");
+      awake(LAST_REMINDER_MS + REQUEST_REMINDER_CHECK_MS);
+      assert.deepEqual([...first.sent, ...second.sent], ["moved-server:first"], "An answered request reminded.");
+      first.reminders.dispose();
+      second.reminders.dispose();
+      return { first: first.sent, second: second.sent };
+    } finally {
+      Date.now = real.now;
+      Object.assign(globalThis, {
+        window: real.window,
+        setInterval: real.setInterval,
+        clearInterval: real.clearInterval,
+      });
+    }
   });
 
   await step(

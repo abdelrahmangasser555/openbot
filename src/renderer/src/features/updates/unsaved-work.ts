@@ -61,7 +61,7 @@ function editedField(event: Event): EditedField | null {
 }
 
 function savedItself(field: EditedField): boolean {
-  return field.dataset.ownSave === "done" && document.activeElement !== field;
+  return field.closest<HTMLElement>("[data-own-save]")?.dataset.ownSave === "done" && document.activeElement !== field;
 }
 
 function fieldText(field: EditedField): string {

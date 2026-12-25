@@ -138,6 +138,7 @@ export interface WebHostConnections {
   demote(demoted: WebHostDemotion): boolean;
   handOver(hostId: string): WebHostHandover | null;
   holdSelected(hostId: string, held: boolean): void;
+  holds(hostId: string): boolean;
   reportSelected(hostId: string, state: WebHostState): void;
   refresh(): void;
   hostPresence(hostId: string, online: boolean): void;
@@ -586,6 +587,7 @@ export function createWebHostConnections(options: {
       if (previous !== hostId) sync();
     },
     demote: adopt,
+    holds,
     handOver(hostId) {
       const entry = entries.get(hostId);
       const { peer, actions, releaseLock, compatibility } = entry ?? {};

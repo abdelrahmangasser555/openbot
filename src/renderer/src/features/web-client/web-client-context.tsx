@@ -269,6 +269,7 @@ interface WebWorkspaceState {
     hostProtocol: { minimum: number; maximum: number };
   } | null;
   hostsLoaded: boolean;
+  hostsListed: boolean;
   hostsLoading: boolean;
   hostsError: UserErrorDetails | null;
   revocationRevision: number;
@@ -400,6 +401,7 @@ export function createWebWorkspace(
     connectionSequences: {},
     incompatibility: null,
     hostsLoaded: cachedHosts.length > 0,
+    hostsListed: false,
     hostsLoading: false,
     hostsError: null,
     revocationRevision: 0,
@@ -1392,6 +1394,7 @@ export function createWebWorkspace(
           setState((draft) => {
             draft.hosts = hosts;
             draft.hostsLoaded = true;
+            draft.hostsListed = true;
           });
           return;
         }
@@ -1435,6 +1438,7 @@ export function createWebWorkspace(
           }
           draft.hosts = hosts;
           draft.hostsLoaded = true;
+          draft.hostsListed = true;
           draft.hostsError = null;
         });
         for (const left of leftHostIds) if (!hosts.some((host) => host.hostId === left)) leftHostIds.delete(left);

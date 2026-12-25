@@ -1061,6 +1061,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
         <Input
           size="sm"
           class="spreadsheet-formula-input"
+          data-own-save={draft() ? "pending" : "done"}
           aria-label={t("preview.spreadsheet.editCell", { cell: focusCellName() })}
           readonly={!props.editing || draft()?.busy === true}
           value={formulaBarValue()}

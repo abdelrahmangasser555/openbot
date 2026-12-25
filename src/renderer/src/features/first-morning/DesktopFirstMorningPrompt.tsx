@@ -36,14 +36,10 @@ export function DesktopFirstMorningPrompt(props: { morning: FirstMorningControll
   const canKeepAwake = () =>
     runsOnThisComputer(props.morning.server()) && settings.generalSettings().keepAwake === false;
 
-  function keepAwake(): void {
-    settings.updateGeneralSettings({ ...settings.generalSettings(), keepAwake: true });
-  }
-
   return (
     <FirstMorningPrompt
       morning={props.morning}
-      onKeepAwake={canKeepAwake() ? keepAwake : undefined}
+      onKeepAwake={canKeepAwake() ? () => void settings.turnOnKeepAwake() : undefined}
       onConnectPhone={phoneMissing() ? (source) => settings.openAppSettings(source, "mobile-connect") : undefined}
     />
   );

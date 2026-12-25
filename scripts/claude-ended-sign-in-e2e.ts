@@ -798,7 +798,7 @@ async function refusedPlan() {
     );
 
     writeFileSync(refusalFile, TOKEN_REFUSED);
-    await service.send(agent, "REFUSED-LOGOUT");
+    const beforeLogout = await service.send(agent, "REFUSED-LOGOUT");
     assert.ok(showsRefusal(service, EXPIRED));
     writeSignIn("");
     await runCauseEffect(service.agents.restartProvider("claude"));
@@ -824,15 +824,21 @@ async function refusedPlan() {
         silentLogin?.message === "OpenBot could not connect Claude. Try again.",
       { refusedLogin, silentLogin },
     );
+    await rm(refusalFile);
     writeSignIn("rt-new");
     await runCauseEffect(service.agents.restartProvider("claude")).catch(() => {});
     await waitFor("Claude to be available after a new sign-in", () => service.claude()?.state === "available");
+    await waitFor(
+      "the message from before the sign-out to complete",
+      () => service.statusOf(beforeLogout.deliveryId) === "completed",
+    );
     pass(
       "After a sign-out and a new sign-in, the default account has no old mark",
       ownRow(service).state === "connected",
       ownRow(service),
     );
 
+    writeFileSync(refusalFile, TOKEN_REFUSED);
     await service.send(agent, "REFUSED-KEY");
     assert.ok(showsRefusal(service, EXPIRED));
     const starts = service.starts();

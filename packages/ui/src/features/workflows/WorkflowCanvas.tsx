@@ -253,6 +253,7 @@ import { DrawArt, ShapesArt, StickyArt } from "./workflow-tool-art";
 
 export interface WorkflowCanvasProps {
   workflow: WorkflowDetail;
+  saved?: boolean | undefined;
   resetKey?: number | undefined;
   runs: WorkflowRunView;
   features: WorkflowFeatures;
@@ -3746,6 +3747,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       <main
         ref={root}
         class="wfn-stage wfn-canvas"
+        data-own-save={props.saved === undefined ? undefined : props.saved ? "done" : "pending"}
         data-preview={previewing() ? "" : undefined}
         data-tool={ui.tool}
         data-draw={ui.tool === "draw" ? ui.draw : undefined}

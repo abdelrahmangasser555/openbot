@@ -92,6 +92,19 @@ export class RequestReminders {
     this.#saved = new Map(options.saved.filter((entry) => entry.askedAt > oldest).map((entry) => [entry.key, entry]));
   }
 
+  adopt(saved: readonly SavedRequestReminder[]): void {
+    const oldest = this.#now() - REQUEST_REMINDER_KEEP_MS;
+    for (const entry of saved) {
+      if (entry.askedAt <= oldest) continue;
+      const open = this.#open.get(entry.key);
+      if (!open) this.#saved.set(entry.key, entry);
+      else if (open.occurrence === entry.occurrence) {
+        open.askedAt = Math.min(open.askedAt, entry.askedAt);
+        open.sent = Math.max(open.sent, entry.sent);
+      }
+    }
+  }
+
   observe(serverId: string, event: AgentEvent): void {
     if (isReminderRequest(event)) {
       this.opened(serverId, event);

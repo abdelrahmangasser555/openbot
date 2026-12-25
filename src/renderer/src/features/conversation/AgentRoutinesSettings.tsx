@@ -1191,7 +1191,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   }
 
   return (
-    <div class="agent-routines-settings">
+    <div class="agent-routines-settings" data-own-save={dirty() ? "pending" : "done"}>
       <header class="settings-panel-header agent-routines-header">
         <Button
           variant="ghost"
