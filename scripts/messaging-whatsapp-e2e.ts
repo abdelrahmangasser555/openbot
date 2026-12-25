@@ -4668,11 +4668,11 @@ async function run() {
         };
         try {
           const found = await post(
-            `Hi @${MEMBER}, @${BRAZIL_MEMBER.typed}, @${MEXICO_MEMBER.typed} and @${HIDDEN_BRAZIL_MEMBER.typed}`,
+            `Hi @${MEMBER}, *@${BRAZIL_MEMBER.typed}*, @${MEXICO_MEMBER.typed} and @${HIDDEN_BRAZIL_MEMBER.typed}`,
           );
           assert.equal(
             found.text,
-            `Hi @${MEMBER_LID}, @${BRAZIL_MEMBER.lid}, @${MEXICO_MEMBER.account} and @${HIDDEN_BRAZIL_MEMBER.lid}`,
+            `Hi @${MEMBER_LID}, _@${BRAZIL_MEMBER.lid}_, @${MEXICO_MEMBER.account} and @${HIDDEN_BRAZIL_MEMBER.lid}`,
           );
           assert.deepEqual(found.mentions, [
             `${MEMBER_LID}@lid`,

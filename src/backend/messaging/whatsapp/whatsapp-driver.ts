@@ -75,7 +75,7 @@ const EDIT_WINDOW_MS = 14 * 60_000;
 const PLACE_NAME_TIMEOUT_MS = 5_000;
 const ACCOUNT_CHECK_TIMEOUT_MS = 5_000;
 const MENTION_LOOKUP_TIMEOUT_MS = 5_000;
-const MENTION_TOKENS = /```[\s\S]*?(?:```|$)|`[^`\n]+`|(?<![\w@])@(\+?[0-9]{5,20})\b/gu;
+const MENTION_TOKENS = /```[\s\S]*?(?:```|$)|`[^`\n]+`|(?<![A-Za-z0-9@])@(\+?[0-9]{5,20})(?![A-Za-z0-9])/gu;
 const SAVED_HISTORY_NOTE =
   "WhatsApp sends no older messages to OpenBot. OpenBot has only the messages that it received after the number was linked and the chat was allowed, for 90 days, also those that the user sent from the phone or another linked device. An outgoing message is from this number: the user, or OpenBot. Fewer messages here does not mean that the connection has a problem: tell the user what OpenBot can read.";
 

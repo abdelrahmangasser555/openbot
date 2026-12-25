@@ -314,7 +314,7 @@ const OUTBOUND_START_WAIT_MS = 60_000;
 const FILES_TIMEOUT_MS = 120_000;
 const FILES_NO_ANSWER = "The files did not arrive in time. Try again in a few minutes.";
 const MISSED_TAGS_REASON =
-  "The message was posted, but these tags are plain text and notified nobody: OpenBot found no one member of the group for them. Do not post the message again only because of this. Tell the user who was not notified, and check the number with them. A tag is @ and the full number with its country code, digits only, with no +.";
+  "The message was posted, but these parts of it are plain text and notified nobody: for each one, OpenBot did not find exactly one member of the group. Do not post the message again only because of this. When one of them was meant to tag a person, tell the user that this person was not notified, and check the number with them. A tag is @ and the full number with its country code, digits only, with no +.";
 const HISTORY_NO_ANSWER = "The platform did not answer, or it limits reads now. Try again in a minute.";
 const POST_CHANGE_NO_ANSWER =
   "Discord did not answer in time. The change can be applied already: check the post before you try again.";
