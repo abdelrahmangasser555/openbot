@@ -97,6 +97,9 @@ function startTimedOut(cause: unknown): boolean {
   return cause instanceof Error && cause.message === sourceText("error.voice.live.timedOut");
 }
 
+const webLanguages = (hostTakesLanguages: () => boolean) =>
+  hostTakesLanguages() ? { languages: liveVoiceLanguages(null, null, systemLocales()) } : {};
+
 export function webLiveVoicePort(
   request: () => TeamApiRequest,
   callRequest: () => () => TeamApiRequest | undefined,
@@ -113,7 +116,7 @@ export function webLiveVoicePort(
         startLiveVoice(request(), {
           ...input,
           ...(model ? { model } : {}),
-          ...(hostTakesLanguages() ? { languages: liveVoiceLanguages(null, null, systemLocales()) } : {}),
+          ...webLanguages(hostTakesLanguages),
         }).pipe(
           Effect.mapError((error) =>
             startTimedOut(error.cause) ? new Error(currentText().t("webClient.voice.liveTimedOut")) : error.cause,
@@ -143,10 +146,15 @@ export function webLiveVoicePort(
 export function webGeminiLivePort(
   request: () => TeamApiRequest,
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void,
+  hostTakesLanguages: () => boolean,
 ): GeminiLivePort {
   return {
     startGeminiLive: (input) =>
-      runTeamEffect(startGeminiLiveVoice(request(), { ...input }).pipe(Effect.mapError((error) => error.cause))),
+      runTeamEffect(
+        startGeminiLiveVoice(request(), { ...webLanguages(hostTakesLanguages), ...input }).pipe(
+          Effect.mapError((error) => error.cause),
+        ),
+      ),
     askGeminiLive: (input) =>
       runTeamEffect(askGeminiLiveVoice(request(), input).pipe(Effect.mapError((error) => error.cause))),
     stopGeminiLive: (input) =>

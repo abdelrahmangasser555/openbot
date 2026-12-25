@@ -365,7 +365,10 @@ import {
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { FOLLOW_UP_CONTROLS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import { FOLLOW_UPS_CAPABILITY, type FollowUpsEvent } from "@openbot/contracts/team-protocol/follow-ups-v1";
-import { GEMINI_LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
+import {
+  GEMINI_LIVE_VOICE_CAPABILITY,
+  GEMINI_LIVE_VOICE_LANGUAGES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HERMES_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/hermes-import-v1";
@@ -4267,7 +4270,8 @@ export class TeamApiServer {
           capability === VOICE_AGENT_PREPARE_CAPABILITY
         )
           return this.#options.liveVoice !== undefined;
-        if (capability === GEMINI_LIVE_VOICE_CAPABILITY) return this.#options.geminiLive !== undefined;
+        if (capability === GEMINI_LIVE_VOICE_CAPABILITY || capability === GEMINI_LIVE_VOICE_LANGUAGES_CAPABILITY)
+          return this.#options.geminiLive !== undefined;
         if (capability === LIVE_VOICE_THREADS_CAPABILITY)
           return this.#options.liveVoice !== undefined || this.#options.geminiLive !== undefined;
         if (capability === VOICE_TRANSCRIPTION_CAPABILITY) return this.#options.voiceTranscription !== undefined;

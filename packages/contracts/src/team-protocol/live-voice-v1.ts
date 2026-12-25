@@ -58,6 +58,8 @@ export function isLiveVoiceName(value: unknown): value is LiveVoiceName {
   return isOneOf(LIVE_VOICE_NAMES, value);
 }
 
+export const liveVoiceLanguageCodes = list(string(LANGUAGE_CODE_LIMIT), LANGUAGES_LIMIT);
+
 export function isLiveVoiceLanguages(value: unknown): value is string[] {
   return Array.isArray(value) && value.length <= LANGUAGES_LIMIT && value.every(isLanguageCode);
 }
@@ -83,7 +85,7 @@ export const LIVE_VOICE_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Ma
           voice: oneOf(...LIVE_VOICE_NAMES),
           model: string(MODEL_LIMIT),
           taskId: identifier,
-          languages: list(string(LANGUAGE_CODE_LIMIT), LANGUAGES_LIMIT),
+          languages: liveVoiceLanguageCodes,
         },
       ),
       fields({ sessionId: identifier, sdp: string(SDP_LIMIT) }),

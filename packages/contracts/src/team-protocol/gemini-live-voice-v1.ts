@@ -12,8 +12,10 @@ import {
   oneOf,
   string,
 } from "./admin-wire";
+import { isLiveVoiceLanguages, liveVoiceLanguageCodes } from "./live-voice-v1";
 
 export const GEMINI_LIVE_VOICE_CAPABILITY = "gemini-live-voice-v1";
+export const GEMINI_LIVE_VOICE_LANGUAGES_CAPABILITY = "gemini-live-voice-languages-v1";
 
 export const GEMINI_LIVE_VOICE_ROUTES = {
   status: "/v1/gemini-live-voice/status",
@@ -48,6 +50,7 @@ export interface GeminiLiveVoiceStatus {
 export interface GeminiLiveVoiceStartRequest {
   agentId: string;
   taskId?: string;
+  languages?: string[];
 }
 
 export interface GeminiLiveVoiceSessionResponse {
@@ -74,7 +77,7 @@ export const GEMINI_LIVE_VOICE_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
   [
     GEMINI_LIVE_VOICE_ROUTES.start,
     adminRoute(
-      fields({ agentId: identifier }, { taskId: identifier }),
+      fields({ agentId: identifier }, { taskId: identifier, languages: liveVoiceLanguageCodes }),
       fields({
         sessionId: identifier,
         token: string(GEMINI_LIVE_VOICE_LIMITS.token),
@@ -107,10 +110,15 @@ export function decodeGeminiLiveVoiceStart(value: unknown): GeminiLiveVoiceStart
   if (
     !isDynamicRecord(value) ||
     !isIdentifier(value.agentId) ||
-    (value.taskId !== undefined && !isIdentifier(value.taskId))
+    (value.taskId !== undefined && !isIdentifier(value.taskId)) ||
+    (value.languages !== undefined && !isLiveVoiceLanguages(value.languages))
   )
     throw new Error("Invalid Gemini live voice start.");
-  return { agentId: value.agentId, ...(value.taskId ? { taskId: value.taskId } : {}) };
+  return {
+    agentId: value.agentId,
+    ...(value.taskId ? { taskId: value.taskId } : {}),
+    ...(value.languages ? { languages: value.languages } : {}),
+  };
 }
 
 export function decodeGeminiLiveVoiceSession(value: unknown): GeminiLiveVoiceSessionResponse {

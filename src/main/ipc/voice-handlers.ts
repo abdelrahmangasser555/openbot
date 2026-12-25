@@ -20,6 +20,7 @@ import {
   decodeGeminiLiveVoiceSession,
   decodeGeminiLiveVoiceStatus,
   GEMINI_LIVE_VOICE_CAPABILITY,
+  GEMINI_LIVE_VOICE_LANGUAGES_CAPABILITY,
   GEMINI_LIVE_VOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import {
@@ -365,7 +366,14 @@ export function voiceIpcHandlers({
               const started = await runCauseEffect(
                 remoteServers.request(target, GEMINI_LIVE_VOICE_ROUTES.start, decodeGeminiLiveVoiceSession, {
                   method: "POST",
-                  body: { ...input },
+                  body: {
+                    agentId: input.agentId,
+                    ...(input.taskId ? { taskId: input.taskId } : {}),
+                    ...(input.languages &&
+                    remoteServers.supportsCapability(target, GEMINI_LIVE_VOICE_LANGUAGES_CAPABILITY)
+                      ? { languages: input.languages }
+                      : {}),
+                  },
                   timeoutMs: REMOTE_LIVE_START_TIMEOUT_MS,
                 }),
               );

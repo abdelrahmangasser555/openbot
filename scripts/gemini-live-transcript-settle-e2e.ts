@@ -9,6 +9,7 @@ import {
   type GeminiLiveEvent,
   type GeminiLiveLine,
   type GeminiLiveSession,
+  type GeminiLiveStart,
   type QueueDelivery,
 } from "@openbot/contracts/ipc";
 import { stopLiveCall } from "@openbot/contracts/live-voice-stop";
@@ -251,8 +252,13 @@ let hostEvent: (event: GeminiLiveEvent) => void = () => undefined;
 let lastAskArrived: () => void = () => undefined;
 let holdAsk: Promise<void> | undefined;
 const session: GeminiLiveSession = { sessionId: "gemini-session", token: tuned.token, setup: tuned.setup };
+const startedWith: (string[] | undefined)[] = [];
+let nextSession = session;
 const port = {
-  startGeminiLive: async () => session,
+  startGeminiLive: async ({ languages }: Pick<GeminiLiveStart, "languages">) => {
+    startedWith.push(languages);
+    return languages?.length === 0 ? session : nextSession;
+  },
   askGeminiLive: async (input: GeminiLiveAsk) => {
     asks.push(input);
     await holdAsk;
@@ -1348,6 +1354,58 @@ check(
   "in the web client, a call that ends after a change of server gets its words from the server of the call (#39102)",
   wordsWhileOffline === 0 && webWords.join() === "Fix the pricing page." && stopsSent.join() === "first",
   { webWords, stopsSent },
+);
+
+const hintedSetup: Json = JSON.parse(session.setup, (key: string, value: Json) =>
+  key === "inputAudioTranscription" ? { languageCodes: ["ru-RU"] } : value,
+);
+const refuseConnection = async (refusals: number) => {
+  nextSession = { ...session, sessionId: "gemini-hinted", setup: JSON.stringify(hintedSetup) };
+  startedWith.length = 0;
+  const sockets: SocketStub[] = [];
+  socketOpened = (opened) => {
+    sockets.push(opened);
+    opened.open();
+    if (sockets.length <= refusals) opened.emit("close", { code: 1007, reason: "Unsupported language code." });
+    else opened.receive({ setupComplete: {} });
+  };
+  createRoot((dispose) => {
+    conversation = createGeminiLiveConversation({
+      agentId: agent.id,
+      serverId: "local",
+      agentName: () => agent.name,
+      end: dispose,
+      keepWords: () => undefined,
+      port,
+    });
+    disposeConversation = dispose;
+  });
+  for (let turn = 0; turn < 20; turn += 1) await Bun.sleep(0);
+  const result = {
+    startedWith: [...startedWith],
+    sentCodes: sockets.map((opened) => (opened.sent[0] ?? "").includes("languageCodes")),
+    phase: conversation?.phase(),
+  };
+  disposeConversation();
+  nextSession = session;
+  return result;
+};
+const accepted = await refuseConnection(0);
+const refusedOnce = await refuseConnection(1);
+const refusedTwice = await refuseConnection(2);
+check(
+  "a call that Google refuses at the connection with language codes starts once more without them (#40031)",
+  JSON.stringify(accepted.sentCodes) === "[true]" &&
+    accepted.phase === "listening" &&
+    JSON.stringify(refusedOnce.startedWith) === JSON.stringify([null, []]) &&
+    JSON.stringify(refusedOnce.sentCodes) === JSON.stringify([true, false]) &&
+    refusedOnce.phase === "listening",
+  { accepted, refusedOnce },
+);
+check(
+  "a second refusal ends the call (#40031)",
+  refusedTwice.startedWith.length === 2 && refusedTwice.phase === "ended",
+  refusedTwice,
 );
 
 await mkdir(OUT, { recursive: true });

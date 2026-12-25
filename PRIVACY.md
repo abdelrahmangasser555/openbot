@@ -2254,8 +2254,10 @@ Network traffic can also occur when:
 - the user turns on Gemini live voice in **Settings → Voice**, saves a Gemini API key there, and
   starts a voice conversation with an agent on this computer, with any provider. OpenBot sends the key
   to `generativelanguage.googleapis.com` to get a short-lived token for one session, with the model
-  `gemini-4-live`, the short relay instructions of OpenBot with the agent's name, and the tool that
-  passes a request to the agent. The app window then opens a WebSocket to Google with that token: the
+  `gemini-4-live`, the short relay instructions of OpenBot with the agent's name, the tool that
+  passes a request to the agent, and the languages that the user speaks, as hints for speech recognition:
+  the dictation language and the preferred languages in **Settings → Voice**, or the languages of the app
+  and the system if they are not only English. The app window then opens a WebSocket to Google with that token: the
   microphone audio goes from this computer to Google, and the spoken reply and the transcript come back,
   until the pane closes. The key itself stays on this computer, encrypted in `gemini-live-key.json` in
   the application data folder; **Remove** deletes it. Each request that the voice gives to the agent
@@ -2265,8 +2267,9 @@ Network traffic can also occur when:
   is kept. Google handles the audio and the text under its own policy and the terms of the user's
   Gemini API key. The setting is saved in `speech-preference.json`. It is off by default;
 - an owner or admin saves a Gemini API key for a server in **Server Settings → Agent defaults**, and a member of
-  that server starts Gemini live voice from the desktop app or the web client. The server gets the
-  token from Google as above, with its own key, and gives only the token to the member's device. The
+  that server starts Gemini live voice from the desktop app or the web client. The member's device sends
+  the language codes of the member (in the web client, the languages of the app and the browser) to the
+  server. The server gets the token from Google as above, with its own key, and gives only the token to the member's device. The
   microphone audio and the spoken reply then go directly between the member's device and Google, not
   through the server. Each request goes into the chat as the member's message, and the agent's answer
   goes back to the member's device, which gives it to Google to be spoken. The session stops when the

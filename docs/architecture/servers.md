@@ -645,9 +645,8 @@ language field and OpenAI ends a call that has one. The user can still speak a d
 
 A list without the spoken language makes very short speech worse than no list. Thus the client sends
 an empty list when it knows only English from the app and the system (`liveVoiceLanguages`): that is
-the default of most computers and does not show what the user speaks. Gemini live voice gets no list.
-`gemini-4-live` has `inputAudioTranscription.languageCodes`, but Google describes automatic detection
-only for an empty list, and no test with a real call shows the effect of the codes.
+the default of most computers and does not show what the user speaks. Gemini live voice uses the same
+list through its own capability (`gemini-live-voice-languages-v1`, below).
 
 `live-voice-threads-v1` (protocol 10) adds an optional `taskId` to `POST /v1/live-voice/start` and
 `POST /v1/gemini-live-voice/start`. The call then belongs to that thread: the host checks that the
@@ -687,6 +686,18 @@ the host. The desktop CSP allows only `wss://generativelanguage.googleapis.com` 
 resumes the session with the resumption handle when Google closes the connection, up to 3 times.
 When Google refuses the resume, or the 3 tries end, the client starts one new session through the start
 route. The new session does not know the earlier spoken turns.
+
+`gemini-live-voice-languages-v1` (protocol 10) adds an optional `languages` to
+`POST /v1/gemini-live-voice/start`: the same list as in `live-voice-languages-v1`, with the same rule for a
+computer that knows only English (#40031). It is a separate capability, because the hosts of v0.96.2 to
+v0.96.4 have `live-voice-languages-v1` and use it for Codex only. The host uses the list two times,
+because the transcript in the chat and the request that Gemini writes for the agent are separate texts:
+it adds the sentence with the language names to the relay instructions, and it sends
+`inputAudioTranscription.languageCodes` for the transcript. The codes are the tags that Google lists for
+live transcription (`googleLanguageTags` in `spoken-languages.ts`). If Google does not list one of the languages, the host
+sends no codes and keeps the sentence. Google can refuse a code. At the token request, the host asks again
+without codes. At the first connection (close code 1007 or 1008), the client starts the session once more with an empty list.
+No test with a real call has measured the effect of the codes.
 
 When the model calls `ask_agent`, the client sends `POST /v1/gemini-live-voice/ask` with
 `{ sessionId, callId, request, heard }`, where `heard` holds the transcript lines since the last
@@ -1859,6 +1870,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `live-voice-unsent-words-v1` | Read the words of a Codex live voice conversation that the agent did not get, in the answer to its stop. Protocol 10 only | Each member who can chat with the agent |
 | `voice-agent-prepare-v1` | Load an idle Codex chat for a voice conversation. Protocol 10 and later | Each member who can chat with the agent |
 | `gemini-live-voice-v1` | Read if the host has a Gemini API key; start, ask and stop Gemini 4 Live voice with an agent; the `gemini-live-voice` event goes to the member who started it. Owner or admin set or remove the key. Protocol 10 only | none: each member who can chat with the agent; the key: owner or admin |
+| `gemini-live-voice-languages-v1` | Give the languages that the user speaks at the start of Gemini live voice. Protocol 10 only | Each member who can chat with the agent |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
 | `claude-compact-window-v1` | Read and set the size at which Claude Code compacts the chats of the host's agents. Protocol 9 only | `hostAdmin` |

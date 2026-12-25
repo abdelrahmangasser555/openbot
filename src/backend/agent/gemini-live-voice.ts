@@ -18,6 +18,7 @@ import { readLimitedBody } from "../limited-body";
 import { isReadInFull, type LiveVoiceOwner, type LiveVoiceRelayed, type LiveVoiceReply } from "./live-voice";
 import { openBotVoicePersonality } from "./openbot-personality";
 import { onlyAnnouncesNextStep } from "./plan-continuation";
+import { googleLanguageTags, spokenLanguagesInstruction } from "./spoken-languages";
 
 const GEMINI_LIVE_MODEL = "gemini-4-live";
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com";
@@ -37,6 +38,7 @@ const TURN_END_DETECTION = {
 };
 const TURN_END_REFUSAL =
   /\b(?:realtime_?input_?config|automatic_?activity_?detection|end_?of_?speech_?sensitivity|silence_?duration_?ms)\b/i;
+const LANGUAGES_REFUSAL = /\b(?:input_?audio_?transcription|languages?|language_?codes?)\b/i;
 const SUMMARY_RULES =
   "its most important facts in 150 words or fewer, in the language of the answer. " +
   "Use only facts from the answer, and never add or change one. " +
@@ -62,9 +64,15 @@ class GeminiLiveVoiceFailed extends Schema.TaggedError<GeminiLiveVoiceFailed>()(
   cause: Schema.Defect(),
 }) {}
 
-class GeminiLiveTurnEndRefused extends Schema.TaggedError<GeminiLiveTurnEndRefused>()("GeminiLiveTurnEndRefused", {
+class GeminiLiveOptionRefused extends Schema.TaggedError<GeminiLiveOptionRefused>()("GeminiLiveOptionRefused", {
+  option: Schema.Literals(["turnEndDetection", "languageTags"]),
   cause: Schema.Defect(),
 }) {}
+
+interface GeminiLiveOptions {
+  readonly turnEndDetection: boolean;
+  readonly languageTags: readonly string[];
+}
 
 const failure = (text: string) => new GeminiLiveVoiceFailed({ cause: new Error(text) });
 
@@ -131,11 +139,21 @@ const requestWords = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-export function geminiLiveSetup(agentName: string, turnEndDetection = true) {
+function geminiLiveSetup(
+  agentName: string,
+  languages: readonly string[] | undefined,
+  { turnEndDetection, languageTags }: GeminiLiveOptions,
+) {
   return {
     model: `models/${GEMINI_LIVE_MODEL}`,
     generationConfig: { responseModalities: ["AUDIO"] },
-    systemInstruction: { parts: [{ text: `${RELAY_INSTRUCTIONS}\n\n${openBotVoicePersonality(agentName)}` }] },
+    systemInstruction: {
+      parts: [
+        {
+          text: `${RELAY_INSTRUCTIONS}\n\n${openBotVoicePersonality(agentName)}${spokenLanguagesInstruction(languages)}`,
+        },
+      ],
+    },
     tools: [
       {
         functionDeclarations: [
@@ -153,7 +171,7 @@ export function geminiLiveSetup(agentName: string, turnEndDetection = true) {
       },
     ],
     ...(turnEndDetection ? { realtimeInputConfig: TURN_END_DETECTION } : {}),
-    inputAudioTranscription: {},
+    inputAudioTranscription: languageTags.length > 0 ? { languageCodes: languageTags } : {},
     outputAudioTranscription: {},
     sessionResumption: {},
     contextWindowCompression: { slidingWindow: {} },
@@ -206,14 +224,23 @@ export class GeminiLiveVoice {
       .redact(agent.name.replace(/["\s]+/g, " ").trim())
       .slice(0, VOICE_NAME_LIMIT)
       .trim();
-    const lockedToken = (setup: ReturnType<typeof geminiLiveSetup>) =>
-      this.#token(key, setup, owner !== null).pipe(Effect.map((token) => ({ setup, token })));
-    const { setup, token } = yield* lockedToken(geminiLiveSetup(name, !this.#turnEndRefused)).pipe(
-      Effect.catchTag("GeminiLiveTurnEndRefused", () => {
-        this.#turnEndRefused = true;
-        return lockedToken(geminiLiveSetup(name, false));
-      }),
-    );
+    const lockedToken = (
+      options: GeminiLiveOptions,
+    ): Effect.Effect<{ setup: ReturnType<typeof geminiLiveSetup>; token: string }, GeminiLiveVoiceFailed> => {
+      const setup = geminiLiveSetup(name, input.languages, options);
+      return this.#token(key, setup, options, owner !== null).pipe(
+        Effect.map((token) => ({ setup, token })),
+        Effect.catchTag("GeminiLiveOptionRefused", ({ option }) => {
+          if (option === "languageTags") return lockedToken({ ...options, languageTags: [] });
+          this.#turnEndRefused = true;
+          return lockedToken({ ...options, turnEndDetection: false });
+        }),
+      );
+    };
+    const { setup, token } = yield* lockedToken({
+      turnEndDetection: !this.#turnEndRefused,
+      languageTags: googleLanguageTags(input.languages),
+    });
     if (start !== this.#starts.get(memberId)) return yield* failure(sourceText("error.voice.live.disconnected"));
     const session: GeminiSession = {
       id: randomUUID(),
@@ -345,8 +372,9 @@ export class GeminiLiveVoice {
   #token(
     key: string,
     setup: ReturnType<typeof geminiLiveSetup>,
+    options: GeminiLiveOptions,
     serverKey: boolean,
-  ): Effect.Effect<string, GeminiLiveVoiceFailed | GeminiLiveTurnEndRefused> {
+  ): Effect.Effect<string, GeminiLiveVoiceFailed | GeminiLiveOptionRefused> {
     const fetcher = this.#hooks.fetch ?? fetch;
     const url = `${this.#hooks.apiUrl ?? GEMINI_API_URL}/v1beta/auth_tokens`;
     const now = Date.now();
@@ -373,7 +401,7 @@ export class GeminiLiveVoice {
             catch: () => failure(sourceText("error.voice.speech.providerUnreachable", { provider: "Google" })),
           });
           const text = (yield* readLimitedBody(response, TOKEN_BODY_LIMIT, unreadable)).toString("utf8");
-          if (!response.ok) return yield* this.#refusal(response.status, text, key, serverKey);
+          if (!response.ok) return yield* this.#refusal(response.status, text, key, options, serverKey);
           return yield* Option.match(decodeToken(text), {
             onNone: () => Effect.fail(unreadable()),
             onSome: ({ name }) => (name ? Effect.succeed(name) : Effect.fail(unreadable())),
@@ -393,8 +421,9 @@ export class GeminiLiveVoice {
     status: number,
     body: string,
     key: string,
+    options: GeminiLiveOptions,
     serverKey: boolean,
-  ): Effect.Effect<never, GeminiLiveVoiceFailed | GeminiLiveTurnEndRefused> {
+  ): Effect.Effect<never, GeminiLiveVoiceFailed | GeminiLiveOptionRefused> {
     const detail = Option.getOrUndefined(decodeGoogleError(body))?.error;
     const message = this.#hooks.redact((detail?.message ?? "").replaceAll(key, "…")).trim();
     logger.warn(`Google refused a Gemini live voice token with HTTP ${status}.`, {
@@ -423,8 +452,10 @@ export class GeminiLiveVoice {
       .slice(0, REASON_LIMIT)
       .join("");
     const failed = failure(sourceText("error.voice.geminiLive.failed", { reason }));
-    if (status === 400 && TURN_END_REFUSAL.test(message))
-      return Effect.fail(new GeminiLiveTurnEndRefused({ cause: failed.cause }));
+    if (status === 400 && options.turnEndDetection && TURN_END_REFUSAL.test(message))
+      return Effect.fail(new GeminiLiveOptionRefused({ option: "turnEndDetection", cause: failed.cause }));
+    if (status === 400 && options.languageTags.length > 0 && LANGUAGES_REFUSAL.test(message))
+      return Effect.fail(new GeminiLiveOptionRefused({ option: "languageTags", cause: failed.cause }));
     return Effect.fail(failed);
   }
 }

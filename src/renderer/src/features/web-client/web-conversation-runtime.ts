@@ -34,7 +34,10 @@ import {
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
-import { GEMINI_LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
+import {
+  GEMINI_LIVE_VOICE_CAPABILITY,
+  GEMINI_LIVE_VOICE_LANGUAGES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import {
   LIVE_VOICE_CAPABILITY,
   LIVE_VOICE_LANGUAGES_CAPABILITY,
@@ -632,7 +635,7 @@ export function createWebConversationRuntime(
     get geminiLive() {
       if (!adminRequest || !onHostEvent || hasCapability?.(GEMINI_LIVE_VOICE_CAPABILITY) !== true || !webGeminiLive())
         return undefined;
-      return webGeminiLivePort(adminRequest, onHostEvent);
+      return webGeminiLivePort(adminRequest, onHostEvent, () => hasCapability(GEMINI_LIVE_VOICE_LANGUAGES_CAPABILITY));
     },
     get liveVoiceThreads() {
       return hasCapability?.(LIVE_VOICE_THREADS_CAPABILITY) === true;
