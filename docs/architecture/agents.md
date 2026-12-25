@@ -2007,7 +2007,11 @@ sessions. While the change waits and a turn of the agent still runs, no chat, ta
 starts a new turn (the `pending-runtime` drain hold, shown on a queued task as "Waiting for other work
 of this agent to finish."), so a queued message cannot keep the old runtime busy. When the drain is
 about to start the next message and no work has started, `AgentService` applies the queued runtime first (the `next-turn` move), then retires the provider
-sessions of the chat and of each task thread, so each one gets a handoff on the new provider. A
+sessions of the chat and of each task thread, so each one gets a handoff on the new provider. When the
+new provider only stopped for idleness (`ProviderRuntime.wakesAfterIdleStop`), a model that a user or an
+agent chose is saved at once and the CLI starts in the background; a failed start then shows at the next
+message. Any other change waits for the start, and is queued when the agent became busy during that wait
+(#40622, `scripts/opencode-idle-wake-send-e2e.ts`). A
 queued change that fails on an idle agent, such as for a provider that is now off, is removed. A
 joined server's client queues the same change on `agent-pending-runtime-v1` (see
 [team-api.md](team-api.md)). An update that also changes other fields, a move to a backup model, a
