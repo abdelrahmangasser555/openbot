@@ -682,6 +682,14 @@ try {
     ["Could you shoot Anna the bill?", "Could you shoot Anna the bill?"],
     "The agent gets the user's words, not other words of the voice.",
   );
+  const beforeOldWords = delivered.length;
+  assert.equal(
+    await server.speechAfter(() => server.handoff("old-voice-words", "The invoice to Anna.")),
+    unheardNote,
+    "Words that only the voice said before are not the user's words.",
+  );
+  assert.equal(server.notes.pop(), unheardNote);
+  assert.equal(delivered.length, beforeOldWords);
   server.userSays("Reserve the room and order lunch.");
   await server.speechAfter(() => server.handoff("split-one", "Reserve the room"));
   await server.speechAfter(() => server.handoff("split-two", "Order lunch."));
@@ -1232,6 +1240,8 @@ try {
     ["in two lines", ["Send the invoice", "to Anna."]],
     ["with a lead-in", ["Um, can you send the invoice to Anna?"]],
     ["with a task after it", ["Send the invoice to Anna, and call Tom."]],
+    ["with another person", ["Send the invoice to Ana."]],
+    ["with another task", ["Send the report to Anna."]],
   ] as const) {
     assert.equal(await wordsLeft(`a late transcript ${name}`, () => handedOver(invoice, ...transcripts)), "");
     assert.equal(delivered.at(-1)?.shown, transcripts.join("\n"), `The agent gets a late transcript ${name}.`);

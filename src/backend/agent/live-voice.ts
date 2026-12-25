@@ -559,9 +559,14 @@ export class LiveVoice {
     lineAtHandoff: OpenUserLine | null,
   ) {
     const isOpen = lineAtHandoff !== null && !lineAtHandoff.given;
-    const late = requestWords(text) !== "" && !isOpen && !userSaid(session, text);
+    const key = requestWords(text);
+    const late = key !== "" && !isOpen && !session.lastAsk?.words.has(key) && !userSaid(session, text);
     if (late) yield* userSays(session, text).pipe(Effect.timeoutOption(USER_LINE_WAIT_MS));
-    const hasArrived = late && userSaid(session, text);
+    const inOtherWords = late && !userSaid(session, text);
+    if (inOtherWords) yield* lastTranscript(session).pipe(Effect.timeoutOption(USER_LINE_WAIT_MS));
+    const isLastHandoff = session.unsentRequests.at(-1) === text;
+    const hasArrived =
+      late && (!inOtherWords || (isLastHandoff && !session.userLine && session.userLines > linesAtHandoff));
     const userLines = hasArrived ? session.userLines : linesAtHandoff;
     const pending = hasArrived ? session.userLine : lineAtHandoff;
     const expected = transcriptKey(text);
@@ -956,7 +961,6 @@ const userSays = Effect.fn("LiveVoice.userSays")(function* (session: LiveSession
 
 function userSaid(session: LiveSession, text: string): boolean {
   const { lastAsk, unsentLines, heard, userLine } = session;
-  if (agentHasWords(session, text)) return true;
   const begun = joinedWords(userLine?.text ?? "");
   if (begun && joinedWords(text).startsWith(begun)) return true;
   const lines = [...unsentLines, ...spokenWords(heard)].map((line) => line.text);
