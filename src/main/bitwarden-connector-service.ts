@@ -167,7 +167,7 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
       target.args,
       {
         env,
-        ...(wrapper ? {} : { signal }),
+        ...(wrapper ? {} : { signal, timeout: CLI_TIMEOUT_MS }),
         maxBuffer: 8 * 1024 * 1024,
         windowsHide: true,
         windowsVerbatimArguments: wrapper,
@@ -176,15 +176,15 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
         clearTimeout(timer);
         signal.removeEventListener("abort", stop);
         if (!error) resolve(stdout);
-        else reject(cliFailure(stderr, timedOut));
+        else reject(cliFailure(stderr, timedOut || (error.killed === true && !signal.aborted)));
       },
     );
     const stop = () => Effect.runFork(stopWindowsProcessTree(child).pipe(Effect.ignore));
-    const timer = setTimeout(() => {
+    const stopAtLimit = () => {
       timedOut = true;
-      if (wrapper) stop();
-      else child.kill();
-    }, CLI_TIMEOUT_MS).unref();
+      stop();
+    };
+    const timer = wrapper ? setTimeout(stopAtLimit, CLI_TIMEOUT_MS).unref() : undefined;
     if (!wrapper) return;
     if (signal.aborted) stop();
     else signal.addEventListener("abort", stop, { once: true });
