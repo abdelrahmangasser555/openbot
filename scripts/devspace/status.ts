@@ -1,21 +1,14 @@
 import { readFileSync } from "node:fs";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
+import { statusOwnerIsLive } from "../../src/main/devspace/instance";
+import type { DevSpaceStatus } from "../../src/main/devspace/status";
 import { resolveDevSpacePaths } from "./paths";
 
 const paths = resolveDevSpacePaths();
 const wantIdle = process.argv.includes("--idle");
 const wantReady = process.argv.includes("--ready") || !wantIdle;
 
-interface StatusFile {
-  ready: boolean;
-  idle: boolean;
-  inUse: boolean;
-  agentCount: number;
-  nextRoutineDueAt: string | null;
-  updatedAt: string;
-}
-
-function readStatus(): StatusFile | null {
+function readStatus(): DevSpaceStatus | null {
   try {
     const parsed = JSON.parse(readFileSync(paths.statusFile, "utf8"));
     if (
@@ -23,6 +16,8 @@ function readStatus(): StatusFile | null {
       !isBoolean(parsed.ready) ||
       !isBoolean(parsed.idle) ||
       !isBoolean(parsed.inUse) ||
+      !isBoolean(parsed.running) ||
+      !isNumber(parsed.pid) ||
       !isNumber(parsed.agentCount) ||
       !(parsed.nextRoutineDueAt === null || isString(parsed.nextRoutineDueAt)) ||
       !isString(parsed.updatedAt)
@@ -32,6 +27,8 @@ function readStatus(): StatusFile | null {
       ready: parsed.ready,
       idle: parsed.idle,
       inUse: parsed.inUse,
+      running: parsed.running,
+      pid: parsed.pid,
       agentCount: parsed.agentCount,
       nextRoutineDueAt: parsed.nextRoutineDueAt,
       updatedAt: parsed.updatedAt,
@@ -42,7 +39,7 @@ function readStatus(): StatusFile | null {
 }
 
 const status = readStatus();
-if (!status) {
+if (!status || !statusOwnerIsLive(status, paths)) {
   process.stderr.write("OpenBot is not ready.\n");
   process.exit(1);
 }

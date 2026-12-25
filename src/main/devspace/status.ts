@@ -1,14 +1,17 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { withoutWorkflowBuilder } from "@openbot/contracts/ipc";
 import { DEVSPACE_STATUS_FILE, readDevSpaceConfig } from "./config";
 
 const SAMPLE_INTERVAL_MS = 2_000;
+export const DEVSPACE_STATUS_MAX_AGE_MS = 10_000;
 
 export interface DevSpaceStatus {
   ready: boolean;
   idle: boolean;
   inUse: boolean;
+  running: boolean;
+  pid: number;
   agentCount: number;
   nextRoutineDueAt: string | null;
   updatedAt: string;
@@ -30,27 +33,47 @@ export function devSpaceStatusPath(userDataPath: string, environment: NodeJS.Pro
 
 export function writeDevSpaceStatus(path: string, status: DevSpaceStatus): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(status, null, 2)}\n`);
+  const temporary = `${path}.${status.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(status, null, 2)}\n`);
+  renameSync(temporary, path);
 }
 
 export function readVisibleAgentCount(agents: readonly { id: string }[]): number {
   return withoutWorkflowBuilder(agents).length;
 }
 
+export function stoppedDevSpaceStatus(pid: number, previous?: Partial<DevSpaceStatus>): DevSpaceStatus {
+  return {
+    ready: false,
+    idle: false,
+    inUse: false,
+    running: false,
+    pid,
+    agentCount: previous?.agentCount ?? 0,
+    nextRoutineDueAt: previous?.nextRoutineDueAt ?? null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function startDevSpaceStatus(options: DevSpaceStatusOptions): () => void {
   const path = devSpaceStatusPath(options.userDataPath);
+  const pid = process.pid;
+  let last: DevSpaceStatus | undefined;
   const write = () => {
     try {
       const ready = options.ready();
       const inUse = options.inUse();
-      writeDevSpaceStatus(path, {
+      last = {
         ready,
         idle: ready && !inUse,
         inUse,
+        running: true,
+        pid,
         agentCount: options.agentCount(),
         nextRoutineDueAt: options.nextRoutineDueAt(),
         updatedAt: new Date().toISOString(),
-      });
+      };
+      writeDevSpaceStatus(path, last);
     } catch (error) {
       options.onError(error);
     }
@@ -60,6 +83,10 @@ export function startDevSpaceStatus(options: DevSpaceStatusOptions): () => void 
   timer.unref();
   return () => {
     clearInterval(timer);
-    write();
+    try {
+      writeDevSpaceStatus(path, stoppedDevSpaceStatus(pid, last));
+    } catch (error) {
+      options.onError(error);
+    }
   };
 }
