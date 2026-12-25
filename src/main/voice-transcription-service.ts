@@ -708,7 +708,7 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
   ): Effect.Effect<HostAnswer, VoiceOperationError> {
     return Effect.callback<HostAnswer, VoiceOperationError>((resume) => {
       this.#cancelIdleStop();
-      if (modelId !== null && this.#hostModelId !== modelId) this.#stopHost();
+      if (modelId !== null && this.#hostModelId !== null && this.#hostModelId !== modelId) this.#stopHost();
       const host = this.#ensureHost();
       if (modelId !== null) this.#hostModelId = modelId;
       const id = this.#nextRequestId++;
