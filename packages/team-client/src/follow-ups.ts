@@ -808,13 +808,6 @@ export function followUpSourceStatus(group: FollowUpGroup, t: FollowUpTranslate,
     : `${last} · ${t("followUps.clear")}`;
 }
 
-export function followUpHours(preferences: FollowUpPreferences, format: AppFormat) {
-  if (!preferences.enabled || !preferences.alerts) return null;
-  const digits = (value: number) => format.number(value, { minimumIntegerDigits: 2 });
-  const hour = (value: number) => `${digits(value)}:${digits(0)}`;
-  return `${hour(preferences.startHour)} – ${hour(preferences.endHour)}`;
-}
-
 export function followUpOverview(groups: readonly FollowUpGroup[], view: FollowUpView, now = Date.now()) {
   const current = followUpRows(groups, view, now);
   const snapshots = connectedSnapshots(groups);

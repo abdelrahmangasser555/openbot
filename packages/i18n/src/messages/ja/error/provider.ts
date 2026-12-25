@@ -919,7 +919,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code が予期しないモデルプロバイダーを返しました。",
   "error.provider.museNoActiveTurn": "Muse Code には方向を修正できる実行中のターンがありません。",
   "error.provider.museInvalidProtocol": "Muse Code が無効なプロトコル応答を返しました。",
-  "error.provider.museNotStarted": "Muse Code が起動しませんでした。",
   "error.provider.museNativeWindows": "Windows では Muse Code にネイティブの実行ファイルが必要です。",
   "error.provider.museStartTimeout": "Muse Code の初期化がタイムアウトしました。",
   "error.provider.museStartStopped": "Muse Code が初期化中に停止しました。",

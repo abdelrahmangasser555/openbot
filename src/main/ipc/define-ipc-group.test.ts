@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import {
   DEFAULT_SPEECH_SETTINGS,
   type DraftAttachment,

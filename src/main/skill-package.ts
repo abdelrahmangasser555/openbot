@@ -132,10 +132,6 @@ export function renameSkill(
   throw new Error(sourceText("error.skill.localNameTaken"));
 }
 
-export function normalizedFiles(bytes: Uint8Array): Record<string, Uint8Array> {
-  return readSkillArchive(bytes).files;
-}
-
 interface SkillArchive {
   names: string[];
   files: Record<string, Uint8Array>;

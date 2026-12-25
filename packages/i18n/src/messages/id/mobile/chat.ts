@@ -574,7 +574,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Buka obrolan dengan {name}",
   "mobile.chat.upload.cancelling": "Membatalkan…",
   "mobile.chat.upload.cancel": "Batalkan unggahan · {completed} dari {total}",
-  "mobile.chat.upload.cancelled": "Pengunggahan lampiran dibatalkan.",
   "mobile.chat.upload.uploaded": "Diunggah",
   "mobile.chat.upload.uploadingLabel": "Mengunggah",
   "mobile.chat.outbox.sendsWhenOnline": "Dikirim saat server online",

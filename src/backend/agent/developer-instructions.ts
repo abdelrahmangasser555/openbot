@@ -690,8 +690,7 @@ export function developerInstructionParts(
     }${
       agent.provider === "codex"
         ? " In exec, ALL_TOOLS omits openbot, openbot_browser and image_gen tools; call them directly. Open a local image, or one for image_gen to copy, with openbot.read_image: view_image in exec drops a file over 6 MB. image_gen makes GPT Image pictures; use openbot.generate_image only when the user asks for OpenBot credits or names a model of another maker."
-        : // OpenCode Code Mode puts only the direct tools under `tools.openbot`. A model that read
-          agent.provider === "opencode" || options.openCodeExecute === true
+        : agent.provider === "opencode" || options.openCodeExecute === true
           ? ` In execute, tools.openbot and tools.openbot_browser have only your listed tools; run each other tool as tools.openbot.tool_call({ name: "openbot.create_agent", arguments: {…} }), never as tools.openbot.create_agent or tools.openbot_browser.press. Send execute code as plain JavaScript, never in a \`\`\` fence; when execute fails with "The called value is not a function" at line 1, col 1, remove the fence and send the code again. Call ${ROUTINE_NO_UPDATE_TOOL} in execute as tools.openbot.${ROUTINE_NO_UPDATE_TOOL}({}), never as a separate tool; when OpenCode refuses it with "No tool named" in a routine run or for a teammate's update, answer only ${ROUTINE_NO_UPDATE_MARKER}.${
               platform === "win32"
                 ? " In execute, write Windows paths with forward slashes, such as C:/Users/…: JavaScript drops a single backslash. In shell commands, use only straight quotes and plain hyphens: OpenCode refuses a command with a curly quote or an en or em dash (invalid-structure). Write such a character as $([char]0x2013) inside double quotes, or read the text from a file."
@@ -701,11 +700,9 @@ export function developerInstructionParts(
                 ? " Call OpenCode's own tools, such as websearch and shell, directly, never inside execute."
                 : ""
             }`
-          : // Grok CLI 1.0.77 gives MCP tools to the model only through its `search_tool` and
-            agent.provider === "grok"
+          : agent.provider === "grok"
             ? ' When an openbot or openbot_browser tool is not in your tool list, find it with search_tool and run it with use_tool under the name that search_tool gives, with two underscores for the dot, such as openbot__send_message or openbot__tool_call; never say that a tool is missing before you search. A tool that search_tool does not find has no such name: run it with use_tool openbot__tool_call and the dotted name in its input, such as {"name":"openbot_browser.request_takeover","arguments":{…}}, never as openbot_browser__request_takeover. When image_to_video or reference_to_video fails with a zero limit, such as a rate limit of 0/0, do not call it again: tell the user that their Grok account cannot make videos, and offer to make the video with openbot.generate_video, which spends OpenBot credits. Call it only when the user agrees.'
-            : // Pi lists openbot.tool_search as mcp__openbot_<hash>__tool_search. With deferred MCP servers,
-              agent.provider === "pi" || isKeyOnlyProvider(agent.provider)
+            : agent.provider === "pi" || isKeyOnlyProvider(agent.provider)
               ? " In your tool list, openbot.tool_search and openbot.tool_call are the tools named mcp__openbot_…__tool_search and mcp__openbot_…__tool_call. A tool named exactly tool_search, when you have one, loads only the tools of the servers in <mcp_servers>, never OpenBot or browser tools."
               : agent.provider === "muse"
                 ? ' When openbot.tool_search, openbot.tool_call or a direct browser tool, such as openbot_browser.open, openbot_browser.list_logins or openbot_browser.run_script, is not in your tool list, load it with muse.tool_search and its exact name, such as {"query":"tool_call openbot_browser.open"}; a loaded tool stays in your tool list. muse.tool_search does not find most tools of the OpenBot catalog: run each tool that it does not find with openbot.tool_call and the dotted name, such as {"name":"openbot_browser.request_takeover","arguments":{…}}. Never say that a tool is missing before you try this.'
@@ -886,17 +883,6 @@ export function developerInstructionParts(
         : memoryContextLines(memoryContext(memories, options), promptMemoryCountLine)),
   ].join("\n");
   return { instructions, agentContext };
-}
-
-export function developerInstructions(
-  agent: AgentSummary,
-  sharedRoot: string,
-  memories: AgentMemory[],
-  automationRoot: string,
-  agentDefaults: AgentDefaults,
-  options: DeveloperInstructionOptions = {},
-): string {
-  return developerInstructionParts(agent, sharedRoot, memories, automationRoot, agentDefaults, options).instructions;
 }
 
 function memoryInstructions(

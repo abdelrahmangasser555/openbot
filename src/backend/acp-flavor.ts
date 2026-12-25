@@ -119,7 +119,6 @@ export interface AcpFlavor {
     item(kind: GeneratedMediaKind, call: ThreadItem, content: unknown): ThreadItem;
     permitted(request: { _meta?: unknown; title?: string | null }): GeneratedMediaKind | null;
   };
-  clientInfo?: { name: string; title: string; version: string };
   sessionNotFound?(error: RequestError, sessionId: string): boolean | null;
   authRequiredSignsOut?: boolean;
   sessionSignInRefusal?(argv: readonly string[], pid: number, since: number): "ended" | "unreachable" | null;
@@ -352,8 +351,6 @@ interface AcpUserRequest {
 }
 
 export const PARTIAL_LIST_RECHECK_MS = 5_000;
-
-export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 
 const logger = createOpenBotLogger("acp-client");
 

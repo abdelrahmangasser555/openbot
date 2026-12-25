@@ -552,7 +552,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "{name} とのチャットを開く",
   "mobile.chat.upload.cancelling": "キャンセル中…",
   "mobile.chat.upload.cancel": "アップロードをキャンセル · {completed} / {total}",
-  "mobile.chat.upload.cancelled": "添付ファイルのアップロードをキャンセルしました。",
   "mobile.chat.upload.uploaded": "アップロード済み",
   "mobile.chat.upload.uploadingLabel": "アップロード中",
   "mobile.chat.outbox.sendsWhenOnline": "サーバーがオンラインになると送信されます",

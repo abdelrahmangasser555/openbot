@@ -61,16 +61,13 @@ export function publicQueuedEvent(entry: StoredQueuedEvent): WorkflowQueuedEvent
 
 export class WorkflowQueueStore {
   readonly #database: OpenBotDatabase;
-  readonly #createId: () => string;
 
-  constructor(options: { database: OpenBotDatabase; createId?: () => string }) {
+  constructor(options: { database: OpenBotDatabase }) {
     this.#database = options.database;
-    this.#createId = options.createId ?? (() => crypto.randomUUID());
   }
 
-  enqueue(input: NewQueuedEvent, now = new Date()): { queued: boolean; entry: StoredQueuedEvent | null } {
+  enqueue(input: NewQueuedEvent, now = new Date()): boolean {
     const db = this.#database.connection;
-    const id = this.#createId();
     const receivedAt = now.toISOString();
     const item = trimItem(input.item);
     const result = db
@@ -79,21 +76,17 @@ export class WorkflowQueueStore {
            queue_id, workflow_id, node_id, source, dedup_key, item, payload, received_at
          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, input.workflowId, input.nodeId, input.source, input.dedupKey, item, input.payload, receivedAt);
-    if (Number(result.changes) === 0) return { queued: false, entry: null };
-    return {
-      queued: true,
-      entry: {
-        id,
-        workflowId: input.workflowId,
-        nodeId: input.nodeId,
-        source: input.source,
-        dedupKey: input.dedupKey,
+      .run(
+        crypto.randomUUID(),
+        input.workflowId,
+        input.nodeId,
+        input.source,
+        input.dedupKey,
         item,
-        payload: input.payload,
+        input.payload,
         receivedAt,
-      },
-    };
+      );
+    return Number(result.changes) > 0;
   }
 
   count(workflowId: string): number {

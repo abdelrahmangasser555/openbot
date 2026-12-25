@@ -894,7 +894,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code вернул неожиданного провайдера модели.",
   "error.provider.museNoActiveTurn": "У Muse Code нет активного хода, который можно направить.",
   "error.provider.museInvalidProtocol": "Muse Code вернул некорректный ответ протокола.",
-  "error.provider.museNotStarted": "Muse Code не запустился.",
   "error.provider.museNativeWindows": "В Windows для Muse Code нужен нативный исполняемый файл.",
   "error.provider.museStartTimeout": "Истекло время инициализации Muse Code.",
   "error.provider.museStartStopped": "Muse Code остановился во время инициализации.",

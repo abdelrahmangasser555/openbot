@@ -123,8 +123,6 @@ export const ROUTINES_ONCE_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new
   ],
 ]);
 
-export type RoutinesOnceOwner = EventRoutineOwner;
-
 function routinesOf(value: unknown): unknown[] {
   const decoded = listResponse(value);
   if (!isDynamicRecord(decoded) || !Array.isArray(decoded.routines)) throw new Error("Invalid once routine list.");

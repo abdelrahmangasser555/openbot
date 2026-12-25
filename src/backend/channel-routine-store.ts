@@ -8,7 +8,6 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { OpenBotDatabase } from "./openbot-database";
 import {
-  type DueRoutine,
   type ImportedRoutineRun,
   type OwnedRoutine,
   type OwnedRoutineRun,
@@ -23,7 +22,6 @@ export interface DueChannelRoutine {
   routine: ChannelRoutine;
   triggerId: string;
   nextRunAt: string;
-  schedule: DueRoutine["schedule"];
 }
 
 export class ChannelRoutineStore extends RoutineStore {
@@ -71,7 +69,6 @@ export class ChannelRoutineStore extends RoutineStore {
       routine: toChannelRoutine(entry.routine),
       triggerId: entry.triggerId,
       nextRunAt: entry.nextRunAt,
-      schedule: entry.schedule,
     }));
   }
 

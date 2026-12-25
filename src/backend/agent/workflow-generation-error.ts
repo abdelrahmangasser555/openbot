@@ -1,10 +1,10 @@
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import type { AgentProvider } from "../agent-client";
 import { ProviderReportedError } from "./profile-generation";
 import { isSpentBalanceDiagnostic } from "./provider-diagnostics";
-import { providerLabel } from "./thread-items";
 
 const PROVIDER_REASON_LIMIT = 300;
 
@@ -109,7 +109,7 @@ function workflowProviderError(failure: Error | null, provider: AgentProvider, t
   const providerCause = failure?.cause instanceof Error ? classifyFailure(failure.cause) : "unknown";
   switch (providerCause === "unknown" ? classifyFailure(failure) : providerCause) {
     case "authentication":
-      return sourceText("error.provider.signInExpired", { provider: providerLabel(provider) });
+      return sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) });
     case "model_not_found":
       return sourceText("error.workflow.modelUnavailable");
     case "rate_limit":

@@ -478,14 +478,16 @@ const proactivityNames = [
   ),
 ];
 
-export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary[] {
-  const ranked = rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true);
+const SETTING_LINK_RESULTS = 5;
+
+export function searchSettingLinks(query: string): SettingLinkSummary[] {
+  const ranked = rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), SETTING_LINK_RESULTS, true);
   const text = normalized(query);
   if (proactivityNames.some((name) => text.includes(name)))
     return [
       settingLinkSummary("proactivity.enabled"),
       ...ranked.filter((id) => id !== "proactivity.enabled").map(settingLinkSummary),
-    ].slice(0, limit);
+    ].slice(0, SETTING_LINK_RESULTS);
   return ranked.map(settingLinkSummary);
 }
 
@@ -876,17 +878,17 @@ function rankPlaces(entries: readonly SettingLinkEntry[], queryTerms: readonly s
   }));
 }
 
-export function searchPhonePlaces(query: string, limit = 2): ServerPlace[] {
+export function searchPhonePlaces(query: string): ServerPlace[] {
   const queryTerms = terms(query);
   const places = PHONE_PLACES.filter(({ matchesQuery }) => !matchesQuery || matchesQuery(queryTerms));
-  return rankPlaces(places, queryTerms, limit);
+  return rankPlaces(places, queryTerms, 2);
 }
 
-export function searchChatPlaces(query: string, limit = 1): ServerPlace[] {
-  return rankPlaces(CHAT_PLACES, terms(query), limit);
+export function searchChatPlaces(query: string): ServerPlace[] {
+  return rankPlaces(CHAT_PLACES, terms(query), 1);
 }
 
-export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
+export function searchServerPlaces(query: string): ServerPlace[] {
   const queryTerms = terms(query);
   const asksAboutProviderAccount =
     queryTerms.some((term) => hits(term, ACCOUNT_WORDS)) && queryTerms.some((term) => PROVIDER_WORDS.includes(term));
@@ -903,7 +905,7 @@ export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
   const scored = queryTerms.filter((term) => !hits(term, SERVER_TERMS));
   const besideOthers = new Set(places.flatMap(({ title, shownBesideOthers }) => (shownBesideOthers ? [title] : [])));
   let others = 0;
-  return rankPlaces(places, scored, places.length).filter(({ title }) => besideOthers.has(title) || ++others <= limit);
+  return rankPlaces(places, scored, places.length).filter(({ title }) => besideOthers.has(title) || ++others <= 2);
 }
 
 type NamesByLanguage = Partial<Record<TranslatedLocale, string>>;

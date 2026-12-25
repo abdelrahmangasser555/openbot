@@ -933,8 +933,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       ? "manual Test run"
       : run?.source
         ? `${run.source} run`
-        : // A workflow step that a person or an event started must not read as scheduled (#12452).
-          run === null && sources.workflowRunSource
+        : run === null && sources.workflowRunSource
           ? WORKFLOW_RUN_KINDS[sources.workflowRunSource]
           : "scheduled run";
     const ownRun = run !== null && !testRun && run.agentId === delivery.recipientAgentId;

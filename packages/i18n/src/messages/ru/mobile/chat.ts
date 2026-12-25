@@ -660,7 +660,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Открыть чат с {name}",
   "mobile.chat.upload.cancelling": "Отменяем…",
   "mobile.chat.upload.cancel": "Отменить отправку · {completed} из {total}",
-  "mobile.chat.upload.cancelled": "Загрузка вложения отменена.",
   "mobile.chat.upload.uploaded": "Отправлено",
   "mobile.chat.upload.uploadingLabel": "Отправка",
   "mobile.chat.outbox.sendsWhenOnline": "Отправится, когда сервер будет в сети",

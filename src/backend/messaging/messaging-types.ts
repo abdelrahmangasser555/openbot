@@ -286,7 +286,7 @@ export interface MessagingTransport {
 }
 
 export type IngressDelivery = (
-  | { platform: "slack"; kind: "events" | "interactivity"; retryNum: number | null; body: Uint8Array }
+  | { platform: "slack"; kind: "events" | "interactivity"; body: Uint8Array }
   | { platform: "discord"; delivery: DiscordDelivery }
   | { platform: "telegram"; botId: string; body: Uint8Array; linked: boolean }
 ) & {

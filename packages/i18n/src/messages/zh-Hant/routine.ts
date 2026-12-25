@@ -166,7 +166,6 @@ export const messages = {
   "routine.card.timeZone": "{city}當地時間",
   "routine.card.saved": "儲存成功",
   "routine.card.saveFailed": "計劃儲存失敗。",
-  "routine.card.deleted": "此自動化任務已刪除。",
   "routine.card.created": "已建立自動化任務",
   "routine.card.updated": "已更新自動化任務",
   "routine.card.open": "檢視自動化任務 {name}",

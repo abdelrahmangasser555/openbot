@@ -118,7 +118,6 @@ export interface MessagingPromptContext {
   place: string;
   messages: MessagingContextMessage[];
   cursor: string | null;
-  skippedFiles: string[];
 }
 
 export type MessagingHistoryScope = "channel" | "conversation";
@@ -146,7 +145,6 @@ export type MessagingStopReason =
   | { kind: "moved"; relinkedAs: string | null };
 
 export interface MessagingOutbound {
-  keysUnreadable(connectionId: string): boolean;
   liveState(connectionId: string): MessagingConnectionState | null;
   stopped(connectionId: string): MessagingStopReason | null;
   places(connectionId: string): Effect.Effect<{ places: MessagingPlace[]; note?: string } | { error: string }>;
@@ -463,10 +461,6 @@ export class MessagingThreads {
         if (index >= 0) this.#outboundWaiters.splice(index, 1);
       });
     }).pipe(Effect.timeoutOrElse({ duration: OUTBOUND_START_WAIT_MS, orElse: () => Effect.succeed(null) }));
-  }
-
-  keysUnreadable(connectionId: string): boolean {
-    return this.#outbound?.keysUnreadable(connectionId) === true;
   }
 
   liveState(connectionId: string): MessagingConnectionState | null {
@@ -1021,7 +1015,6 @@ export class MessagingThreads {
       text: context.delivery.text,
       context: prompt.messages,
       replyTo: origin.replyTo ?? null,
-      skippedFiles: prompt.skippedFiles,
       memories,
     };
     const memoryKey = JSON.stringify(memories.map((memory) => [memory.id, memory.text]));
@@ -1068,7 +1061,6 @@ export class MessagingThreads {
       place: link.title,
       messages: [],
       cursor: null,
-      skippedFiles: [],
     };
     const source = this.#contextSource;
     if (!source) return fallback;
@@ -1212,10 +1204,6 @@ export class MessagingThreads {
     this.#progress.set(turnId, { ...progress, id: update.id });
     if (!showsNarration(update.text, progress.texts)) return;
     this.#publish({ type: "progress", link, turnId, origin, text: update.text.trim() });
-  }
-
-  deliveryFailed(deliveryId: string, reason: string | null): void {
-    this.deliverySettled(deliveryId, "failed", reason);
   }
 
   deliverySettled(

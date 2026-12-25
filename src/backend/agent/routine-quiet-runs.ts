@@ -252,8 +252,8 @@ export function settleQuietRoutineTurn(
   turnId: string,
   noUpdateCalled: boolean,
   provider: AgentProviderRef | undefined,
-  routineRun = false,
-  callTextEndsRun = false,
+  routineRun: boolean,
+  callTextEndsRun: boolean,
 ): boolean {
   const own = (message: ConversationMessage) => message.turnId === turnId && message.author === "assistant";
   const isMarker = (text: string) => isNoUpdateAnswer(text) || (routineRun && isRoutinePlaceholderAnswer(text));

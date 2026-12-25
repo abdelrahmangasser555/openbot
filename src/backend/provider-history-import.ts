@@ -113,16 +113,6 @@ export interface ProviderHistoryImportResult {
   messages: number;
 }
 
-interface ProviderHistoryPartial {
-  turnId: string;
-  status?: string;
-  startedAt?: number;
-  itemOffset: number;
-  baseTime?: number;
-  complete: boolean;
-  messages: readonly ConversationMessage[];
-}
-
 export function importProviderHistory(
   input: ProviderHistoryImportInput,
 ): Effect.Effect<ProviderHistoryImportResult, ProviderClientOperationError> {
@@ -358,23 +348,15 @@ function importCompletedTurn(
         const stored = yield* providerSync(() => continuationBaseTime(input, liveTurnId, page));
         if (stored !== undefined) baseTime = Math.max(baseTime, stored);
       }
-      const partial: ProviderHistoryPartial = {
-        turnId: fragment.turnId,
-        ...(fragment.status === undefined ? {} : { status: fragment.status }),
-        ...(fragment.startedAt === undefined ? {} : { startedAt: fragment.startedAt }),
-        itemOffset: page[0]?.itemIndex ?? afterIndex + 1,
-        baseTime,
-        complete,
-        messages: messagesFromThreadItems(
-          input.agentId,
-          { ...turn, baseTime },
-          page.map(({ item }) => item),
-          page[0]?.itemIndex ?? afterIndex + 1,
-          input.findDelivery,
-          input.findMessageDelivery,
-        ),
-      };
-      const pageMessages = (keep === null ? partial.messages : partial.messages.flatMap(keep)).map((message) =>
+      const messages = messagesFromThreadItems(
+        input.agentId,
+        { ...turn, baseTime },
+        page.map(({ item }) => item),
+        page[0]?.itemIndex ?? afterIndex + 1,
+        input.findDelivery,
+        input.findMessageDelivery,
+      );
+      const pageMessages = (keep === null ? messages : messages.flatMap(keep)).map((message) =>
         maskedReply(toLiveTurn(message), input.redactModelText),
       );
       const first = page[0];
@@ -412,7 +394,6 @@ function importCompletedTurn(
       );
       importedCount += reconciled.length;
       if (last) afterIndex = last.itemIndex;
-      if (page.length === 0) complete = true;
       yield* Effect.yieldNow;
     }
     if (input.provider === "codex" || input.provider === "claude") yield* compactTurn(input, fragment.turnId);

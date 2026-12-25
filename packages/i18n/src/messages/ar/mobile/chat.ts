@@ -694,7 +694,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "فتح الدردشة مع {name}",
   "mobile.chat.upload.cancelling": "جارٍ الإلغاء…",
   "mobile.chat.upload.cancel": "إلغاء الرفع · {completed} من {total}",
-  "mobile.chat.upload.cancelled": "تم إلغاء رفع المرفق.",
   "mobile.chat.upload.uploaded": "تم الرفع",
   "mobile.chat.upload.uploadingLabel": "جارٍ الرفع",
   "mobile.chat.outbox.sendsWhenOnline": "يُرسل عند اتصال الخادم",

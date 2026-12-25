@@ -97,12 +97,6 @@ const REACTIONS: Record<StatusReaction, string> = {
   stopped: "black_square_for_stop",
 };
 
-const BUTTON_ACTIONS = {
-  accept: SLACK_ACTION_IDS.accept,
-  decline: SLACK_ACTION_IDS.decline,
-  stop: SLACK_ACTION_IDS.stop,
-} as const;
-
 class SlackAdapter implements MessagingAdapter {
   readonly platform = "slack" as const;
   readonly #api: SlackWebApi;
@@ -587,7 +581,7 @@ class SlackAdapter implements MessagingAdapter {
           type: "actions",
           elements: body.buttons.map((button) => ({
             type: "button",
-            action_id: BUTTON_ACTIONS[button.action],
+            action_id: SLACK_ACTION_IDS[button.action],
             text: { type: "plain_text", text: button.label },
             value: button.token,
             ...(button.style ? { style: button.style } : {}),

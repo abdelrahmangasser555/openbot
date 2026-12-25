@@ -15,7 +15,6 @@ import {
   archiveDirectory,
   inspectArchive,
   inspectSkillFile,
-  normalizedFiles,
   numberedSkillBundle,
   quotedSkillMarkdown,
   readSkillArchive,
@@ -267,11 +266,11 @@ export class LocalSkillLibrary {
 
   private sameRevision(id: string, bytes: Uint8Array): Effect.Effect<number | null, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* () {
-      const incoming = yield* localSync(() => normalizedFiles(bytes));
+      const incoming = yield* localSync(() => readSkillArchive(bytes).files);
       for (const revision of (yield* this.revisions(id)).sort((a, b) => b - a)) {
         const stored = yield* Effect.result(
           this.bundle(id, revision).pipe(
-            Effect.flatMap((saved) => localSync(() => normalizedFiles(withQuotedFrontmatter(saved)))),
+            Effect.flatMap((saved) => localSync(() => readSkillArchive(withQuotedFrontmatter(saved)).files)),
           ),
         );
         if (Result.isFailure(stored)) {

@@ -573,7 +573,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "在市場中開啟 {name}",
   "chat.suggestion.dismissed": "已忽略 {name} 的建議。",
   "chat.suggestion.undo": "收回",
-  "chat.suggestion.localOnly": "請在你自己電腦上的 OpenBot 中連線 {name}。",
   "chat.suggestion.unavailable": "此伺服器無法連線 {name}。",
   "chat.suggestion.notAllowed": "只有伺服器所有者或管理員可以連線 {name}。",
   "chat.mcpSignIn.signIn": "登入",

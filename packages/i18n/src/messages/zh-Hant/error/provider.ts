@@ -795,7 +795,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code 返回了意外的模型供應商。",
   "error.provider.museNoActiveTurn": "Muse Code 沒有可引導的目前輪次。",
   "error.provider.museInvalidProtocol": "Muse Code 的協定響應無效。",
-  "error.provider.museNotStarted": "Muse Code 沒有啟動。",
   "error.provider.museNativeWindows": "Muse Code 在 Windows 上需要原生執行檔。",
   "error.provider.museStartTimeout": "Muse Code 初始化等待超時。",
   "error.provider.museStartStopped": "Muse Code 在初始化期間停止了。",

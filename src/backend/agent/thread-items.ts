@@ -394,41 +394,41 @@ export function refusedSessionFailure(
   imageLimitRepeated = false,
 ): string | null {
   if (isForeignReasoningError(message))
-    return sourceText("error.provider.foreignReasoning", { provider: providerLabel(provider) });
+    return sourceText("error.provider.foreignReasoning", { provider: agentProviderName(provider) });
   if (isPinnedReasoningError(message))
-    return sourceText("error.provider.pinnedReasoning", { provider: providerLabel(provider) });
+    return sourceText("error.provider.pinnedReasoning", { provider: agentProviderName(provider) });
   if (isBlankHistoryText(message))
-    return sourceText("error.provider.blankHistoryText", { provider: providerLabel(provider) });
+    return sourceText("error.provider.blankHistoryText", { provider: agentProviderName(provider) });
   if (isDuplicateToolResult(message))
-    return sourceText("error.provider.duplicateToolResult", { provider: providerLabel(provider) });
+    return sourceText("error.provider.duplicateToolResult", { provider: agentProviderName(provider) });
   if (isCodexUnstoredItem(provider, message)) return sourceText("error.provider.codexHistoryItemMissing");
   if (isCodexUnmatchedToolOutput(provider, message)) return sourceText("error.provider.codexHistoryStepIncomplete");
   if (isCodexBareBadRequest(provider, message))
-    return sourceText("error.provider.codexRequestRefused", { provider: providerLabel(provider) });
+    return sourceText("error.provider.codexRequestRefused", { provider: agentProviderName(provider) });
   if (isCodexRefusedAudio(provider, message)) return sourceText("error.provider.codexAudioRefused");
   if (isCodexUnreadableAudio(provider, message)) return sourceText("error.provider.codexAudioUnreadable");
   if (isImageTooSmallDiagnostic(message))
-    return sourceText("error.provider.imageTooSmall", { provider: providerLabel(provider) });
+    return sourceText("error.provider.imageTooSmall", { provider: agentProviderName(provider) });
   if (isImageTooLargeDiagnostic(message))
-    return sourceText("error.provider.imageTooLarge", { provider: providerLabel(provider) });
+    return sourceText("error.provider.imageTooLarge", { provider: agentProviderName(provider) });
   if (isImageCountDiagnostic(message))
     return imageLimitRepeated
       ? sourceText("error.provider.imageCountLimitRepeated")
-      : sourceText("error.provider.imageCountLimit", { provider: providerLabel(provider) });
+      : sourceText("error.provider.imageCountLimit", { provider: agentProviderName(provider) });
   if (
     isImageUnreadableDiagnostic(message) ||
     isUnsendableOpenCodeMedia(provider, message) ||
     isCodexRefusedImage(provider, message)
   )
-    return sourceText("error.provider.imageUnreadable", { provider: providerLabel(provider) });
+    return sourceText("error.provider.imageUnreadable", { provider: agentProviderName(provider) });
   if (isMediaUnreadableDiagnostic(message))
-    return sourceText("error.provider.mediaUnreadable", { provider: providerLabel(provider) });
+    return sourceText("error.provider.mediaUnreadable", { provider: agentProviderName(provider) });
   if (isRequestBodyLimitDiagnostic(message))
-    return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
+    return sourceText("error.provider.requestTooLarge", { provider: agentProviderName(provider) });
   if (provider === "opencode" && isUnreadableContentDiagnostic(message))
     return sourceText("error.provider.opencodeUnreadableContent");
   if (reachedSessionTurnLimit(message))
-    return sourceText("error.provider.sessionTurnLimit", { provider: providerLabel(provider) });
+    return sourceText("error.provider.sessionTurnLimit", { provider: agentProviderName(provider) });
   if (isRejectedOpenCodeRequest(provider, message)) return sourceText("error.provider.opencodeSessionRejected");
   if (isRefusedOpenCodeInput(provider, message)) return sourceText("error.provider.opencodeInputRefused");
   if (isRejectedAntigravityRequest(provider, message)) return sourceText("error.provider.antigravitySessionRejected");
@@ -439,7 +439,7 @@ export function refusedSessionFailure(
   )
     return sourceText("error.provider.antigravityHistoryUnreadable");
   if (isStuckAcpTurn(provider, message))
-    return sourceText("error.provider.acpTurnStuck", { provider: providerLabel(provider) });
+    return sourceText("error.provider.acpTurnStuck", { provider: agentProviderName(provider) });
   if (isFailedOpenCodeCompaction(provider, message)) return openCodeCompactionFailure(modelWindow);
   if (isMuseMcpStartupFault(provider, message)) return sourceText("error.provider.museMcpStartupFault");
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
@@ -448,13 +448,13 @@ export function refusedSessionFailure(
   if (isClaudeCompactionStop(provider, message)) return sourceText("error.provider.claudeCompactionStopped");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
   if (isPiContextOverflow(provider, message))
-    return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
+    return sourceText("error.provider.requestTooLarge", { provider: agentProviderName(provider) });
   return null;
 }
 
 export function refusesUnreadableFile(provider: AgentProvider | undefined, refusedFailure: string | null): boolean {
   if (provider !== "antigravity") return false;
-  const values = { provider: providerLabel(provider) };
+  const values = { provider: agentProviderName(provider) };
   return (
     refusedFailure === sourceText("error.provider.mediaUnreadable", values) ||
     refusedFailure === sourceText("error.provider.imageUnreadable", values)
@@ -466,7 +466,7 @@ export function continuesInNewSession(provider: AgentProvider, refusedFailure: s
     refusesUnreadableFile(provider, refusedFailure) ||
     refusedFailure === sourceText("error.provider.antigravitySessionRejected") ||
     (runsOnPiClient(provider) &&
-      refusedFailure === sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) }))
+      refusedFailure === sourceText("error.provider.requestTooLarge", { provider: agentProviderName(provider) }))
   );
 }
 
@@ -1132,12 +1132,4 @@ export function isTextBeforeWake(message: ConversationMessage): boolean {
   return (
     message.author === "assistant" && message.itemType === TEXT_BEFORE_WAKE_ITEM_TYPE && message.status === "completed"
   );
-}
-
-export function providerForAgent(agent: { provider: AgentProvider }): AgentProvider {
-  return agent.provider;
-}
-
-export function providerLabel(provider: AgentProvider): string {
-  return agentProviderName(provider);
 }

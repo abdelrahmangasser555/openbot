@@ -56,7 +56,6 @@ export interface GoogleAppsCredits {
 
 export const GOOGLE_APPS_MONTH_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 export const GOOGLE_APPS_RECEIPT_MAX_LENGTH = 2_048;
-const MONTH = GOOGLE_APPS_MONTH_PATTERN;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const MAX_CALLS = 1_000_000_000;
 const DAY_MS = 86_400_000;
@@ -103,7 +102,7 @@ export function googleAppsTierChanged(month: string): boolean {
 }
 
 export function isGoogleAppsMonth(value: unknown): value is string {
-  return isString(value) && MONTH.test(value);
+  return isString(value) && GOOGLE_APPS_MONTH_PATTERN.test(value);
 }
 
 export function isGoogleAppsRequestId(value: unknown): value is string {

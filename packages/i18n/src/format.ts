@@ -81,7 +81,7 @@ export function createFormat(locale: TranslatedLocale, intlLocale: string | null
   if (cached) return cached;
   const tag = intlLocale ?? undefined;
   const translation = formatTranslation(locale);
-  const t = createTranslate({ source: en, translation, locale, sourceLocale: "en" });
+  const t = createTranslate({ source: en, translation, locale });
   const oneDecimal = (value: number) =>
     numberFormat(tag, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(value);
   const fileSizeAmount = (bytes: number, exponent: number, base = 1024) => {

@@ -924,7 +924,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code hat einen unerwarteten Modellanbieter zurückgegeben.",
   "error.provider.museNoActiveTurn": "Muse Code hat keinen aktiven Durchlauf zum Steuern.",
   "error.provider.museInvalidProtocol": "Muse Code hat eine ungültige Protokollantwort zurückgegeben.",
-  "error.provider.museNotStarted": "Muse Code wurde nicht gestartet.",
   "error.provider.museNativeWindows": "Muse Code benötigt unter Windows eine native ausführbare Datei.",
   "error.provider.museStartTimeout": "Die Initialisierung von Muse Code hat zu lange gedauert.",
   "error.provider.museStartStopped": "Muse Code wurde während der Initialisierung beendet.",

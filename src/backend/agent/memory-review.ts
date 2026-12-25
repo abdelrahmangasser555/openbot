@@ -77,7 +77,7 @@ export interface MemoryReviewOptions {
   stopping(): boolean;
   idleMs?: number;
   interval?(): number;
-  cursors?: MemoryReviewCursors;
+  cursors: MemoryReviewCursors;
   browsing?: Pick<UserBrowsingLog, "pending" | "reviewed" | "forgetAgent">;
 }
 
@@ -160,7 +160,7 @@ export class MemoryReview {
     if (conversation) yield* this.#stopIdle(conversation);
     const running = this.#running;
     if (running?.key === key) yield* Fiber.interrupt(running.fiber);
-    yield* this.#options.cursors?.set(agentId, threadId, null) ?? Effect.void;
+    yield* this.#options.cursors.set(agentId, threadId, null);
   }).bind(this);
 
   readonly cancel = Effect.fn("MemoryReview.cancel")(function* (this: MemoryReview, agentId: string) {
@@ -177,7 +177,7 @@ export class MemoryReview {
 
   #forgetAgentData(agentId: string): Effect.Effect<void> {
     return Effect.andThen(
-      this.#options.cursors?.forgetAgent(agentId) ?? Effect.void,
+      this.#options.cursors.forgetAgent(agentId),
       this.#options.browsing?.forgetAgent(agentId) ?? Effect.void,
     );
   }
@@ -275,7 +275,7 @@ export class MemoryReview {
     const known = this.#conversations.get(key);
     if (known) return known;
     const cursors = this.#options.cursors;
-    if (cursors) yield* cursors.load();
+    yield* cursors.load();
     const added = this.#conversations.get(key);
     if (added) return added;
     const conversation: ReviewedConversation = {
@@ -283,7 +283,7 @@ export class MemoryReview {
       agentId,
       threadId,
       turns: 0,
-      cursor: cursors?.get(agentId, threadId) ?? null,
+      cursor: cursors.get(agentId, threadId),
       heldLines: [],
       idle: null,
       waiting: false,
@@ -294,7 +294,7 @@ export class MemoryReview {
 
   #saveCursor(conversation: ReviewedConversation): Effect.Effect<void> {
     if (this.#conversations.get(conversation.key) !== conversation) return Effect.void;
-    return this.#options.cursors?.set(conversation.agentId, conversation.threadId, conversation.cursor) ?? Effect.void;
+    return this.#options.cursors.set(conversation.agentId, conversation.threadId, conversation.cursor);
   }
 
   readonly #stopIdle = Effect.fn("MemoryReview.stopIdle")(function* (

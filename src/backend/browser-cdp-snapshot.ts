@@ -1,6 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { BrowserElement, BrowserSnapshot, BrowserTarget } from "@openbot/contracts/ipc";
-import { isString } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Fiber, Option } from "effect";
 import {
   assertBeforeDeadline,
@@ -11,7 +11,6 @@ import {
   frameAutomationContextId,
   frameIds,
   isFrameGone,
-  isRecord,
   numberValue,
   recordValue,
   type SendCommand,
@@ -331,7 +330,9 @@ const collectSnapshotPass = Effect.fn("Browser.collectSnapshotPass")(function* (
       for (const candidate of collected.value) {
         const ref = `${revision}:${capture.targetId ?? "main"}:${candidate.backendNodeId}`;
         if (targets.has(ref)) continue;
-        const properties = Array.isArray(candidate.ax.properties) ? candidate.ax.properties.filter(isRecord) : [];
+        const properties = Array.isArray(candidate.ax.properties)
+          ? candidate.ax.properties.filter(isDynamicRecord)
+          : [];
         const states = properties
           .filter((property) =>
             ["checked", "disabled", "expanded", "focused", "pressed", "readonly", "required", "selected"].includes(
@@ -632,8 +633,8 @@ export const pageContainsText = Effect.fn("Browser.pageContainsText")(function* 
 export const cssObjectMatch = Effect.fn("Browser.cssObjectMatch")(function* (
   send: SendCommand,
   selector: string,
-  sessionId?: string,
-  limit = MAX_TARGET_CANDIDATES,
+  sessionId: string | undefined,
+  limit: number,
 ) {
   const contextId = yield* automationContextId(send, sessionId);
   const collection = yield* send(
@@ -686,24 +687,18 @@ export const collectionElements = Effect.fn("Browser.collectionElements")(functi
   send: SendCommand,
   collectionId: string,
   sessionId: string | undefined,
-  limit = MAX_TARGET_CANDIDATES,
+  limit: number,
 ) {
   if (!collectionId) return [];
   return yield* Effect.gen(function* () {
     const properties = yield* send("Runtime.getProperties", { objectId: collectionId, ownProperties: true }, sessionId);
-    return (Array.isArray(properties.result) ? properties.result.filter(isRecord) : [])
+    return (Array.isArray(properties.result) ? properties.result.filter(isDynamicRecord) : [])
       .filter((descriptor) => /^\d+$/.test(stringValue(descriptor.name)))
       .sort((left, right) => Number(left.name) - Number(right.name))
       .map((descriptor) => stringValue(recordValue(descriptor.value)?.objectId))
       .filter(Boolean)
       .slice(0, limit);
-  }).pipe(
-    Effect.ensuring(
-      Effect.gen(function* () {
-        yield* send("Runtime.releaseObject", { objectId: collectionId }, sessionId).pipe(Effect.ignore);
-      }).pipe(Effect.orDie),
-    ),
-  );
+  }).pipe(Effect.ensuring(send("Runtime.releaseObject", { objectId: collectionId }, sessionId).pipe(Effect.ignore)));
 });
 
 export const semanticAxMatches = Effect.fn("Browser.semanticAxMatches")(function* (
@@ -711,8 +706,8 @@ export const semanticAxMatches = Effect.fn("Browser.semanticAxMatches")(function
   capture: SnapshotTarget,
   target: Extract<BrowserTarget, { kind: "role" | "text" }>,
   allowNonActionableRole: boolean,
-  deadline?: number,
-  limit = MAX_TARGET_CANDIDATES,
+  deadline: number | undefined,
+  limit: number,
 ) {
   yield* browserSync(() => assertBeforeDeadline(deadline));
   yield* send("Accessibility.enable", {}, capture.sessionId);
@@ -728,7 +723,7 @@ export const semanticAxMatches = Effect.fn("Browser.semanticAxMatches")(function
       ),
     );
     yield* browserSync(() => assertBeforeDeadline(deadline));
-    for (const node of Array.isArray(tree.nodes) ? tree.nodes.filter(isRecord) : []) {
+    for (const node of Array.isArray(tree.nodes) ? tree.nodes.filter(isDynamicRecord) : []) {
       if (node.ignored === true) continue;
       const backendNodeId = numberValue(node.backendDOMNodeId);
       const role = axValue(node.role).toLowerCase();
@@ -761,9 +756,9 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
   send: SendCommand,
   capture: SnapshotTarget,
   target: Extract<BrowserTarget, { kind: "text" }>,
-  deadline?: number,
-  limit = MAX_TARGET_CANDIDATES,
-  plainText = false,
+  deadline: number | undefined,
+  limit: number,
+  plainText: boolean,
 ) {
   yield* browserSync(() => assertBeforeDeadline(deadline));
   const contextId = yield* automationContextId(send, capture.sessionId);
@@ -931,7 +926,7 @@ export const describeTargetCandidates = Effect.fn("Browser.describeTargetCandida
       sessionId,
     );
     const values = recordValue(result.result)?.value;
-    const described = (Array.isArray(values) ? values.filter(isRecord) : []).map(
+    const described = (Array.isArray(values) ? values.filter(isDynamicRecord) : []).map(
       (value): TargetCandidateText => ({
         tag: stringValue(value.tag),
         text: stringValue(value.text),
@@ -981,7 +976,6 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
     hiddenInput: HiddenInputUse | null;
   }> = [];
   let pageElementCount = 0;
-  const batchSize = MAX_SNAPSHOT_ELEMENTS;
   const collection = yield* send(
     "Runtime.evaluate",
     {
@@ -1007,7 +1001,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
       { objectId: collectionId, ownProperties: true },
       capture.sessionId,
     );
-    const descriptors = Array.isArray(properties.result) ? properties.result.filter(isRecord) : [];
+    const descriptors = Array.isArray(properties.result) ? properties.result.filter(isDynamicRecord) : [];
     objectIds.push(
       ...descriptors
         .filter((descriptor) => /^\d+$/.test(stringValue(descriptor.name)))
@@ -1016,8 +1010,8 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
         .filter(Boolean)
         .slice(0, MAX_SNAPSHOT_CANDIDATES),
     );
-    for (let offset = 0; offset < objectIds.length && pageElementCount < limit; offset += batchSize) {
-      const batch = objectIds.slice(offset, offset + batchSize);
+    for (let offset = 0; offset < objectIds.length && pageElementCount < limit; offset += MAX_SNAPSHOT_ELEMENTS) {
+      const batch = objectIds.slice(offset, offset + MAX_SNAPSHOT_ELEMENTS);
       const resolved = yield* Effect.all(
         batch.map((objectId) =>
           Effect.gen(function* () {
@@ -1045,7 +1039,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
             const node = recordValue(description.node);
             const backendNodeId = numberValue(node?.backendNodeId);
             if (!node || !backendNodeId) return null;
-            const axNodes = Array.isArray(partialAxTree.nodes) ? partialAxTree.nodes.filter(isRecord) : [];
+            const axNodes = Array.isArray(partialAxTree.nodes) ? partialAxTree.nodes.filter(isDynamicRecord) : [];
             const ax =
               axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId) ?? axNodes[0];
             const pageRead = recordValue(recordValue(pageReadResult.result)?.value);

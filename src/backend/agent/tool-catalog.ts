@@ -431,7 +431,7 @@ const WORKFLOW_TOOLS = BUILTIN_TOOL_CATALOG.filter(
     entry.namespace === OPENBOT_DYNAMIC_TOOLS.name && words(entry.tool).some((word) => WORKFLOW_WORDS.has(word)),
 );
 
-const BROWSER_PRIMER_TOOLS = ["wait_for"].map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
+const BROWSER_PRIMER_TOOLS = [requireTool(`${OPENBOT_BROWSER_NAMESPACE}.wait_for`)];
 const DIRECT_BROWSER_CATALOG = [...DIRECT_BROWSER_NAMES]
   .filter((tool) => tool !== "list_logins")
   .map((tool) => requireTool(`${OPENBOT_BROWSER_NAMESPACE}.${tool}`));
@@ -448,8 +448,8 @@ export function givesBrowserSchemas(result: ReturnType<typeof discoverTools>): b
   return result.tools.some((tool) => "inputSchema" in tool && tool.name.startsWith(`${OPENBOT_BROWSER_NAMESPACE}.`));
 }
 
-function requireTool(name: string, catalog = BUILTIN_TOOL_CATALOG) {
-  const tool = catalog.find((entry) => entry.name === name);
+function requireTool(name: string) {
+  const tool = BUILTIN_TOOL_CATALOG.find((entry) => entry.name === name);
   if (!tool) throw new Error(sourceText("error.agent.toolRequestInvalid"));
   return tool;
 }

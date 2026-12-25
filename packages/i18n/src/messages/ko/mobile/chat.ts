@@ -544,7 +544,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "{name}과(와)의 채팅 열기",
   "mobile.chat.upload.cancelling": "취소하는 중…",
   "mobile.chat.upload.cancel": "업로드 취소 · {total}개 중 {completed}개",
-  "mobile.chat.upload.cancelled": "첨부 파일 업로드가 취소됐어요.",
   "mobile.chat.upload.uploaded": "업로드됨",
   "mobile.chat.upload.uploadingLabel": "업로드 중",
   "mobile.chat.outbox.sendsWhenOnline": "서버가 온라인이 되면 보내요",

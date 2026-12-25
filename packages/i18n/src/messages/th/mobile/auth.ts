@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "กำลังอ่านคำเชิญ…",
   "mobile.auth.scanner.scanDesktop": "สแกนรหัสจากเดสก์ท็อป",
   "mobile.auth.scanner.scanInvitation": "สแกนรหัสคำเชิญ",
-  "mobile.auth.scanner.verifying": "กำลังยืนยันรหัสแบบใช้ครั้งเดียว",
   "mobile.auth.scanner.checkingServer": "กำลังตรวจสอบข้อมูลระบุตัวตนของเซิร์ฟเวอร์",
   "mobile.auth.scanner.keepCentered": "ให้คิวอาร์โค้ดอยู่กึ่งกลางกรอบ",
   "mobile.auth.scanner.connectFallback": "OpenBot ไม่สามารถเชื่อมต่อโทรศัพท์นี้",

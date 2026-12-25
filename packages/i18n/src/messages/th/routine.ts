@@ -153,7 +153,6 @@ export const messages = {
   "routine.card.timeZone": "เวลา {city}",
   "routine.card.saved": "บันทึกแล้ว",
   "routine.card.saveFailed": "บันทึกกำหนดการไม่สำเร็จ",
-  "routine.card.deleted": "งานประจำนี้ถูกลบแล้ว",
   "routine.card.created": "สร้างงานประจำแล้ว",
   "routine.card.updated": "อัปเดตงานประจำแล้ว",
   "routine.card.open": "เปิดงานประจำ {name}",

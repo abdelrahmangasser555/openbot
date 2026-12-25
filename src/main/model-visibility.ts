@@ -399,14 +399,6 @@ export class ModelVisibility {
     });
   }
 
-  settings(provider: AgentProviderRef): Effect.Effect<ProviderModelVisibility> {
-    return this.#settings(provider);
-  }
-
-  set(change: ProviderModelVisibilityChange): Effect.Effect<ProviderModelVisibility, PreferenceFileFailure> {
-    return this.#set(change);
-  }
-
   hiddenIn(provider: string): ReadonlySet<string> | undefined {
     return this.#hidden.get(provider);
   }
@@ -415,13 +407,7 @@ export class ModelVisibility {
     return [...this.#hidden].map(([provider, ids]) => ({ provider, hidden: [...ids] }));
   }
 
-  replaceHidden(
-    models: readonly { provider: string; hidden: readonly string[] }[],
-  ): Effect.Effect<void, PreferenceFileFailure> {
-    return this.#replaceHidden(models);
-  }
-
-  readonly #replaceHidden = Effect.fn("ModelVisibility.replaceHidden")(function* (
+  readonly replaceHidden = Effect.fn("ModelVisibility.replaceHidden")(function* (
     this: ModelVisibility,
     models: readonly { provider: string; hidden: readonly string[] }[],
   ) {
@@ -439,7 +425,7 @@ export class ModelVisibility {
       ),
     );
     this.#options.modelsChanged();
-  });
+  }).bind(this);
 
   picker<Model extends { provider: string; id: string; listing?: AgentModelListing; inputs?: AgentModelInput[] }>(
     models: readonly Model[],
@@ -467,7 +453,7 @@ export class ModelVisibility {
     );
   }
 
-  readonly #settings = Effect.fn("ModelVisibility.settings")(function* (
+  readonly settings = Effect.fn("ModelVisibility.settings")(function* (
     this: ModelVisibility,
     provider: AgentProviderRef,
   ) {
@@ -482,9 +468,9 @@ export class ModelVisibility {
       changed: hidden !== undefined && hidden.size > 0,
     };
     return visibility;
-  });
+  }).bind(this);
 
-  readonly #set = Effect.fn("ModelVisibility.set")(function* (
+  readonly set = Effect.fn("ModelVisibility.set")(function* (
     this: ModelVisibility,
     change: ProviderModelVisibilityChange,
   ) {
@@ -514,8 +500,8 @@ export class ModelVisibility {
       ),
     );
     this.#options.modelsChanged();
-    return yield* this.#settings(change.provider);
-  });
+    return yield* this.settings(change.provider);
+  }).bind(this);
 
   readonly #picker = Effect.fn("ModelVisibility.picker")(function* <
     Model extends { provider: string; id: string; listing?: AgentModelListing; inputs?: AgentModelInput[] },

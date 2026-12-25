@@ -21,7 +21,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "SKILL.md 的前置後設資料不是有效的 YAML。",
   "error.skill.descriptionLength": "SKILL.md 需要 1 到 {limit} 個字元的描述。",
   "error.skill.nameMismatch": 'SKILL.md 需要包含 "name: {slug}"，與它的資料夾名稱相同。',
-  "error.skill.draftExpired": "所選的技能包已過期。請重新選擇它。",
   "error.skill.localHasNoVersion": "本機技能還沒有發布過任何版本。",
   "error.skill.publishLocalFirst": "發布該助手之前，請先單獨發布本機技能。",
   "error.skill.bundleMismatch": "下載的技能與其已簽名的目錄記錄不匹配。",

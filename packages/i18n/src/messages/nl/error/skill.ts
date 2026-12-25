@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "De frontmatter van SKILL.md is geen geldige YAML.",
   "error.skill.descriptionLength": "SKILL.md heeft een beschrijving van 1 tot {limit} tekens nodig.",
   "error.skill.nameMismatch": "SKILL.md heeft “name: {slug}” nodig, gelijk aan de mapnaam.",
-  "error.skill.draftExpired": "Het gekozen vaardigheidspakket is verlopen. Kies het opnieuw.",
   "error.skill.localHasNoVersion": "Een lokale vaardigheid heeft geen gepubliceerde versie.",
   "error.skill.publishLocalFirst": "Publiceer lokale vaardigheden apart voordat je deze agent publiceert.",
   "error.skill.bundleMismatch": "De gedownloade vaardigheid kwam niet overeen met het ondertekende catalogusrecord.",

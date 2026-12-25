@@ -168,7 +168,6 @@ export const messages = {
   "routine.card.timeZone": "{city} 時間",
   "routine.card.saved": "保存しました",
   "routine.card.saveFailed": "スケジュールを保存できませんでした。",
-  "routine.card.deleted": "このルーティンは削除されました。",
   "routine.card.created": "ルーティンを作成しました",
   "routine.card.updated": "ルーティンを更新しました",
   "routine.card.open": "ルーティン {name} を開く",

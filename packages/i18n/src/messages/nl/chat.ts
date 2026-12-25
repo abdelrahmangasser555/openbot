@@ -558,7 +558,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "{name} openen in de marktplaats",
   "chat.suggestion.dismissed": "Suggestie {name} genegeerd.",
   "chat.suggestion.undo": "Ongedaan maken",
-  "chat.suggestion.localOnly": "Koppel {name} in OpenBot op je eigen computer.",
   "chat.suggestion.unavailable": "Deze server kan {name} niet koppelen.",
   "chat.suggestion.notAllowed": "Alleen de servereigenaar of een beheerder kan {name} verbinden.",
   "chat.mcpSignIn.signIn": "Inloggen",

@@ -186,7 +186,6 @@ export const messages = {
   "routine.card.timeZone": "שעון {city}",
   "routine.card.saved": "נשמר",
   "routine.card.saveFailed": "לא ניתן לשמור את התזמון.",
-  "routine.card.deleted": "השגרה הזו נמחקה.",
   "routine.card.created": "שגרה נוצרה",
   "routine.card.updated": "שגרה עודכנה",
   "routine.card.open": "פתיחת השגרה {name}",

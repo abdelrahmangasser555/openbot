@@ -206,7 +206,6 @@ export const messages = {
   "routine.card.timeZone": "По времени: {city}",
   "routine.card.saved": "Записано",
   "routine.card.saveFailed": "Расписание сохранить не удалось.",
-  "routine.card.deleted": "Эта регулярная задача была удалена.",
   "routine.card.created": "Создана регулярная задача",
   "routine.card.updated": "Обновлена регулярная задача",
   "routine.card.open": "Открыть регулярную задачу «{name}»",

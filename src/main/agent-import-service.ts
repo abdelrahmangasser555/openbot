@@ -666,9 +666,8 @@ export class AgentImportService {
       this.agents.channels
         .command({ type: "save", operationId: randomUUID(), channelId: randomUUID(), draft }, context.actor)
         .pipe(Effect.mapError((error) => archiveFailure(error.cause))),
-      (created) =>
+      (channel) =>
         Effect.gen({ self: this }, function* () {
-          const channel = created;
           try {
             for (const text of source.memories) this.agents.createChannelMemory({ channelId: channel.id, text });
             for (const routine of source.routines) {
@@ -697,12 +696,7 @@ export class AgentImportService {
             return yield* archiveFailure(error);
           }
         }),
-      (channel) =>
-        completed
-          ? Effect.void
-          : Effect.gen({ self: this }, function* () {
-              yield* this.agents.deleteChannel(channel.id).pipe(Effect.ignore);
-            }).pipe(Effect.orDie),
+      (channel) => (completed ? Effect.void : this.agents.deleteChannel(channel.id).pipe(Effect.ignore)),
     );
   });
 
@@ -869,7 +863,7 @@ export class AgentImportService {
                 this.agents.listAgents().map((item) => item.id),
                 published,
               );
-            }).pipe(Effect.orDie),
+            }),
     );
   });
 }

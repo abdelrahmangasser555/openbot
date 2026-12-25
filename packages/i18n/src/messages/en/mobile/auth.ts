@@ -12,7 +12,6 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.scanner.readingInvitation": "Reading the invitation…",
   "mobile.auth.scanner.scanDesktop": "Scan the desktop code",
   "mobile.auth.scanner.scanInvitation": "Scan the invitation code",
-  "mobile.auth.scanner.verifying": "Verifying the one-time code.",
   "mobile.auth.scanner.checkingServer": "Checking the server identity.",
   "mobile.auth.scanner.keepCentered": "Keep the QR code centered inside the frame.",
   "mobile.auth.scanner.connectFallback": "OpenBot could not connect this phone.",

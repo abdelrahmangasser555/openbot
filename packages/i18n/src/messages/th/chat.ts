@@ -527,7 +527,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "เปิด {name} ในมาร์เก็ตเพลส",
   "chat.suggestion.dismissed": "ปิดคำแนะนำ {name} แล้ว",
   "chat.suggestion.undo": "เลิกทำ",
-  "chat.suggestion.localOnly": "เชื่อมต่อ {name} ใน OpenBot บนคอมพิวเตอร์ของคุณเอง",
   "chat.suggestion.unavailable": "เซิร์ฟเวอร์นี้เชื่อมต่อ {name} ไม่ได้",
   "chat.suggestion.notAllowed": "เฉพาะเจ้าของเซิร์ฟเวอร์หรือผู้ดูแลเท่านั้นที่เชื่อมต่อ {name} ได้",
   "chat.mcpSignIn.signIn": "ลงชื่อเข้าใช้",

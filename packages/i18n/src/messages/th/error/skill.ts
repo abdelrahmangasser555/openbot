@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "frontmatter ของ SKILL.md ไม่ใช่ YAML ที่ถูกต้อง",
   "error.skill.descriptionLength": "SKILL.md ต้องมีคำอธิบายยาว 1 ถึง {limit} อักขระ",
   "error.skill.nameMismatch": "SKILL.md ต้องมี “name: {slug}” ตรงกับชื่อโฟลเดอร์",
-  "error.skill.draftExpired": "แพ็กเกจสกิลที่เลือกหมดอายุแล้ว เลือกอีกครั้ง",
   "error.skill.localHasNoVersion": "สกิลในเครื่องไม่มีเวอร์ชันที่เผยแพร่",
   "error.skill.publishLocalFirst": "เผยแพร่สกิลในเครื่องแยกต่างหากก่อนเผยแพร่เอเจนต์นี้",
   "error.skill.bundleMismatch": "สกิลที่ดาวน์โหลดไม่ตรงกับระเบียนแค็ตตาล็อกที่ลงนามไว้",

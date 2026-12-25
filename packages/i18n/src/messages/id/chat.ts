@@ -563,7 +563,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "Buka {name} di Marketplace",
   "chat.suggestion.dismissed": "Saran {name} ditutup.",
   "chat.suggestion.undo": "Urungkan",
-  "chat.suggestion.localOnly": "Hubungkan {name} di OpenBot pada komputer Anda sendiri.",
   "chat.suggestion.unavailable": "Server ini tidak dapat menghubungkan {name}.",
   "chat.suggestion.notAllowed": "Hanya pemilik server atau admin yang dapat menghubungkan {name}.",
   "chat.mcpSignIn.signIn": "Masuk",

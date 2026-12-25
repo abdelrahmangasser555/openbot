@@ -252,8 +252,6 @@ export const messages = {
   "conversation.tasks.panel.resize": "Ubah ukuran panel utas",
   "conversation.tasks.section.needsYou": "Perlu perhatian Anda",
   "conversation.tasks.section.waiting": "Menunggu",
-  "conversation.tasks.section.unread": "Belum dibaca",
-  "conversation.tasks.section.read": "Sudah dibaca",
   "conversation.tasks.section.working": "Sedang bekerja",
   "conversation.tasks.showAll": { other: "Tampilkan semua ({count})" },
   "conversation.tasks.showLess": "Tampilkan lebih sedikit",

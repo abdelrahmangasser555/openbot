@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "Membaca undangan…",
   "mobile.auth.scanner.scanDesktop": "Pindai kode desktop",
   "mobile.auth.scanner.scanInvitation": "Pindai kode undangan",
-  "mobile.auth.scanner.verifying": "Memverifikasi kode sekali pakai.",
   "mobile.auth.scanner.checkingServer": "Memeriksa identitas server.",
   "mobile.auth.scanner.keepCentered": "Posisikan kode QR di tengah bingkai.",
   "mobile.auth.scanner.connectFallback": "OpenBot gagal menghubungkan ponsel ini.",

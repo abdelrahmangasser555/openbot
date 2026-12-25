@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "SKILL.md ön bilgisi geçerli bir YAML değil.",
   "error.skill.descriptionLength": "SKILL.md için 1 ile {limit} karakter arasında bir açıklama gerekli.",
   "error.skill.nameMismatch": "SKILL.md içinde klasör adıyla aynı olan “name: {slug}” bulunmalı.",
-  "error.skill.draftExpired": "Seçtiğiniz beceri paketinin süresi bitti. Onu yeniden seçin.",
   "error.skill.localHasNoVersion": "Yerel bir becerinin yayımlanmış sürümü yoktur.",
   "error.skill.publishLocalFirst": "Bu ajanı yayımlamadan önce yerel becerileri ayrı olarak yayımlayın.",
   "error.skill.bundleMismatch": "İndirilen beceri, imzalı katalog kaydıyla eşleşmedi.",

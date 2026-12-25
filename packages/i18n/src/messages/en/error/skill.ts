@@ -19,7 +19,6 @@ export const messages = defineMessages("error.skill", {
   "error.skill.frontmatterInvalid": "The SKILL.md frontmatter is not valid YAML.",
   "error.skill.descriptionLength": "SKILL.md needs a description of 1 to {limit} characters.",
   "error.skill.nameMismatch": 'SKILL.md needs "name: {slug}", the same as its folder name.',
-  "error.skill.draftExpired": "The selected skill package expired. Choose it again.",
   "error.skill.localHasNoVersion": "A local skill has no published version.",
   "error.skill.publishLocalFirst": "Publish local skills separately before publishing this agent.",
   "error.skill.bundleMismatch": "The downloaded skill did not match its signed catalog record.",

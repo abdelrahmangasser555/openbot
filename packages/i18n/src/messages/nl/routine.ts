@@ -162,7 +162,6 @@ export const messages = {
   "routine.card.timeZone": "Tijd in {city}",
   "routine.card.saved": "Opgeslagen",
   "routine.card.saveFailed": "Kan het schema niet opslaan.",
-  "routine.card.deleted": "Deze routine is verwijderd.",
   "routine.card.created": "Routine gemaakt",
   "routine.card.updated": "Routine bijgewerkt",
   "routine.card.open": "Routine {name} openen",

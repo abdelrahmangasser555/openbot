@@ -1,8 +1,7 @@
-// @vitest-environment node
 import { readFileSync } from "node:fs";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { CRM_TABLES_AFTER_MIGRATION } from "./crm/crm-schema";
+import { CRM_TABLES_AFTER_MIGRATION } from "./crm-migration-tables";
 import { schemaVersionsThatChange } from "./migration-harness";
 import { THREAD_EVENT_COMPACTION_TABLES_AFTER_MIGRATION } from "./migrations/0065-thread-event-compaction";
 import { LATEST_SCHEMA_VERSION, migrateOpenBotDatabase } from "./openbot-database-schema";

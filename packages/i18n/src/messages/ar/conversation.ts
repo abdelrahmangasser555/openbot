@@ -269,8 +269,6 @@ export const messages = {
   "conversation.tasks.panel.resize": "تغيير حجم لوحة السلسلة",
   "conversation.tasks.section.needsYou": "تحتاج إليك",
   "conversation.tasks.section.waiting": "قيد الانتظار",
-  "conversation.tasks.section.unread": "غير مقروءة",
-  "conversation.tasks.section.read": "مقروءة",
   "conversation.tasks.section.working": "قيد العمل",
   "conversation.tasks.showAll": {
     zero: "عرض الكل ({count})",

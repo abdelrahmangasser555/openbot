@@ -247,8 +247,6 @@ export const messages = {
   "conversation.tasks.panel.resize": "調整討論串面板大小",
   "conversation.tasks.section.needsYou": "需要你",
   "conversation.tasks.section.waiting": "等待中",
-  "conversation.tasks.section.unread": "未讀",
-  "conversation.tasks.section.read": "已讀",
   "conversation.tasks.section.working": "處理中",
   "conversation.tasks.showAll": { one: "顯示全部（{count}）", other: "顯示全部（{count}）" },
   "conversation.tasks.showLess": "收起",

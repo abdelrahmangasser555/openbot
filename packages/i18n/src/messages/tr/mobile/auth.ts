@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "Davet okunuyor",
   "mobile.auth.scanner.scanDesktop": "Masaüstündeki kodu okutun",
   "mobile.auth.scanner.scanInvitation": "Davetteki kodu okutun",
-  "mobile.auth.scanner.verifying": "Tek kullanımlık kod doğrulanıyor.",
   "mobile.auth.scanner.checkingServer": "Sunucu kimliği denetleniyor.",
   "mobile.auth.scanner.keepCentered": "QR kodu çerçevenin ortasında tutun.",
   "mobile.auth.scanner.connectFallback": "OpenBot bu telefonla bağlantı kuramadı.",

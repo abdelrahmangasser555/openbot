@@ -543,88 +543,81 @@ export class AgentStore {
       const duplicationMarker = this.#duplicationMarkerPath(record.id);
       let stagedAvatarPath: string | null = null;
       const windowsFolderLinks: string[] = [];
-      {
-        const attempt1 = yield* Effect.result(
-          Effect.gen({ self: this }, function* () {
-            try {
-              yield* storedIO(() =>
-                writeFile(duplicationMarker, `${JSON.stringify({ operationId, sourceAgentId: sourceId })}\n`, {
-                  encoding: "utf8",
-                  mode: 0o600,
-                  flag: "wx",
-                }),
-              );
-              yield* storedIO(() =>
-                cp(source.workspacePath, stagedWorkspace, {
-                  recursive: true,
-                  dereference: false,
-                  errorOnExist: true,
-                  force: false,
-                  verbatimSymlinks: true,
-                  filter: skipFolderLinksOnWindows(source.workspacePath, windowsFolderLinks),
-                }),
-              );
-              if (sourceAvatar) {
-                yield* storedIO(() => mkdir(stagedAvatarDirectory, { recursive: true, mode: 0o700 }));
-                const extension = avatarFileExtension(sourceAvatar.mimeType);
-                const avatarCopy = join(stagedAvatarDirectory, `${sourceAvatar.version}.${extension}`);
-                stagedAvatarPath = avatarCopy;
-                yield* storedIO(() => copyFile(sourceAvatar.path, avatarCopy));
-                record.avatarUrl = agentAvatarUrl(record.id, sourceAvatar.version, sourceAvatar.mimeType);
-              }
-              if (
-                duplicationProfileSignature(source) !== sourceProfileSignature ||
-                (yield* workspaceMetadataFingerprintEffect(source.workspacePath)) !== sourceWorkspaceManifest ||
-                (stagedAvatarPath ? yield* fileFingerprintEffect(stagedAvatarPath) : null) !== sourceAvatarSignature ||
-                (sourceAvatar ? yield* fileFingerprintEffect(sourceAvatar.path) : null) !== sourceAvatarSignature
-              ) {
-                throw new Error(sourceText("error.agent.changedWhileDuplicating"));
-              }
-              yield* rewriteInternalWorkspaceSymlinksEffect(
-                source.workspacePath,
-                stagedWorkspace,
-                record.workspacePath,
-              );
-              yield* copyFolderLinksEffect(
-                windowsFolderLinks,
-                source.workspacePath,
-                stagedWorkspace,
-                record.workspacePath,
-              );
-              this.#requireRoomForAgent();
-              record.name = duplicateAgentName(source.name, this.#state.agents);
-              yield* renameCopiedFolderEffect(stagedWorkspace, record.workspacePath);
-              if (sourceAvatar) yield* renameCopiedFolderEffect(stagedAvatarDirectory, avatarDirectory);
-              this.#state.agents.unshift(record);
-              try {
-                this.#persist("agent.duplicated");
-              } catch (error) {
-                this.#state.agents = this.#state.agents.filter((candidate) => candidate.id !== record.id);
-                throw error;
-              }
-              return { ...record };
-            } catch (cause) {
-              return yield* new StoredStateFailure({ cause });
+      const attempt1 = yield* Effect.result(
+        Effect.gen({ self: this }, function* () {
+          try {
+            yield* storedIO(() =>
+              writeFile(duplicationMarker, `${JSON.stringify({ operationId, sourceAgentId: sourceId })}\n`, {
+                encoding: "utf8",
+                mode: 0o600,
+                flag: "wx",
+              }),
+            );
+            yield* storedIO(() =>
+              cp(source.workspacePath, stagedWorkspace, {
+                recursive: true,
+                dereference: false,
+                errorOnExist: true,
+                force: false,
+                verbatimSymlinks: true,
+                filter: skipFolderLinksOnWindows(source.workspacePath, windowsFolderLinks),
+              }),
+            );
+            if (sourceAvatar) {
+              yield* storedIO(() => mkdir(stagedAvatarDirectory, { recursive: true, mode: 0o700 }));
+              const extension = avatarFileExtension(sourceAvatar.mimeType);
+              const avatarCopy = join(stagedAvatarDirectory, `${sourceAvatar.version}.${extension}`);
+              stagedAvatarPath = avatarCopy;
+              yield* storedIO(() => copyFile(sourceAvatar.path, avatarCopy));
+              record.avatarUrl = agentAvatarUrl(record.id, sourceAvatar.version, sourceAvatar.mimeType);
             }
-          }),
+            if (
+              duplicationProfileSignature(source) !== sourceProfileSignature ||
+              (yield* workspaceMetadataFingerprintEffect(source.workspacePath)) !== sourceWorkspaceManifest ||
+              (stagedAvatarPath ? yield* fileFingerprintEffect(stagedAvatarPath) : null) !== sourceAvatarSignature ||
+              (sourceAvatar ? yield* fileFingerprintEffect(sourceAvatar.path) : null) !== sourceAvatarSignature
+            ) {
+              throw new Error(sourceText("error.agent.changedWhileDuplicating"));
+            }
+            yield* rewriteInternalWorkspaceSymlinksEffect(source.workspacePath, stagedWorkspace, record.workspacePath);
+            yield* copyFolderLinksEffect(
+              windowsFolderLinks,
+              source.workspacePath,
+              stagedWorkspace,
+              record.workspacePath,
+            );
+            this.#requireRoomForAgent();
+            record.name = duplicateAgentName(source.name, this.#state.agents);
+            yield* renameCopiedFolderEffect(stagedWorkspace, record.workspacePath);
+            if (sourceAvatar) yield* renameCopiedFolderEffect(stagedAvatarDirectory, avatarDirectory);
+            this.#state.agents.unshift(record);
+            try {
+              this.#persist("agent.duplicated");
+            } catch (error) {
+              this.#state.agents = this.#state.agents.filter((candidate) => candidate.id !== record.id);
+              throw error;
+            }
+            return { ...record };
+          } catch (cause) {
+            return yield* new StoredStateFailure({ cause });
+          }
+        }),
+      );
+      if (Result.isFailure(attempt1)) {
+        const error = attempt1.failure.cause;
+        yield* Effect.all(
+          [
+            storedIO(() => rm(stagedWorkspace, { recursive: true, force: true })),
+            storedIO(() => rm(record.workspacePath, { recursive: true, force: true })),
+            storedIO(() => rm(stagedAvatarDirectory, { recursive: true, force: true })),
+            storedIO(() => rm(avatarDirectory, { recursive: true, force: true })),
+            storedIO(() => rm(duplicationMarker, { force: true })),
+          ],
+          { concurrency: "unbounded" },
         );
-        if (Result.isFailure(attempt1)) {
-          const error = attempt1.failure.cause;
-          yield* Effect.all(
-            [
-              storedIO(() => rm(stagedWorkspace, { recursive: true, force: true })),
-              storedIO(() => rm(record.workspacePath, { recursive: true, force: true })),
-              storedIO(() => rm(stagedAvatarDirectory, { recursive: true, force: true })),
-              storedIO(() => rm(avatarDirectory, { recursive: true, force: true })),
-              storedIO(() => rm(duplicationMarker, { force: true })),
-            ],
-            { concurrency: "unbounded" },
-          );
-          throw error;
-        } else {
-          return attempt1.success;
-        }
+        throw error;
       }
+      return attempt1.success;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -1221,29 +1214,16 @@ export class AgentStore {
         }
         return false;
       }
-      {
-        const attempt2 = yield* Effect.result(
-          Effect.gen({ self: this }, function* () {
-            try {
-              yield* storedIO(() => rename(legacyPath, targetPath));
-              if (agent.workspacePath === targetPath) return false;
-              agent.workspacePath = targetPath;
-              return true;
-            } catch (cause) {
-              return yield* new StoredStateFailure({ cause });
-            }
-          }),
-        );
-        if (Result.isFailure(attempt2)) {
-          const error = attempt2.failure.cause;
-          logger.warn("Could not move an agent workspace to its new directory.", toLogValue(error));
-          if (agent.workspacePath === legacyPath) return false;
-          agent.workspacePath = legacyPath;
-          return true;
-        } else {
-          return attempt2.success;
-        }
+      const moved = yield* Effect.result(storedIO(() => rename(legacyPath, targetPath)));
+      if (Result.isFailure(moved)) {
+        logger.warn("Could not move an agent workspace to its new directory.", toLogValue(moved.failure.cause));
+        if (agent.workspacePath === legacyPath) return false;
+        agent.workspacePath = legacyPath;
+        return true;
       }
+      if (agent.workspacePath === targetPath) return false;
+      agent.workspacePath = targetPath;
+      return true;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
@@ -1584,52 +1564,49 @@ export class AgentStore {
     this: AgentStore,
   ): Effect.fn.Return<StoredState, StoredStateFailure> {
     try {
-      {
-        const attempt8 = yield* Effect.result(
-          Effect.gen({ self: this }, function* () {
-            try {
-              const contents = yield* storedIO(() => readFile(this.#statePath, "utf8"));
-              if (isEmptyStoredFile(contents)) {
-                const empty: StoredState = { version: 2, examplesInitialized: false, agents: [] };
-                return empty;
-              }
-              const parsed = parseStoredJson(this.#statePath, contents, (value) => (isRecord(value) ? value : null));
-              const stored = isRecord(parsed) ? parsed[LEGACY_AGENTS_STATE_KEY] : null;
-              if (!isRecord(parsed) || !isBoolean(parsed.examplesInitialized) || !Array.isArray(stored)) {
-                throw new Error(sourceText("error.agent.stateCorrupt"));
-              }
-              if (stored.some((agent) => isRecord(agent) && "role" in agent)) {
-                throw new Error(sourceText("error.agent.oldRoleField"));
-              }
-
-              let agents: StoredAgent[];
-              if (parsed.version === 1 && stored.every(isLegacyStoredAgent)) {
-                agents = stored.map(migrateLegacyAgent);
-              } else if (parsed.version === 2 && stored.every(isStoredAgent)) {
-                agents = stored.map(normalizeStoredAgent);
-              } else {
-                throw new Error(sourceText("error.agent.stateCorrupt"));
-              }
-              if (new Set(agents.map((agent) => agent.id)).size !== agents.length) {
-                throw new Error(sourceText("error.agent.duplicateIds"));
-              }
-              const state: StoredState = { version: 2, examplesInitialized: parsed.examplesInitialized, agents };
-              return state;
-            } catch (cause) {
-              return yield* new StoredStateFailure({ cause });
+      const attempt8 = yield* Effect.result(
+        Effect.gen({ self: this }, function* () {
+          try {
+            const contents = yield* storedIO(() => readFile(this.#statePath, "utf8"));
+            if (isEmptyStoredFile(contents)) {
+              const empty: StoredState = { version: 2, examplesInitialized: false, agents: [] };
+              return empty;
             }
-          }),
-        );
-        if (Result.isFailure(attempt8)) {
-          const error = attempt8.failure.cause;
-          if (isRecord(error) && error.code === "ENOENT") {
-            return { version: 2, examplesInitialized: false, agents: [] };
+            const parsed = parseStoredJson(this.#statePath, contents, (value) => (isRecord(value) ? value : null));
+            const stored = isRecord(parsed) ? parsed[LEGACY_AGENTS_STATE_KEY] : null;
+            if (!isRecord(parsed) || !isBoolean(parsed.examplesInitialized) || !Array.isArray(stored)) {
+              throw new Error(sourceText("error.agent.stateCorrupt"));
+            }
+            if (stored.some((agent) => isRecord(agent) && "role" in agent)) {
+              throw new Error(sourceText("error.agent.oldRoleField"));
+            }
+
+            let agents: StoredAgent[];
+            if (parsed.version === 1 && stored.every(isLegacyStoredAgent)) {
+              agents = stored.map(migrateLegacyAgent);
+            } else if (parsed.version === 2 && stored.every(isStoredAgent)) {
+              agents = stored.map(normalizeStoredAgent);
+            } else {
+              throw new Error(sourceText("error.agent.stateCorrupt"));
+            }
+            if (new Set(agents.map((agent) => agent.id)).size !== agents.length) {
+              throw new Error(sourceText("error.agent.duplicateIds"));
+            }
+            const state: StoredState = { version: 2, examplesInitialized: parsed.examplesInitialized, agents };
+            return state;
+          } catch (cause) {
+            return yield* new StoredStateFailure({ cause });
           }
-          throw error;
-        } else {
-          return attempt8.success;
+        }),
+      );
+      if (Result.isFailure(attempt8)) {
+        const error = attempt8.failure.cause;
+        if (isRecord(error) && error.code === "ENOENT") {
+          return { version: 2, examplesInitialized: false, agents: [] };
         }
+        throw error;
       }
+      return attempt8.success;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }

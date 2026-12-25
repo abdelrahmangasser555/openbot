@@ -799,7 +799,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code ส่งผู้ให้บริการโมเดลที่ไม่คาดคิดกลับมา",
   "error.provider.museNoActiveTurn": "Muse Code ไม่มีรอบที่ทำงานอยู่ให้ปรับทิศทาง",
   "error.provider.museInvalidProtocol": "Muse Code ส่งการตอบกลับโปรโตคอลที่ไม่ถูกต้องกลับมา",
-  "error.provider.museNotStarted": "Muse Code เริ่มทำงานไม่ได้",
   "error.provider.museNativeWindows": "Muse Code ต้องใช้ไฟล์ปฏิบัติการแบบเนทีฟบน Windows",
   "error.provider.museStartTimeout": "การเริ่มต้น Muse Code หมดเวลา",
   "error.provider.museStartStopped": "Muse Code หยุดระหว่างการเริ่มต้น",

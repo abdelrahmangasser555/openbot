@@ -256,8 +256,6 @@ export const messages = {
   "conversation.tasks.panel.resize": "שינוי גודל לוח השרשור",
   "conversation.tasks.section.needsYou": "דורש את תשומת לבך",
   "conversation.tasks.section.waiting": "ממתין",
-  "conversation.tasks.section.unread": "לא נקראו",
-  "conversation.tasks.section.read": "נקראו",
   "conversation.tasks.section.working": "בעבודה",
   "conversation.tasks.showAll": {
     one: "הצגת הכול ({count})",

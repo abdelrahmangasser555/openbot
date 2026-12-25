@@ -8,11 +8,11 @@ import type { Duplex } from "node:stream";
 import type {
   RemoteDesktopCapabilities,
   RemoteDesktopDisplay,
-  RemoteDesktopIceServer,
   RemoteDesktopSession,
   RemoteDesktopSetupStatus,
   RemoteDesktopTestStatus,
 } from "@openbot/contracts/ipc";
+import type { IceServer } from "@openbot/contracts/signal-protocol/messages";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { sourceText } from "@openbot/i18n/source";
 import { Context, Deferred, Effect, Exit, Fiber, Layer, Result, Schema, Scope } from "effect";
@@ -74,7 +74,7 @@ const viewerStateSchema = z.object({
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
 
-export type RemoteScreenGatewayCreateRuntime = (
+type RemoteScreenGatewayCreateRuntime = (
   options: ConstructorParameters<typeof SunshineMoonlightRuntime>[0],
 ) => RemoteScreenRuntime;
 
@@ -91,7 +91,7 @@ interface RemoteScreenGatewayOptions {
   sessionDisconnected?: (() => boolean) | undefined;
   screenLocked?: (() => boolean) | undefined;
   wakeScreen?: (() => void) | undefined;
-  getIceServers: () => Effect.Effect<RemoteDesktopIceServer[], RemoteWorkflowError>;
+  getIceServers: () => Effect.Effect<IceServer[], RemoteWorkflowError>;
   createRuntime?: RemoteScreenGatewayCreateRuntime;
   audit?: (event: RemoteScreenAuditEvent) => void;
   now?: () => number;
@@ -146,7 +146,7 @@ class ScreenDependencies extends Context.Service<
   ScreenDependencies,
   {
     credentials(): Effect.Effect<{ username: string; password: string }, RemoteWorkflowError>;
-    iceServers(): Effect.Effect<RemoteDesktopIceServer[], RemoteWorkflowError>;
+    iceServers(): Effect.Effect<IceServer[], RemoteWorkflowError>;
   }
 >()("openbot/main/ScreenDependencies") {
   static layer(options: RemoteScreenGatewayOptions) {
@@ -270,22 +270,21 @@ export class RemoteScreenGateway {
           const attempt0 = yield* Effect.gen({ self: this }, function* () {
             yield* this.#ensureRuntime();
             result.service = "allowed";
-            if (!this.#runtime?.checkSetup) {
+            const runtime = this.#runtime;
+            const checkSetup = runtime?.checkSetup;
+            if (!checkSetup) {
               result.message = sourceText("status.remote.setupUpdateRuntime");
-              return result;
+              return;
             }
             const attempt1 = yield* Effect.gen({ self: this }, function* () {
-              const runtime = this.#runtime;
-              const check = runtime?.checkSetup;
-              if (check)
-                Object.assign(
-                  result,
-                  yield* check
-                    .call(runtime)
-                    .pipe(
-                      Effect.mapError(({ cause }: RemoteDesktopOperationError) => new RemoteWorkflowError({ cause })),
-                    ),
-                );
+              Object.assign(
+                result,
+                yield* checkSetup
+                  .call(runtime)
+                  .pipe(
+                    Effect.mapError(({ cause }: RemoteDesktopOperationError) => new RemoteWorkflowError({ cause })),
+                  ),
+              );
               this.#reportScreenRecordingDenied(result.screenRecording === "blocked");
             }).pipe(Effect.result);
             if (Result.isFailure(attempt1)) {
@@ -304,7 +303,7 @@ export class RemoteScreenGateway {
           if (Result.isFailure(attempt0)) {
             result.service = "failed";
             result.message = sourceText("status.remote.setupServiceFailed");
-          } else if (attempt0.success !== undefined) return attempt0.success;
+          }
         }),
       () =>
         Effect.gen({ self: this }, function* () {
@@ -327,7 +326,9 @@ export class RemoteScreenGateway {
         return yield* new RemoteWorkflowError({
           cause: new RemoteScreenError(404, "session_expired", sourceText("error.remote.controlSessionNotFound")),
         });
-      if (this.#options.platform !== "darwin" || !this.#runtime?.test)
+      const runtime = this.#runtime;
+      const test = runtime?.test;
+      if (this.#options.platform !== "darwin" || !test)
         return yield* new RemoteWorkflowError({
           cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.testRuntimeUpdate")),
         });
@@ -390,15 +391,10 @@ export class RemoteScreenGateway {
               ),
             );
           return yield* new RemoteWorkflowError({ cause: error });
-        } else if (attempt2.success !== undefined) return attempt2.success;
+        }
+        return attempt2.success;
       }
       if (this.#testSessionId !== sessionId) return { active: false, mouse: false, keyboard: false, code: "" };
-      const runtime = this.#runtime;
-      const test = runtime?.test;
-      if (!test)
-        return yield* new RemoteWorkflowError({
-          cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.testRuntimeUpdate")),
-        });
       const result = yield* test
         .call(runtime, action)
         .pipe(Effect.mapError(({ cause }: RemoteDesktopOperationError) => new RemoteWorkflowError({ cause })));
@@ -511,10 +507,7 @@ export class RemoteScreenGateway {
       this.#startingSessions += 1;
       return yield* Effect.acquireUseRelease(
         Effect.void,
-        () =>
-          Effect.gen({ self: this }, function* () {
-            return yield* this.#createSession(input);
-          }),
+        () => this.#createSession(input),
         () =>
           Effect.gen({ self: this }, function* () {
             this.#startingSessions -= 1;
@@ -707,27 +700,25 @@ export class RemoteScreenGateway {
         });
       if (displayId === this.#selectedDisplayId) return;
       this.#displaySwitching = true;
-      return yield* Effect.acquireUseRelease(
-        Effect.void,
-        () =>
-          Effect.gen({ self: this }, function* () {
-            for (const session of this.#sessions.values()) {
-              session.snapshot.phase = "connecting";
-              session.snapshot.message = sourceText("status.remote.switchingMonitor");
-            }
-            yield* (this.#runtime?.selectDisplay(displayId) ?? Effect.void).pipe(
-              Effect.mapError(({ cause }: RemoteDesktopOperationError) => new RemoteWorkflowError({ cause })),
-            );
-            this.#selectedDisplayId = displayId;
-            for (const session of this.#sessions.values()) {
-              session.snapshot.selectedDisplayId = displayId;
-              session.clientSocket?.close(4410, "display changed");
-            }
-          }),
-        () =>
+      return yield* Effect.gen({ self: this }, function* () {
+        for (const session of this.#sessions.values()) {
+          session.snapshot.phase = "connecting";
+          session.snapshot.message = sourceText("status.remote.switchingMonitor");
+        }
+        yield* (this.#runtime?.selectDisplay(displayId) ?? Effect.void).pipe(
+          Effect.mapError(({ cause }: RemoteDesktopOperationError) => new RemoteWorkflowError({ cause })),
+        );
+        this.#selectedDisplayId = displayId;
+        for (const session of this.#sessions.values()) {
+          session.snapshot.selectedDisplayId = displayId;
+          session.clientSocket?.close(4410, "display changed");
+        }
+      }).pipe(
+        Effect.ensuring(
           Effect.sync(() => {
             this.#displaySwitching = false;
           }),
+        ),
       );
     },
     (operation) => this.#provide(operation),
@@ -953,9 +944,8 @@ export class RemoteScreenGateway {
       localServer?.close();
       localServer?.closeAllConnections();
       if (this.#testSessionId === id) {
-        yield* (this.#runtime?.test?.("stop") ?? Effect.succeed(undefined))
-          .pipe(Effect.mapError(({ cause }: RemoteDesktopOperationError) => new RemoteWorkflowError({ cause })))
-          .pipe(Effect.catch(() => Effect.void));
+        const stopTest = this.#runtime?.test?.("stop");
+        if (stopTest) yield* stopTest.pipe(Effect.ignore);
         this.#testSessionId = null;
       }
       this.#finishStreamStart(id);

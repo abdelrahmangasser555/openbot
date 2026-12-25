@@ -56,8 +56,6 @@ const accountListSchema = z.array(
 const vaultListSchema = z.array(z.object({ id: z.string().min(1), name: z.string() }));
 const vaultSchema = z.object({ id: z.string().min(1) });
 
-export type OnePasswordCliRunner = (executable: string, args: string[], signal: AbortSignal) => Promise<string>;
-
 export interface OnePasswordClient {
   vaults: { list(): Promise<Array<{ id: string; title: string }>> };
   items: {
@@ -83,8 +81,6 @@ export interface OnePasswordConnectorServiceOptions {
   cliInstall: { directory: string; target: RuntimeTarget } | null;
   openExternal: (url: string) => Promise<void>;
   findCli?: () => Effect.Effect<string[]>;
-  runCli?: OnePasswordCliRunner;
-  installCli?: ((signal: AbortSignal) => Effect.Effect<string, OnePasswordOperationError>) | undefined;
   createClient?: (token: string) => Promise<OnePasswordClient>;
   now?: () => number;
 }
@@ -216,7 +212,7 @@ const findCliExecutables = Effect.fn("OnePasswordConnector.findCli")(function* (
 
 const CLI_IDENTITY_VARIABLES = new Set(["OP_SERVICE_ACCOUNT_TOKEN", "OP_CONNECT_TOKEN", "OP_CONNECT_HOST"]);
 
-const runOnePasswordCli: OnePasswordCliRunner = async (executable, args, signal) => {
+async function runOnePasswordCli(executable: string, args: string[], signal: AbortSignal): Promise<string> {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !CLI_IDENTITY_VARIABLES.has(name)));
   return new Promise((resolve, reject) => {
     execFile(
@@ -245,7 +241,7 @@ const runOnePasswordCli: OnePasswordCliRunner = async (executable, args, signal)
       },
     );
   });
-};
+}
 
 async function createSdkClient(token: string, appVersion: string): Promise<OnePasswordClient> {
   const sdk = await import("@1password/sdk");
@@ -289,7 +285,6 @@ export class OnePasswordConnectorService implements PasswordVault {
   readonly #store: OnePasswordConnectorStore;
   readonly #hostName: string;
   readonly #findCli: () => Effect.Effect<string[]>;
-  readonly #runCli: OnePasswordCliRunner;
   readonly #installCli: ((signal: AbortSignal) => Effect.Effect<string, OnePasswordOperationError>) | null;
   readonly #openExternal: (url: string) => Promise<void>;
   readonly #createClient: (token: string) => Promise<OnePasswordClient>;
@@ -316,12 +311,9 @@ export class OnePasswordConnectorService implements PasswordVault {
     this.#hostName = options.hostName;
     const install = options.cliInstall;
     this.#findCli = options.findCli ?? (() => findCliExecutables(install));
-    this.#runCli = options.runCli ?? runOnePasswordCli;
-    this.#installCli =
-      options.installCli ??
-      (install
-        ? (signal) => installOnePasswordCli({ directory: install.directory, target: install.target, signal })
-        : null);
+    this.#installCli = install
+      ? (signal) => installOnePasswordCli({ directory: install.directory, target: install.target, signal })
+      : null;
     this.#openExternal = options.openExternal;
     this.#setup = { ...DISCONNECTED_ONEPASSWORD_CONNECTOR.setup, canInstall: this.#installCli !== null };
     this.#createClient = options.createClient ?? ((token) => createSdkClient(token, options.appVersion));
@@ -694,7 +686,7 @@ export class OnePasswordConnectorService implements PasswordVault {
           (stop) => stop !== undefined,
         );
         return onePasswordCall((interrupted) =>
-          this.#runCli(executable, args, AbortSignal.any([...stops, interrupted])),
+          runOnePasswordCli(executable, args, AbortSignal.any([...stops, interrupted])),
         ).pipe(
           Effect.retry({
             times: APP_UNREACHABLE_RETRIES,

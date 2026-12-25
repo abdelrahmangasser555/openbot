@@ -575,7 +575,6 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.exchange.openChat": "Open chat with {name}",
   "mobile.chat.upload.cancelling": "Cancelling…",
   "mobile.chat.upload.cancel": "Cancel upload · {completed} of {total}",
-  "mobile.chat.upload.cancelled": "Attachment upload cancelled.",
   "mobile.chat.upload.uploaded": "Uploaded",
   "mobile.chat.upload.uploadingLabel": "Uploading",
   "mobile.chat.outbox.sendsWhenOnline": "Sends when the server is online",

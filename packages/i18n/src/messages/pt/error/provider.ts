@@ -897,7 +897,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "O Muse Code retornou um provedor de modelo inesperado.",
   "error.provider.museNoActiveTurn": "O Muse Code não tem um turno ativo para orientar.",
   "error.provider.museInvalidProtocol": "O Muse Code retornou uma resposta de protocolo inválida.",
-  "error.provider.museNotStarted": "O Muse Code não iniciou.",
   "error.provider.museNativeWindows": "O Muse Code exige um executável nativo no Windows.",
   "error.provider.museStartTimeout": "A inicialização do Muse Code expirou.",
   "error.provider.museStartStopped": "O Muse Code parou durante a inicialização.",

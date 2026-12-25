@@ -253,7 +253,6 @@ export const messages = {
   "routine.card.timeZone": "توقيت {city}",
   "routine.card.saved": "تم الحفظ",
   "routine.card.saveFailed": "تعذّر حفظ الجدول.",
-  "routine.card.deleted": "حُذفت هذه المهمة الدورية.",
   "routine.card.created": "أُنشئت مهمة دورية",
   "routine.card.updated": "حُدّثت المهمة الدورية",
   "routine.card.open": "فتح المهمة الدورية {name}",

@@ -249,8 +249,6 @@ export const messages = {
   "conversation.tasks.panel.resize": "ปรับขนาดแผงเธรด",
   "conversation.tasks.section.needsYou": "ต้องการคุณ",
   "conversation.tasks.section.waiting": "กำลังรอ",
-  "conversation.tasks.section.unread": "ยังไม่ได้อ่าน",
-  "conversation.tasks.section.read": "อ่านแล้ว",
   "conversation.tasks.section.working": "กำลังทำงาน",
   "conversation.tasks.showAll": { other: "แสดงทั้งหมด ({count})" },
   "conversation.tasks.showLess": "แสดงน้อยลง",

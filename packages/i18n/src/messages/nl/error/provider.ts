@@ -898,7 +898,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code gaf een onverwachte modelaanbieder terug.",
   "error.provider.museNoActiveTurn": "Muse Code heeft geen actieve beurt om bij te sturen.",
   "error.provider.museInvalidProtocol": "Muse Code gaf een ongeldig protocolantwoord terug.",
-  "error.provider.museNotStarted": "Muse Code is niet gestart.",
   "error.provider.museNativeWindows": "Muse Code vereist een native uitvoerbaar bestand op Windows.",
   "error.provider.museStartTimeout": "Het initialiseren van Muse Code duurde te lang.",
   "error.provider.museStartStopped": "Muse Code is gestopt tijdens het initialiseren.",

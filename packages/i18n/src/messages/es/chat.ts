@@ -576,7 +576,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "Abrir {name} en Marketplace",
   "chat.suggestion.dismissed": "Sugerencia de {name} descartada.",
   "chat.suggestion.undo": "Deshacer",
-  "chat.suggestion.localOnly": "Conecta {name} en OpenBot en tu propio equipo.",
   "chat.suggestion.unavailable": "Este servidor no puede conectar {name}.",
   "chat.suggestion.notAllowed": "Solo el propietario del servidor o un administrador puede conectar {name}.",
   "chat.mcpSignIn.notNeeded": "{name} ya funciona sin iniciar sesión.",

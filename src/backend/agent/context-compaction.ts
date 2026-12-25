@@ -122,18 +122,18 @@ export interface ContextCompactionOptions {
   loadSession(agentId: string, client: AgentClient, threadId: string): Effect.Effect<boolean, ThreadOperationFailed>;
   rotatesSession(agentId: string, threadId: string): boolean;
   threadAgent(agent: AgentSummary, threadId: string): AgentSummary;
-  adoptPreparedSession?(
+  adoptPreparedSession(
     agentId: string,
     client: AgentClient,
     threadId: string,
     requested: boolean,
   ): Effect.Effect<string | null, ThreadOperationFailed>;
-  runningCompactionMode?(agent: AgentSummary): AgentClient["contextCompaction"];
+  runningCompactionMode(agent: AgentSummary): AgentClient["contextCompaction"];
   isStopping(): boolean;
-  changed?(): void;
-  compacted?(threadId: string): void;
-  reported?(threadId: string, report: ContextCompactionReport): void;
-  compactBeforeCacheExpiry?(agentId: string, threadId: string): void;
+  changed(): void;
+  compacted(threadId: string): void;
+  reported(threadId: string, report: ContextCompactionReport): void;
+  compactBeforeCacheExpiry(agentId: string, threadId: string): void;
 }
 
 export function compactsOnRequest(mode: AgentClient["contextCompaction"]): boolean {
@@ -209,9 +209,9 @@ export class ContextCompaction {
   #usageTimer: NodeJS.Timeout | null = null;
 
   constructor(options: ContextCompactionOptions) {
-    this.#changed = options.changed ?? (() => {});
-    this.#compacted = options.compacted ?? (() => {});
-    this.#reported = options.reported ?? (() => {});
+    this.#changed = options.changed;
+    this.#compacted = options.compacted;
+    this.#reported = options.reported;
     this.#timeoutMs = options.timeoutMs ?? CONTEXT_COMPACTION_TIMEOUT_MS;
     this.#runTimeoutMs = this.#timeoutMs * CONTEXT_COMPACTION_RUN_FACTOR;
     this.#retryTimeoutMs = this.#timeoutMs * CONTEXT_COMPACTION_RETRY_FACTOR;
@@ -226,11 +226,11 @@ export class ContextCompaction {
     this.#rotatesSession = options.rotatesSession;
     this.#threadAgent = options.threadAgent;
     this.#adoptPreparedSession = options.adoptPreparedSession;
-    this.#compactionMode = options.runningCompactionMode ?? (() => undefined);
+    this.#compactionMode = options.runningCompactionMode;
     this.#isStopping = options.isStopping;
     this.#cacheExpiry = new CacheExpiryCompaction({
       usedTokens: (threadId) => this.#display.get(threadId)?.usage?.usedTokens ?? null,
-      start: (agentId, threadId) => options.compactBeforeCacheExpiry?.(agentId, threadId),
+      start: (agentId, threadId) => options.compactBeforeCacheExpiry(agentId, threadId),
       delayMs: options.cacheExpiryDelayMs,
       enabled: options.cacheExpiryEnabled,
     });
@@ -382,12 +382,7 @@ export class ContextCompaction {
     const display = this.#display.get(threadId) ?? { usage: null, compaction: null };
     if (status === "running" && display.compaction?.status === "running") return;
     if (status !== "completed") this.#usageWhileCompacting.delete(threadId);
-    const previous =
-      status === "running"
-        ? display.compaction?.status === "running"
-          ? display.compaction
-          : null
-        : display.compaction;
+    const previous = status === "running" ? null : display.compaction;
     const before = previous ? previous.beforeTokens : (display.usage?.usedTokens ?? display.compaction?.beforeTokens);
     const startedAt = previous ? previous.startedAt : Date.now();
     if ((status === "running" || previous?.status !== "running") && !this.#triggers.has(threadId))
@@ -753,10 +748,9 @@ export class ContextCompaction {
     if (client.contextCompaction === "handoff") {
       return yield* this.#rotate(agentId, threadId, client);
     }
-    const adopt = this.#adoptPreparedSession;
-    if (adopt && this.#background.ready(threadId)) {
+    if (this.#background.ready(threadId)) {
       this.#compacting.set(threadId, { agentId, client, turnId: null });
-      const adopted = yield* adopt(agentId, client, threadId, true).pipe(
+      const adopted = yield* this.#adoptPreparedSession(agentId, client, threadId, true).pipe(
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("OpenBot could not switch to the compaction prepared beside the session.", {

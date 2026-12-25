@@ -14,7 +14,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "邀請讀取中…",
   "mobile.auth.scanner.scanDesktop": "掃描電腦端顯示的QR 碼",
   "mobile.auth.scanner.scanInvitation": "掃描邀請碼",
-  "mobile.auth.scanner.verifying": "正在驗證一次性程式碼。",
   "mobile.auth.scanner.checkingServer": "正在核對伺服器身份。",
   "mobile.auth.scanner.keepCentered": "請把QR 碼對準框內中央。",
   "mobile.auth.scanner.connectFallback": "OpenBot 無法連線這部手機。",

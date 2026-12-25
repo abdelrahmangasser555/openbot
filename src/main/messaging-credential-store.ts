@@ -79,11 +79,6 @@ export class MessagingCredentialStore implements MessagingCredentials {
     return values ? { ...values } : null;
   }
 
-  keys(): string[] {
-    if (!this.#loaded) throw new Error("The messaging credential store is not loaded.");
-    return [...this.#values.keys()];
-  }
-
   status(connectionId: string): MessagingCredentialState {
     if (this.get(connectionId) !== null) return "saved";
     if (!this.#loadError) return "missing";
@@ -187,13 +182,6 @@ export class MessagingCredentialStore implements MessagingCredentials {
         encrypted.set(connectionId, this.#cipher.encrypt(JSON.stringify(value)).toString("base64"));
       return encrypted;
     });
-    yield* this.#writeEnvelope(connections);
-  });
-
-  #writeEnvelope = Effect.fn("MessagingCredentialStore.writeEnvelope")(function* (
-    this: MessagingCredentialStore,
-    connections: Map<string, string>,
-  ) {
     if (connections.size === 0) return yield* messagingIO(() => rm(this.#path, { force: true }));
     const content = `${JSON.stringify({ version: 1, connections: Object.fromEntries(connections) })}\n`;
     yield* writeFileAtomically(this.#path, content, { createDirectory: true }).pipe(

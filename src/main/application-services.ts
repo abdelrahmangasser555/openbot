@@ -12,7 +12,6 @@ import type { HostLiveActivityResult } from "@openbot/contracts/account-live";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { agentTemplateShareOrigin } from "@openbot/contracts/agent-template-links";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
-import { emailLinkWebOrigin } from "@openbot/contracts/email-links";
 import { type GameEngineStatus, isStudioProject } from "@openbot/contracts/game-studio";
 import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import {
@@ -60,10 +59,22 @@ import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-rel
 import { decodeMcpLinkResult } from "@openbot/contracts/openbot-mcp";
 import { OUTLOOK_MCP_PLUGINS } from "@openbot/contracts/outlook-mcp";
 import { isValidSemver } from "@openbot/contracts/release-version";
+import {
+  LOMASUB_OPEN_MODEL_DIRECTORY,
+  PARAKEET_MODEL_DIRECTORY,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
+  PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_DIRECTORY,
+  SUPERTONIC_MODEL_DIRECTORY,
+  WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
+} from "@openbot/contracts/speech-models";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CLIENT_COMPUTER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/client-computer-v1";
+import { NEAR_WALLET_SIGNING_ORIGIN } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OPENBOT_MCP_LINK_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { localizeSourceText } from "@openbot/i18n/source-languages";
@@ -103,7 +114,7 @@ import { toMcpGatewayFailed } from "../backend/agent/mcp-gateway";
 import { ProviderAccountStore } from "../backend/agent/provider-account-store";
 import { routineRunAnswer } from "../backend/agent/routine-run-answer";
 import { toToolOperationFailed } from "../backend/agent/tool-operation";
-import { AgentApiKeys } from "../backend/agent-api-keys";
+import { AgentApiKeys, apiKeyFailureLog } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
 import { AgentTables } from "../backend/agent-data/agent-tables";
 import { AgentMemoryStore } from "../backend/agent-memory-store";
@@ -184,7 +195,7 @@ import {
 import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-reporter";
 import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
 import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
-import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
+import { AcpRegistry } from "./acp-registry";
 import { AGENT_ACCESS_FILE, AgentAccessStore, otherMembersAgentIds } from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
 import {
@@ -514,7 +525,7 @@ import { createModelReasoningSupport, MODEL_REASONING_RETRY_WAITS_MS } from "./m
 import { ModelReleaseCatalog, ModelVisibility } from "./model-visibility";
 import { createNearIntentsGateway } from "./near-intents-gateway";
 import { NearWalletService } from "./near-wallet-service";
-import { NEAR_PASSKEY_WALLET_ORIGIN, NearOwnerSigning, nearPasskeyPageOrigin } from "./near-wallet-signing";
+import { NearOwnerSigning, nearPasskeyPageOrigin } from "./near-wallet-signing";
 import { NearWalletStore } from "./near-wallet-store";
 import { createNewAgentSkillsStore } from "./new-agent-skills-store";
 import { NotificationPreferenceStore } from "./notification-preference-store";
@@ -616,7 +627,6 @@ import { SkillLearningPreferenceStore } from "./skill-learning-preference-store"
 import { SkillMarketplaceService } from "./skill-marketplace-service";
 import { SLACK_DEV_CALLBACK_PATH, startSlackDevCallbackServer } from "./slack-dev-callback-server";
 import { SpeechPreferenceStore } from "./speech-preference-store";
-import { takeSkippedDatabaseHostCheck } from "./start-attempts";
 import { StartupTiming } from "./startup-timing";
 import { workBlockingStuckSetupRestart } from "./stuck-setup-restart";
 import { SHARED_GAME_FOLDER, StudioGameSharing } from "./studio-game-sharing";
@@ -674,17 +684,8 @@ import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
   hasVoiceModelFiles,
-  LOMASUB_OPEN_MODEL_DIRECTORY,
-  PARAKEET_MODEL_DIRECTORY,
-  PARAKEET_ULTRA_MODEL_DIRECTORY,
-  PARAKEET_UNIFIED_MODEL_DIRECTORY,
-  QWEN3_ASR_MODEL_DIRECTORY,
   removeLegacyWhisperCache,
-  SENSE_VOICE_MODEL_DIRECTORY,
-  SUPERTONIC_MODEL_DIRECTORY,
   VoiceOperationError,
-  WHISPER_TURBO_MODEL_DIRECTORY,
-  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "./voice-model-service";
 import { VoicePreferenceStore } from "./voice-preference-store";
 import { createVoiceServerPreferenceStore, VoiceServerService } from "./voice-server-service";
@@ -1055,7 +1056,6 @@ export interface ApplicationServices extends RemoteSessionServices {
   agentTerminals: AgentTerminals;
   cuaDriver: CuaDriverRuntime;
   remoteComputerUse: RemoteComputerUse;
-  computerUseHighlight: ComputerUseHighlightController;
   computerUsePermissionHelp: ComputerUsePermissionHelpWindowController;
   analytics: HostAnalytics;
   prewarmAgentDatabase: Effect.Effect<void>;
@@ -1181,9 +1181,7 @@ async function createMessagingServices({
     createSocket: (config) => makeWASocket(config),
     makeSignalRepository: makeOpenBotSignalRepository,
   });
-  const whatsappAgent = new WhatsAppAgentRuntime({
-    origin: app.isPackaged ? undefined : process.env.OPENBOT_DEV_WHATSAPP_AGENT_API_URL || undefined,
-  });
+  const whatsappAgent = new WhatsAppAgentRuntime();
   const telegramFiles = new SavedMessagingFiles(join(workspaceData, "telegram", "files"));
   const messaging = new MessagingService({
     locale: () => language.locale,
@@ -1663,7 +1661,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.screenAsk, "screen selection", () => screenAsk.destroy());
   const centralAuth = createCentralAuthManager({
     companySignInBrowser: { open: (url) => shell.openExternal(url), language: () => language },
-    confirmSessionAtStart: hostedServer !== null && hostedServer !== undefined,
+    confirmSessionAtStart: hostedServer !== null,
   });
   teardown.push(TEARDOWN_ORDER.centralAuth, "the account runtime", () => Effect.runPromise(centralAuth.dispose()));
   centralAuth.on("changed", forwardCentralAuth);
@@ -1743,7 +1741,6 @@ export async function createApplicationServices({
   );
   await runCauseEffect(hostAgentLimitPreference.load());
   const showsStartWindows = startWindowsShow(developmentRemoteRole, developmentTestClientEnabled);
-  const usesDatabaseHostCheck = !takeSkippedDatabaseHostCheck(process.env, app.isPackaged);
   const defaultServer =
     hostedServer || serverModeEnvironment || localServerChild
       ? null
@@ -1793,10 +1790,10 @@ export async function createApplicationServices({
                 iconPath: appIconPath,
                 showWithoutFocus: windowsOpenInBackground(),
               },
-              checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
+              checkDatabaseIntegrityOffMainThread(databasePath),
             )
-          : checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
-      usesDatabaseHostCheck ? findDamagedIndexesInHost : undefined,
+          : checkDatabaseIntegrityOffMainThread(databasePath),
+      findDamagedIndexesInHost,
     ),
     () => agentDefaults.get(),
     defaultServerDeleted ? join(workspaceData, "workspace") : localServerChild?.agentRoot,
@@ -1886,7 +1883,7 @@ export async function createApplicationServices({
     ),
   );
   const refreshCommandContext = (agentId: string, caller: LoginPathCaller) =>
-    agentLaunchPath(process.platform, caller).pipe(
+    agentLaunchPath(caller).pipe(
       Effect.orElseSucceed(() => null),
       Effect.map((path) => ({
         cwd: store.get(agentId)?.workspacePath,
@@ -2066,7 +2063,7 @@ export async function createApplicationServices({
       sendToRenderer(window, IPC_ENDPOINTS.browser.pictureInPictureEvent, event);
     },
   });
-  teardown.push(TEARDOWN_ORDER.browserPictureInPicture, "picture in picture", () => browserPictureInPicture.destroy());
+  teardown.push(TEARDOWN_ORDER.browserPictureInPicture, "picture in picture", () => browserPictureInPicture.close());
   const detachedBrowserWindow = new DetachedBrowserWindow({
     mainWindow,
     browser,
@@ -2547,8 +2544,8 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.linkAccount, "the Link account", () => Effect.runPromise(linkAccount.dispose()));
   const nearHost: { serverId: () => string | null } = { serverId: () => null };
   const nearSigningPageOrigin = app.isPackaged
-    ? NEAR_PASSKEY_WALLET_ORIGIN
-    : nearPasskeyPageOrigin(process.env.OPENBOT_DEV_NEAR_SIGNING_ORIGIN || centralAuthApiUrl());
+    ? NEAR_WALLET_SIGNING_ORIGIN
+    : nearPasskeyPageOrigin(centralAuthApiUrl());
   const nearWallet = new NearWalletService({
     gateway: createNearIntentsGateway({
       auth: centralAuth,
@@ -2561,7 +2558,6 @@ export async function createApplicationServices({
       openExternal: openLink,
       loopback: !app.isPackaged,
     }),
-    baseUrl: app.isPackaged ? undefined : process.env.OPENBOT_DEV_NEAR_AGENT_API_URL || undefined,
   });
   await Effect.runPromise(nearWallet.load());
   centralAuth.on("changed", (state) => {
@@ -2689,7 +2685,6 @@ export async function createApplicationServices({
   const cuaDriver = new CuaDriverRuntime({
     actionTap: new CuaDriverActionTap(
       Date.now,
-      undefined,
       compactScreenshot,
       computerUseForegroundInput,
       process.platform,
@@ -2786,12 +2781,10 @@ export async function createApplicationServices({
           }));
         }
         if (turnStartedAt === null) return [];
-        const session = liveSession(yield* computerUseReads.sessions(), (Date.now() - turnStartedAt) / 1000);
-        if (!session) return [];
+        if (!liveSession(yield* computerUseReads.sessions(), (Date.now() - turnStartedAt) / 1000)) return [];
         const windows = yield* computerUseReads.listWindows();
         const target = chooseTarget({
           windows,
-          session,
           action: cuaDriver.lastAction(COMPUTER_USE_ACTION_MAX_AGE_MS),
           ownPid: process.pid,
           ownCoveringWindowIds: computerUseCoveringWindowIds(),
@@ -2834,7 +2827,17 @@ export async function createApplicationServices({
   const agentApiKeys = new AgentApiKeys(join(workspaceData, "agent-api-keys"), vault.items);
   vault.guardPersonChanges((change) => agentApiKeys.guardVaultChange(change));
   await Effect.runPromise(agentApiKeys.registerSaved());
-  await Effect.runPromise(agentApiKeys.syncVault().pipe(Effect.ignore));
+  await Effect.runPromise(
+    agentApiKeys
+      .syncVault()
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("The agent API keys did not sync with the vault.", { error: apiKeyFailureLog(failure) }),
+          ),
+        ),
+      ),
+  );
   let workflowTriggers: WorkflowTriggers | null = null;
   const pluginCatalog = new PluginCatalogService({
     bundled: [...(await bundledPluginServers), ...catalogPluginServersOf(OUTLOOK_MCP_PLUGINS)],
@@ -3045,9 +3048,6 @@ export async function createApplicationServices({
     sendsVoiceAudio: (provider) => voiceAudioPreference.get().providers.includes(provider),
     prepareMcpTest: (config) =>
       prepareToolRuntimeForTest(config, {
-        startToolRuntimes: () => {
-          Effect.runFork(providerRuntimes.ensureToolRuntimes());
-        },
         ensureToolRuntimesReady: () => providerRuntimes.ensureToolRuntimesReady(),
         toolRuntimes: () => providerRuntimes.mcpToolRuntimes(),
       }),
@@ -3159,7 +3159,7 @@ export async function createApplicationServices({
     email: () => emailHandle,
     emailLinks: () => {
       const serverId = teamStore.getIdentity()?.serverId;
-      return serverId ? { serverId, webOrigin: emailLinkWebOrigin(new URL(centralAuthApiUrl()).origin) } : null;
+      return serverId ? { serverId, webOrigin: agentTemplateShareOrigin(new URL(centralAuthApiUrl()).origin) } : null;
     },
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
     personCanAdminister: (personId) => host.personCanAdminister(personId),
@@ -3272,14 +3272,14 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.agentTerminals, "the agent terminals", () =>
     Effect.runPromise(agentTerminals.dispose()),
   );
-  serverPersonality.onChange(() => service.responseStyleChanged());
-  serverSharedInstructions.onChange(() => service.sharedInstructionsChanged());
+  serverPersonality.onChange(() => service.agentPromptChanged());
+  serverSharedInstructions.onChange(() => service.agentPromptChanged());
   hostTurnLimits.onChange(() => service.turnLimitsChanged());
   let skillRevision = skillLearning.get().mode === "automatic";
   skillLearning.onChange(({ mode }) => {
     if ((mode === "automatic") === skillRevision) return;
     skillRevision = mode === "automatic";
-    service.skillRevisionChanged();
+    service.agentPromptChanged();
   });
   const agentMemoryLimitSetting = reloadingAgentMemoryLimit(agentMemoryLimit, service);
   const retention = retentionSetting(retentionPolicy, service);
@@ -3749,9 +3749,6 @@ export async function createApplicationServices({
         adapters: [
           stripeSource({
             fetch: (input, init) => net.fetch(input.href, init),
-            ...(app.isPackaged || !process.env.OPENBOT_DEV_STRIPE_API_BASE
-              ? {}
-              : { apiBase: process.env.OPENBOT_DEV_STRIPE_API_BASE }),
           }),
         ],
       },
@@ -4235,12 +4232,12 @@ export async function createApplicationServices({
     }),
   );
   const customAgentChanges = createCustomAgentChanges({ service, customAgents, resolve: resolveCustomAgent });
-  const acpRegistry = createAcpRegistry({
+  const acpRegistry = new AcpRegistry({
     directory: app.getPath("userData"),
     customAgentChanges,
-    withRuntimeRemoval: (ids, operation) =>
+    withRuntimeRemoval: (operation) =>
       service
-        .withCustomAgentRuntimeRemoval(ids, () =>
+        .withCustomAgentRuntimeRemoval(() =>
           operation.pipe(
             Effect.mapError(
               (failure) => new AgentLifecycleFailed({ operation: "removeCustomAgentRuntime", cause: failure.cause }),
@@ -5104,7 +5101,6 @@ export async function createApplicationServices({
       centralAuth.redeemTeamAuthTicket(ticket, serverId).pipe(toRemoteWorkflowError),
     sendTeamInviteEmail: (input) => centralAuth.sendTeamInviteEmail(input).pipe(toRemoteWorkflowError),
     platform: process.platform === "darwin" || process.platform === "win32" ? process.platform : "linux",
-    unattended: false,
     remoteDesktopRuntimePaths: remoteDesktopRuntime,
     systemVersion: process.getSystemVersion(),
     remoteControlPolicy,
@@ -5241,10 +5237,9 @@ export async function createApplicationServices({
   signalIngress.handleWatch((delivery) => watchRelay.deliver(delivery));
   Effect.runFork(watchRelay.start());
   const signedInState = centralAuth.getState();
-  if (localServerChild) {
-  } else if (signedInState.status === "signed_in") {
+  if (!localServerChild && signedInState.status === "signed_in") {
     await runCauseEffect(host.applySignedInAccount(signedInState.user));
-  } else if (signedInState.status === "signed_out") {
+  } else if (!localServerChild && signedInState.status === "signed_out") {
     await runCauseEffect(host.applySignedInAccount(null));
   }
   const analyticsPlatform = process.platform;
@@ -6020,7 +6015,6 @@ export async function createApplicationServices({
             listSiblingOpenBotInstances({
               executablePath: app.getPath("exe"),
               currentPid: process.pid,
-              platform: process.platform,
               ...(localServers ? { excludedPids: () => localServers.pids() } : {}),
             }).pipe(
               Effect.tap((siblings) =>
@@ -6107,13 +6101,13 @@ export async function createApplicationServices({
     onDiagnostic: (message) => logger.warn(message),
     checkHealth: () =>
       Effect.sync(() => {
-        if (!agentInitialization.succeeded) return { ok: false, checks: ["initialization-not-ready"] };
+        if (!agentInitialization.succeeded) return { ok: false };
         try {
           service.listAgents();
         } catch {
-          return { ok: false, checks: ["agent-list-failed"] };
+          return { ok: false };
         }
-        return { ok: true, checks: ["initialization-succeeded", "agent-list"] };
+        return { ok: true };
       }),
   });
   const clientInUse = () =>
@@ -6457,7 +6451,6 @@ export async function createApplicationServices({
     agentTerminals,
     cuaDriver,
     remoteComputerUse,
-    computerUseHighlight,
     computerUsePermissionHelp,
     analytics,
     prewarmAgentDatabase: tables.prewarm(),

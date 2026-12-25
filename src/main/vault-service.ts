@@ -480,8 +480,6 @@ export class VaultService {
         const key = loginKey(login.website, login.username, login.password);
         if (!savedIndex.has(key)) savedIndex.set(key, index);
       });
-      imported = 0;
-      skipped = parsed.otherRows;
       for (const row of parsed.logins) {
         const website = vaultWebsite(vaultWebAddressList(row.website));
         const valid =

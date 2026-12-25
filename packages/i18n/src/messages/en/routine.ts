@@ -176,7 +176,6 @@ export const messages = defineMessages("routine", {
   "routine.card.timeZone": "{city} time",
   "routine.card.saved": "Saved",
   "routine.card.saveFailed": "Could not save the schedule.",
-  "routine.card.deleted": "This routine was deleted.",
   "routine.card.created": "Created routine",
   "routine.card.updated": "Updated routine",
   "routine.card.open": "Open routine {name}",

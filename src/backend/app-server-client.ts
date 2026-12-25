@@ -758,7 +758,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (!this.#holdsOnlyAbandonedTurns()) return false;
     const since = Math.min(...[...this.#abandonedTurns.values()].map(({ at }) => at));
     if (Date.now() - since >= ABANDONED_PROCESS_BACKGROUND_HOLD_MS) return true;
-    const stopped = this.#abandonedThreads();
+    const stopped = this.blockedThreads();
     const checks = yield* Effect.forEach(
       threadIds.filter((threadId) => !stopped.has(threadId)),
       (threadId) => Effect.result(this.holdsBackgroundWork(threadId)),
@@ -773,10 +773,6 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   blockedThreads(): ReadonlySet<string> {
-    return this.#abandonedThreads();
-  }
-
-  #abandonedThreads(): ReadonlySet<string> {
     return new Set([...this.#abandonedTurns.values()].map(({ threadId }) => threadId));
   }
 
@@ -900,14 +896,14 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
             return;
           itemOffset += itemPage.data.length;
           if (complete) break;
-          const nextItemCursor = freshCursor(itemPage.nextCursor, itemCursor, seenItemCursors, "item");
+          const nextItemCursor = freshCursor(itemPage.nextCursor, seenItemCursors, "item");
           if (nextItemCursor instanceof ProviderClientOperationError) return yield* nextItemCursor;
           itemCursor = nextItemCursor;
         }
       }
 
       if (page.nextCursor === null) return;
-      const nextTurnCursor = freshCursor(page.nextCursor, cursor, seenTurnCursors, "turn");
+      const nextTurnCursor = freshCursor(page.nextCursor, seenTurnCursors, "turn");
       if (nextTurnCursor instanceof ProviderClientOperationError) return yield* nextTurnCursor;
       cursor = nextTurnCursor;
     }
@@ -957,8 +953,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     if (method === "turn/start") {
       const turnThreadId = getString(params, "threadId");
-      if (turnThreadId && !this.#abandonedThreads().has(turnThreadId))
-        yield* this.#reloadFailedMcpServers(turnThreadId);
+      if (turnThreadId && !this.blockedThreads().has(turnThreadId)) yield* this.#reloadFailedMcpServers(turnThreadId);
     }
     if (method === "turn/steer" && isRecord(params) && isString(params.threadId)) {
       const continuation = this.#continuations.get(params.threadId);
@@ -1037,7 +1032,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     const sentAt = Date.now();
     let answered = false;
     if ((method === "turn/start" || method === "turn/steer") && isRecord(params) && isString(params.threadId)) {
-      if (this.#abandonedThreads().has(params.threadId))
+      if (this.blockedThreads().has(params.threadId))
         return yield* Effect.fail(new ProviderClientOperationError({ cause: new ProviderSessionBusyError("Codex") }));
       if (method === "turn/start" && isString(params.effort))
         this.#notePersistentEffort(params.threadId, params.effort);
@@ -2417,11 +2412,10 @@ function toHistoryFragment(
 
 function freshCursor(
   nextCursor: string | null,
-  currentCursor: string | undefined,
   seenCursors: Set<string>,
   kind: "turn" | "item",
 ): string | ProviderClientOperationError {
-  if (nextCursor === null || nextCursor === currentCursor || seenCursors.has(nextCursor)) {
+  if (nextCursor === null || seenCursors.has(nextCursor)) {
     return new ProviderClientOperationError({ cause: new Error(`Codex returned a repeated ${kind} history cursor.`) });
   }
   seenCursors.add(nextCursor);

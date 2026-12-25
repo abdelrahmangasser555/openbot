@@ -250,8 +250,6 @@ export const messages = defineMessages("conversation", {
   "conversation.tasks.panel.resize": "Resize thread panel",
   "conversation.tasks.section.needsYou": "Needs you",
   "conversation.tasks.section.waiting": "Waiting",
-  "conversation.tasks.section.unread": "Unread",
-  "conversation.tasks.section.read": "Read",
   "conversation.tasks.section.working": "Working",
   "conversation.tasks.showAll": { one: "Show all ({count})", other: "Show all ({count})" },
   "conversation.tasks.showLess": "Show less",

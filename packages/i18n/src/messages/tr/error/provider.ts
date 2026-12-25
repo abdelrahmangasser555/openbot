@@ -895,7 +895,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code beklenmeyen bir model sağlayıcısı döndürdü.",
   "error.provider.museNoActiveTurn": "Muse Code'un yönlendirilecek etkin bir turu yok.",
   "error.provider.museInvalidProtocol": "Muse Code geçersiz bir protokol yanıtı döndürdü.",
-  "error.provider.museNotStarted": "Muse Code başlamadı.",
   "error.provider.museNativeWindows": "Muse Code, Windows'ta yerel bir yürütülebilir dosya gerektirir.",
   "error.provider.museStartTimeout": "Muse Code başlatması zaman aşımına uğradı.",
   "error.provider.museStartStopped": "Muse Code başlatma sırasında durdu.",

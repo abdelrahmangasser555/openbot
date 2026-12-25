@@ -18,8 +18,6 @@ import { type ProviderClientOperationError, providerCall, providerFailure } from
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
 import { isWindowsFileBlock } from "./windows-file-block";
 
-export { compareReleases, isVersion, olderVersion } from "@openbot/contracts/cli-version";
-
 const execFileAsync = promisify(execFile);
 const logger = createOpenBotLogger("provider-runtime");
 const loggedStartFailures = new Set<string>();
@@ -116,7 +114,7 @@ export type BundledProviderExecutables = Partial<Record<AgentProviderId, string 
 export const resolveCodexCli: CliResolver<CodexCliInfo> = Effect.fn("Cli.resolveCodexCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<CodexCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
-      input.bundledExecutable === undefined ? bundledCodexExecutable() : input.bundledExecutable;
+      input.bundledExecutable === undefined ? bundledProviderExecutable("codex") : input.bundledExecutable;
     const candidates = yield* cliCandidates("codex", input.systemCandidates, bundledExecutable, input.launchProcess);
     const failures: CodexCliError[] = [];
     let firstFailedSource: "system" | "managed" | undefined;
@@ -175,14 +173,6 @@ export const resolveCodexCli: CliResolver<CodexCliInfo> = Effect.fn("Cli.resolve
   },
   Effect.catchDefect((cause) => Effect.fail(providerFailure(cause))),
 );
-
-function bundledCodexExecutable(
-  platform = process.platform,
-  architecture = process.arch,
-  resourcesPath: string | null | undefined = process.resourcesPath,
-): string | null {
-  return bundledProviderExecutable("codex", platform, architecture, resourcesPath);
-}
 
 const CODEX_LAUNCHER = /^(?:volta-shim|mise|aqua-proxy)(?:\.exe)?$/iu;
 const CODE_MODE_HOST = process.platform === "win32" ? "codex-code-mode-host.exe" : "codex-code-mode-host";
@@ -315,7 +305,7 @@ export const isCompleteCodex = Effect.fn("Cli.isCompleteCodex")(function* (
 export const resolveClaudeCli: CliResolver<ClaudeCliInfo> = Effect.fn("Cli.resolveClaudeCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<ClaudeCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
-      input.bundledExecutable === undefined ? bundledClaudeExecutable() : input.bundledExecutable;
+      input.bundledExecutable === undefined ? bundledProviderExecutable("claude") : input.bundledExecutable;
     const candidates = yield* cliCandidates("claude", input.systemCandidates, bundledExecutable, input.launchProcess);
     const failures: CodexCliError[] = [];
     let firstFailedSource: "system" | "managed" | undefined;
@@ -363,17 +353,10 @@ export const resolveClaudeCli: CliResolver<ClaudeCliInfo> = Effect.fn("Cli.resol
   Effect.catchDefect((cause) => Effect.fail(providerFailure(cause))),
 );
 
-function bundledClaudeExecutable(
-  platform = process.platform,
-  architecture = process.arch,
-  resourcesPath: string | null | undefined = process.resourcesPath,
-): string | null {
-  return bundledProviderExecutable("claude", platform, architecture, resourcesPath);
-}
-
 export const resolveGrokCli: CliResolver<GrokCliInfo> = Effect.fn("Cli.resolveGrokCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<GrokCliInfo, ProviderClientOperationError> {
-    const bundledExecutable = input.bundledExecutable === undefined ? bundledGrokExecutable() : input.bundledExecutable;
+    const bundledExecutable =
+      input.bundledExecutable === undefined ? bundledProviderExecutable("grok") : input.bundledExecutable;
     const candidates = yield* cliCandidates("grok", input.systemCandidates, bundledExecutable, input.launchProcess);
     const failures: CodexCliError[] = [];
 
@@ -415,7 +398,7 @@ export const resolveGrokCli: CliResolver<GrokCliInfo> = Effect.fn("Cli.resolveGr
 export const resolveOpencodeCli: CliResolver<OpencodeCliInfo> = Effect.fn("Cli.resolveOpencodeCli")(
   function* (input: CliResolveInput = {}): Effect.fn.Return<OpencodeCliInfo, ProviderClientOperationError> {
     const bundledExecutable =
-      input.bundledExecutable === undefined ? bundledOpencodeExecutable() : input.bundledExecutable;
+      input.bundledExecutable === undefined ? bundledProviderExecutable("opencode") : input.bundledExecutable;
     const candidates = yield* cliCandidates("opencode", input.systemCandidates, bundledExecutable, input.launchProcess);
     let found = false;
     for (const candidate of candidates) {
@@ -732,28 +715,8 @@ export const kimiLoginArgs = Effect.fn("Cli.kimiLoginArgs")(function* (
   );
 });
 
-function bundledOpencodeExecutable(
-  platform = process.platform,
-  architecture = process.arch,
-  resourcesPath: string | null | undefined = process.resourcesPath,
-): string | null {
-  return bundledProviderExecutable("opencode", platform, architecture, resourcesPath);
-}
-
-function bundledGrokExecutable(
-  platform = process.platform,
-  architecture = process.arch,
-  resourcesPath: string | null | undefined = process.resourcesPath,
-): string | null {
-  return bundledProviderExecutable("grok", platform, architecture, resourcesPath);
-}
-
-function bundledProviderExecutable(
-  provider: AgentProviderId,
-  platform: NodeJS.Platform,
-  architecture: string,
-  resourcesPath: string | null | undefined,
-): string | null {
+function bundledProviderExecutable(provider: AgentProviderId): string | null {
+  const { platform, arch: architecture, resourcesPath } = process;
   const targetPlatform =
     platform === "darwin" && (architecture === "arm64" || architecture === "x64")
       ? "mac"
@@ -1370,15 +1333,12 @@ export function isWindowsRunnable(path: string, pathext: string | undefined): bo
   return windowsPathExtensions(pathext).includes(path.slice(dot).toLowerCase());
 }
 
-function windowsFallbackPaths(
-  provider: AgentProviderId,
-  userHome = homedir(),
-  environment: NodeJS.ProcessEnv = process.env,
-): string[] {
+function windowsFallbackPaths(provider: AgentProviderId): string[] {
   const command = cliCommandName(provider);
+  const userHome = homedir();
   const paths: string[] = [];
-  const appData = environment.APPDATA?.trim();
-  const localAppData = environment.LOCALAPPDATA?.trim();
+  const appData = process.env.APPDATA?.trim();
+  const localAppData = process.env.LOCALAPPDATA?.trim();
 
   if (command === "codex" && localAppData) {
     paths.push(win32.join(localAppData, "Programs", "OpenAI", "Codex", "bin", "codex.exe"));
@@ -1399,7 +1359,7 @@ function windowsFallbackPaths(
   }
   if (command === "kimi") paths.push(win32.join(userHome, ".kimi-code", "bin", "kimi.exe"));
   if (command === "hermes") {
-    const configuredRoot = environment.HERMES_HOME?.trim();
+    const configuredRoot = process.env.HERMES_HOME?.trim();
     const hermesRoots = [
       ...(configuredRoot ? [configuredRoot] : []),
       ...(localAppData ? [win32.join(localAppData, "hermes")] : []),
@@ -1423,12 +1383,9 @@ function windowsFallbackPaths(
 
 const MAC_LOGIN_SHELLS = new Set(["bash", "fish", "ksh", "sh", "zsh"]);
 
-function loginShellCommand(
-  platform: NodeJS.Platform = process.platform,
-  environment: NodeJS.ProcessEnv = process.env,
-): { command: string; args: string[] } {
-  const preferred = environment.SHELL?.trim();
-  if (platform !== "linux") {
+function loginShellCommand(): { command: string; args: string[] } {
+  const preferred = process.env.SHELL?.trim();
+  if (process.platform !== "linux") {
     if (!preferred || !isAbsolute(preferred) || !MAC_LOGIN_SHELLS.has(basename(preferred))) {
       return { command: "/bin/zsh", args: ["-lic"] };
     }
@@ -1451,13 +1408,13 @@ const RECOVERY_SHELL_LIMITS: LoginShellLimits = { timeoutMs: 120_000, terminateG
 
 export function runInLoginShell(
   script: string,
-  shell = loginShellCommand(),
   limits = LOOKUP_SHELL_LIMITS,
 ): Effect.Effect<string, ProviderClientOperationError> {
   return Effect.callback<string, ProviderClientOperationError>((resume) => {
     const resolve = (value: string) => resume(Effect.succeed(value));
     const reject = (cause: unknown) => resume(Effect.fail(providerFailure(cause)));
     let finished = false;
+    const shell = loginShellCommand();
     const child = spawn(shell.command, [...shell.args, script], {
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
@@ -1579,7 +1536,7 @@ const shellProfileState = Effect.fnUntraced(function* () {
 });
 
 const readShellPath = Effect.fnUntraced(function* (limits: LoginShellLimits) {
-  const stdout = yield* runInLoginShell('printf %s "$PATH"', loginShellCommand(), limits);
+  const stdout = yield* runInLoginShell('printf %s "$PATH"', limits);
   const shellPath = stdout.split(/\r?\n/u).pop()?.trim();
   if (!shellPath) return yield* providerFailure(new Error("The login shell gave an empty PATH."));
   lastShellPath = shellPath;
@@ -1672,11 +1629,8 @@ export const recoverLoginPath = Effect.fn("Cli.recoverLoginPath")(function* () {
   return lastShellPath !== null;
 });
 
-export const agentLaunchPath = Effect.fn("Cli.agentLaunchPath")(function* (
-  platform: NodeJS.Platform = process.platform,
-  caller: LoginPathCaller = "start",
-) {
-  if (platform === "win32") return null;
+export const agentLaunchPath = Effect.fn("Cli.agentLaunchPath")(function* (caller: LoginPathCaller = "start") {
+  if (process.platform === "win32") return null;
   const folders = (yield* loginSearchPath(caller)).filter((folder) => isAbsolute(folder));
   return folders.length > 0 ? folders.join(delimiter) : null;
 });
@@ -1691,10 +1645,9 @@ const windowsLaunchPath = Effect.fn("Cli.windowsLaunchPath")(function* () {
 export const cliLaunchPath = Effect.fn("Cli.launchPath")(function* (
   executable: string,
   source: "system" | "managed" | undefined,
-  platform: NodeJS.Platform = process.platform,
 ) {
-  if (platform === "win32") return yield* windowsLaunchPath();
-  const folders = (yield* agentLaunchPath(platform))?.split(delimiter) ?? [];
+  if (process.platform === "win32") return yield* windowsLaunchPath();
+  const folders = (yield* agentLaunchPath())?.split(delimiter) ?? [];
   const own = dirname(executable);
   if (source === "system" && !folders.includes(own)) folders.push(own);
   return folders.length > 0 ? folders.join(delimiter) : null;
@@ -1705,12 +1658,9 @@ export function cliPathEnvironment(cli: { readonly launchPath?: string }): Recor
   return { [process.platform === "win32" ? windowsPathName(process.env) : "PATH"]: cli.launchPath };
 }
 
-function posixFallbackPaths(
-  provider: AgentProviderId,
-  userHome = homedir(),
-  platform: NodeJS.Platform = process.platform,
-): string[] {
+function posixFallbackPaths(provider: AgentProviderId): string[] {
   const command = cliCommandName(provider);
+  const userHome = homedir();
   const paths = [posix.join(userHome, ".local", "bin", command)];
   if (command === "claude") paths.push(posix.join(userHome, ".claude", "local", "claude"));
   if (command === "opencode") paths.push(posix.join(userHome, ".opencode", "bin", "opencode"));
@@ -1720,7 +1670,7 @@ function posixFallbackPaths(
     posix.join(userHome, ".npm-global", "bin", command),
     posix.join(userHome, ".volta", "bin", command),
     posix.join(userHome, ".bun", "bin", command),
-    platform === "darwin"
+    process.platform === "darwin"
       ? posix.join(userHome, "Library", "pnpm", command)
       : posix.join(userHome, ".local", "share", "pnpm", command),
     `/opt/homebrew/bin/${command}`,

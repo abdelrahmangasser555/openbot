@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "ترويسة SKILL.md ليست YAML صالحًا.",
   "error.skill.descriptionLength": "يحتاج SKILL.md إلى وصف من 1 إلى {limit} حرف.",
   "error.skill.nameMismatch": "يحتاج SKILL.md إلى «name: {slug}»، مطابقًا لاسم مجلده.",
-  "error.skill.draftExpired": "انتهت صلاحية حزمة المهارة المحددة. اخترها مرة أخرى.",
   "error.skill.localHasNoVersion": "لا توجد نسخة منشورة للمهارة المحلية.",
   "error.skill.publishLocalFirst": "انشر المهارات المحلية كلًّا على حدة قبل نشر هذا الوكيل.",
   "error.skill.bundleMismatch": "المهارة التي تم تنزيلها لا تطابق سجلها الموقّع في الفهرس.",

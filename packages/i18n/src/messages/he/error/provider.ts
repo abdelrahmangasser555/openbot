@@ -850,7 +850,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code החזיר ספק מודלים לא צפוי.",
   "error.provider.museNoActiveTurn": "ל-Muse Code אין פעולה פעילה להכוונה.",
   "error.provider.museInvalidProtocol": "Muse Code החזיר תשובת פרוטוקול לא תקינה.",
-  "error.provider.museNotStarted": "Muse Code לא התחיל.",
   "error.provider.museNativeWindows": "Muse Code דורש קובץ הרצה מקורי ב-Windows.",
   "error.provider.museStartTimeout": "זמן האתחול של Muse Code אזל.",
   "error.provider.museStartStopped": "Muse Code נעצר במהלך האתחול.",

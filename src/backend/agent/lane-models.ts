@@ -58,15 +58,10 @@ export class LaneModels {
     this.#chosenAt.set(key, Date.now());
   }
 
-  choose(
-    agentId: string,
-    key: string,
-    requested: AgentBackupModelChoice | null,
-    now = new Date().toISOString(),
-  ): AgentBackupModelChoice | null {
+  choose(agentId: string, key: string, requested: AgentBackupModelChoice | null): AgentBackupModelChoice | null {
     const agent = this.#hooks.agent(agentId);
     if (!agent || !this.#owns(agentId, key)) throw new this.#tables.error(this.#tables.gone());
-    this.write(key, requested && this.checked(agent, requested, this.choice(key)), now);
+    this.write(key, requested && this.checked(agent, requested, this.choice(key)), new Date().toISOString());
     this.#hooks.changed(agentId);
     return this.choice(key);
   }
@@ -127,7 +122,8 @@ export class LaneModels {
     );
   }
 
-  duplicate(copies: ReadonlyMap<string, { id: string }>, now = new Date().toISOString()): void {
+  duplicate(copies: ReadonlyMap<string, { id: string }>): void {
+    const now = new Date().toISOString();
     for (const [sourceId, copy] of copies) {
       const model = this.choice(sourceId);
       if (model) this.write(copy.id, model, now);

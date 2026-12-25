@@ -894,7 +894,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code mengembalikan penyedia model yang tidak sesuai.",
   "error.provider.museNoActiveTurn": "Muse Code tidak memiliki giliran aktif yang dapat diarahkan.",
   "error.provider.museInvalidProtocol": "Muse Code mengembalikan respons protokol yang tidak valid.",
-  "error.provider.museNotStarted": "Muse Code gagal dimulai.",
   "error.provider.museNativeWindows": "Muse Code memerlukan program asli Windows yang dapat dijalankan.",
   "error.provider.museStartTimeout": "Waktu inisialisasi Muse Code habis.",
   "error.provider.museStartStopped": "Muse Code berhenti saat inisialisasi.",

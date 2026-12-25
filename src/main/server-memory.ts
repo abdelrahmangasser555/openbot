@@ -44,18 +44,15 @@ interface StoppedAgentProcess {
   signal: "SIGTERM" | "SIGKILL";
 }
 
-export function agentProcessEnvironment(
-  cpuLimitModule: string | null,
-  inherited: NodeJS.ProcessEnv = process.env,
-): Readonly<Record<string, string>> {
+export function agentProcessEnvironment(cpuLimitModule: string | null): Readonly<Record<string, string>> {
   const preload = cpuLimitModule ? `--require=${JSON.stringify(cpuLimitModule)}` : null;
   return {
     [AGENT_PROCESS_VARIABLE]: "1",
-    ...(preload ? { NODE_OPTIONS: inherited.NODE_OPTIONS ? `${inherited.NODE_OPTIONS} ${preload}` : preload } : {}),
+    ...(preload ? { NODE_OPTIONS: process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ${preload}` : preload } : {}),
   };
 }
 
-export interface MemorySample {
+interface MemorySample {
   total: number;
   available: number;
 }

@@ -43,8 +43,6 @@ export interface ClaudeSessionMessage {
   uuid: string;
   session_id: string;
   message: unknown;
-  parent_tool_use_id: string | null;
-  parent_agent_id: string | null;
   timestamp?: string;
   taskNotification?: { runId: string | null };
   error?: string;
@@ -56,10 +54,6 @@ interface ParsedRecord {
   type: "user" | "assistant" | "system" | "progress" | "attachment";
   parentUuid?: unknown;
   timestamp?: unknown;
-  parentToolUseId?: unknown;
-  parent_tool_use_id?: unknown;
-  parentAgentId?: unknown;
-  parent_agent_id?: unknown;
   sessionId?: unknown;
   session_id?: unknown;
   isSidechain?: unknown;
@@ -189,7 +183,7 @@ export function isClaudeErrorReply(error: unknown, apiErrorMessage: unknown = fa
   return (typeof error === "string" && error.length > 0) || apiErrorMessage === true;
 }
 
-export function isClaudeSkippedReply(message: ClaudeSessionMessage): boolean {
+function isClaudeSkippedReply(message: ClaudeSessionMessage): boolean {
   return (
     isClaudeNoResponsePlaceholder(message.message) || isClaudeErrorReply(message.error, message.is_api_error_message)
   );
@@ -331,9 +325,9 @@ async function buildIndex(
 ): Promise<number> {
   const insert = database.prepare(
     `INSERT INTO entries
-      (uuid, type, offset, length, parent_uuid, timestamp, session_id, parent_tool_use_id,
-       parent_agent_id, is_sidechain, is_meta, team_name, subtype, compact_metadata, visible_user)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (uuid, type, offset, length, parent_uuid, timestamp, session_id,
+       is_sidechain, is_meta, team_name, subtype, compact_metadata, visible_user)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(uuid) DO NOTHING`,
   );
   const insertForked = database.prepare(
@@ -363,8 +357,6 @@ async function buildIndex(
           stringOrNull(parsed.parentUuid),
           stringOrNull(parsed.timestamp),
           stringOrNull(parsed.sessionId ?? parsed.session_id),
-          stringOrNull(parsed.parentToolUseId ?? parsed.parent_tool_use_id),
-          stringOrNull(parsed.parentAgentId ?? parsed.parent_agent_id),
           parsed.isSidechain === true ? 1 : 0,
           parsed.isMeta === true ? 1 : 0,
           stringOrNull(parsed.teamName),
@@ -1048,8 +1040,6 @@ async function readMessage(
     uuid: source?.messageUuid ?? parsed.uuid,
     session_id: source?.sessionId ?? stringOrNull(parsed.sessionId ?? parsed.session_id) ?? row.session_id ?? "",
     message: parsed.message,
-    parent_tool_use_id: stringOrNull(parsed.parentToolUseId ?? parsed.parent_tool_use_id),
-    parent_agent_id: stringOrNull(parsed.parentAgentId ?? parsed.parent_agent_id),
     ...(parsed.timestamp ? { timestamp: String(parsed.timestamp) } : {}),
     ...(taskNotification ? { taskNotification } : {}),
     ...(typeof parsed.error === "string" ? { error: parsed.error } : {}),
@@ -1201,10 +1191,6 @@ function parseRecord(line: string): ParsedRecord | null {
       type,
       parentUuid: value.parentUuid,
       timestamp: value.timestamp,
-      parentToolUseId: value.parentToolUseId,
-      parent_tool_use_id: value.parent_tool_use_id,
-      parentAgentId: value.parentAgentId,
-      parent_agent_id: value.parent_agent_id,
       sessionId: value.sessionId,
       session_id: value.session_id,
       isSidechain: value.isSidechain,

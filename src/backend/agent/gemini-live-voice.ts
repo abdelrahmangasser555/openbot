@@ -199,7 +199,7 @@ export class GeminiLiveVoice {
       );
     const memberId = owner?.memberId ?? null;
     for (const session of [...this.#sessions.values()])
-      if ((session.owner?.memberId ?? null) === memberId) this.#end(session, null);
+      if ((session.owner?.memberId ?? null) === memberId) this.#end(session);
     const start = (this.#starts.get(memberId) ?? 0) + 1;
     this.#starts.set(memberId, start);
     const name = this.#hooks
@@ -278,7 +278,7 @@ export class GeminiLiveVoice {
   stop(sessionId: string, memberId: string | null = null): Effect.Effect<void> {
     return Effect.sync(() => {
       const session = this.#sessions.get(sessionId);
-      if (session && (session.owner?.memberId ?? null) === memberId) this.#end(session, null);
+      if (session && (session.owner?.memberId ?? null) === memberId) this.#end(session);
     });
   }
 
@@ -293,7 +293,7 @@ export class GeminiLiveVoice {
   }
 
   dispose(): void {
-    for (const session of [...this.#sessions.values()]) this.#end(session, null);
+    for (const session of [...this.#sessions.values()]) this.#end(session);
   }
 
   #settle(): void {
@@ -336,10 +336,10 @@ export class GeminiLiveVoice {
     this.#hooks.emit({ type: "answer", sessionId: session.id, callId, success, text }, session.owner?.memberId ?? null);
   }
 
-  #end(session: GeminiSession, error: string | null): void {
+  #end(session: GeminiSession): void {
     if (!this.#sessions.delete(session.id)) return;
     for (const ask of this.#asks) if (ask.session === session) this.#asks.delete(ask);
-    this.#hooks.emit({ type: "ended", sessionId: session.id, error }, session.owner?.memberId ?? null);
+    this.#hooks.emit({ type: "ended", sessionId: session.id, error: null }, session.owner?.memberId ?? null);
   }
 
   #token(

@@ -176,7 +176,6 @@ export const messages = {
   "routine.card.timeZone": "{city} saatiyle",
   "routine.card.saved": "Saklandı",
   "routine.card.saveFailed": "Zamanlama kaydedilirken bir sorun çıktı.",
-  "routine.card.deleted": "Bu rutin silinmiş.",
   "routine.card.created": "Rutin eklendi",
   "routine.card.updated": "Rutin yenilendi",
   "routine.card.open": "{name} rutinini göster",

@@ -75,11 +75,11 @@ export class ModelRecovery {
     this.#known.add(key);
     this.#states.set(key, {
       limit,
-      blockedAt: holding && previous ? previous.blockedAt : now,
+      blockedAt: holding ? previous.blockedAt : now,
       lastBlockedAt: now,
-      strikes: holding && previous ? previous.strikes : recent && previous ? previous.strikes + 1 : 1,
+      strikes: holding ? previous.strikes : recent ? previous.strikes + 1 : 1,
       needsProof: needsProof || previous?.needsProof === true,
-      resetAt: resetAt ?? null,
+      resetAt,
       windowResetAt: null,
       check: null,
       spent: false,
@@ -108,7 +108,7 @@ export class ModelRecovery {
   }
 
   seen(key: string): boolean {
-    return this.#states.has(key) || this.#known.has(key);
+    return this.#known.has(key);
   }
 
   holds(key: string): boolean {

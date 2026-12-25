@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "초대를 읽는 중…",
   "mobile.auth.scanner.scanDesktop": "데스크톱 코드를 스캔하세요",
   "mobile.auth.scanner.scanInvitation": "초대 코드를 스캔하세요",
-  "mobile.auth.scanner.verifying": "일회용 코드를 확인하는 중이에요.",
   "mobile.auth.scanner.checkingServer": "서버 ID를 확인하는 중이에요.",
   "mobile.auth.scanner.keepCentered": "QR 코드를 프레임 중앙에 맞춰 주세요.",
   "mobile.auth.scanner.connectFallback": "OpenBot이 이 휴대폰을 연결할 수 없어요.",

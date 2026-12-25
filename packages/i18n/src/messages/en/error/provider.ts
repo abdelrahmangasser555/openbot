@@ -874,7 +874,6 @@ export const messages = defineMessages("error.provider", {
   "error.provider.museUnexpectedProvider": "Muse Code returned an unexpected model provider.",
   "error.provider.museNoActiveTurn": "Muse Code has no active turn to steer.",
   "error.provider.museInvalidProtocol": "Muse Code returned an invalid protocol response.",
-  "error.provider.museNotStarted": "Muse Code did not start.",
   "error.provider.museNativeWindows": "Muse Code requires a native executable on Windows.",
   "error.provider.museStartTimeout": "Muse Code initialization timed out.",
   "error.provider.museStartStopped": "Muse Code stopped during initialization.",

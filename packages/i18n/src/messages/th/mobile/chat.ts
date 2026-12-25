@@ -526,7 +526,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "เปิดแชทกับ {name}",
   "mobile.chat.upload.cancelling": "กำลังยกเลิก…",
   "mobile.chat.upload.cancel": "ยกเลิกการอัปโหลด · {completed} จาก {total}",
-  "mobile.chat.upload.cancelled": "ยกเลิกการอัปโหลดไฟล์แนบแล้ว",
   "mobile.chat.upload.uploaded": "อัปโหลดแล้ว",
   "mobile.chat.upload.uploadingLabel": "กำลังอัปโหลด",
   "mobile.chat.outbox.sendsWhenOnline": "จะส่งเมื่อเซิร์ฟเวอร์ออนไลน์",

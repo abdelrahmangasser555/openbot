@@ -153,7 +153,6 @@ export const messages = {
   "routine.card.timeZone": "Waktu {city}",
   "routine.card.saved": "Tersimpan",
   "routine.card.saveFailed": "Gagal menyimpan jadwal.",
-  "routine.card.deleted": "Rutinitas ini telah dihapus.",
   "routine.card.created": "Membuat rutinitas",
   "routine.card.updated": "Memperbarui rutinitas",
   "routine.card.open": "Buka rutinitas {name}",

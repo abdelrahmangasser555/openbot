@@ -87,7 +87,7 @@ parentPort.on("message", () => {
   }
   Atomics.store(state, 0, ${IDLE});
   Atomics.notify(state, 0);
-  parentPort.postMessage({ failure, busy, indexed: result.indexed, more: result.more, workMs: performance.now() - started });
+  parentPort.postMessage({ failure, busy, more: result.more, workMs: performance.now() - started });
 });
 `;
 

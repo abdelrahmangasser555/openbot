@@ -887,7 +887,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "Muse Code가 예상하지 못한 모델 제공자를 반환했어요.",
   "error.provider.museNoActiveTurn": "Muse Code에 방향을 지시할 진행 중인 턴이 없어요.",
   "error.provider.museInvalidProtocol": "Muse Code가 올바르지 않은 프로토콜 응답을 반환했어요.",
-  "error.provider.museNotStarted": "Muse Code가 시작되지 않았어요.",
   "error.provider.museNativeWindows": "Muse Code에는 Windows용 네이티브 실행 파일이 필요해요.",
   "error.provider.museStartTimeout": "Muse Code 초기화 시간이 초과되었어요.",
   "error.provider.museStartStopped": "Muse Code가 초기화 중에 중지되었어요.",

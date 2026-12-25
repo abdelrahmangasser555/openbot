@@ -538,7 +538,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "開啟與 {name} 的聊天",
   "mobile.chat.upload.cancelling": "取消中…",
   "mobile.chat.upload.cancel": "取消上傳 · {completed} / {total}",
-  "mobile.chat.upload.cancelled": "已取消附件上傳。",
   "mobile.chat.upload.uploaded": "上傳完成",
   "mobile.chat.upload.uploadingLabel": "上傳中",
   "mobile.chat.outbox.sendsWhenOnline": "伺服器線上時傳送",

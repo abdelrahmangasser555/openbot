@@ -100,10 +100,6 @@ export interface CrmCustomerRecord extends CrmCustomerText {
   sourceRef: string | null;
 }
 
-export interface CrmStatusRecord extends CrmStatus {
-  position: number;
-}
-
 export interface CrmPaymentRecord extends CrmPayment {
   customerNumber: number;
   customerName: string;
@@ -311,12 +307,11 @@ function editable(row: { source: CrmSourceKind | null }): void {
   if (row.source !== null) throw crmRefused("error.crm.sourceOwned");
 }
 
-function decodeStatus(row: DynamicRecord): CrmStatusRecord {
+function decodeStatus(row: DynamicRecord): CrmStatus {
   return {
     id: requiredStringColumn(row, "status_id"),
     label: optionalStringColumn(row, "label"),
     tone: checkedColumn(row, "tone", CRM_TONES),
-    position: requiredNumberColumn(row, "position"),
   };
 }
 
@@ -445,7 +440,7 @@ export class CrmStore {
     return decodeCrmPayment(row);
   }
 
-  status(statusId: string): CrmStatusRecord {
+  status(statusId: string): CrmStatus {
     const row = databaseRow(this.db.prepare("SELECT * FROM crm_statuses WHERE status_id = ?").get(statusId));
     if (!row) throw crmMissing("error.crm.statusMissing");
     return decodeStatus(row);
@@ -457,7 +452,7 @@ export class CrmStore {
     return decodeTag(row);
   }
 
-  statuses(): CrmStatusRecord[] {
+  statuses(): CrmStatus[] {
     return databaseRows(this.db.prepare("SELECT * FROM crm_statuses ORDER BY position, status_id").all()).map(
       decodeStatus,
     );
@@ -538,7 +533,7 @@ export class CrmStore {
       ];
     });
     return {
-      statuses: this.statuses().map(({ id, label, tone }) => ({ id, label, tone })),
+      statuses: this.statuses(),
       tags: this.tags(),
       privateFields: this.privateFields(),
       agentIds: databaseRows(
@@ -1423,7 +1418,7 @@ export class CrmWrite {
     return statusId;
   }
 
-  #customStatus(statusId: string): CrmStatusRecord {
+  #customStatus(statusId: string): CrmStatus {
     if (isOneOf(CRM_BUILTIN_STATUS_IDS, statusId)) throw crmRefused("error.crm.builtinStatus");
     return this.#store.status(statusId);
   }

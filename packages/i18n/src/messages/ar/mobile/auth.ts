@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "جارٍ قراءة الدعوة…",
   "mobile.auth.scanner.scanDesktop": "امسح رمز الحاسوب المكتبي",
   "mobile.auth.scanner.scanInvitation": "امسح رمز الدعوة",
-  "mobile.auth.scanner.verifying": "جارٍ التحقق من الرمز لمرة واحدة.",
   "mobile.auth.scanner.checkingServer": "جارٍ التحقق من هوية الخادم.",
   "mobile.auth.scanner.keepCentered": "أبقِ رمز QR في وسط الإطار.",
   "mobile.auth.scanner.connectFallback": "تعذّر على OpenBot ربط هذا الهاتف.",

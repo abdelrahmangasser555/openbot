@@ -24,7 +24,6 @@ export interface WhatsAppHistory {
 export interface WhatsAppArchiveOptions extends WhatsAppHistory {
   folder: string;
   session: WhatsAppSession;
-  now?: () => number;
 }
 
 export class WhatsAppArchive {
@@ -32,7 +31,6 @@ export class WhatsAppArchive {
   readonly #store: MessagingHistoryStore;
   readonly #folder: string;
   readonly #session: WhatsAppSession;
-  readonly #now: () => number;
   readonly #closed = new AbortController();
   readonly #pending = new Map<string, () => Promise<void>>();
   #queue: Promise<void> = Promise.resolve();
@@ -42,7 +40,6 @@ export class WhatsAppArchive {
     this.#store = options.store;
     this.#folder = resolve(options.folder);
     this.#session = options.session;
-    this.#now = options.now ?? Date.now;
   }
 
   save(chatJid: string, threadKey: string, authorId: string, entry: ContextEntry, media: WAMessage | null): void {
@@ -57,7 +54,7 @@ export class WhatsAppArchive {
   }
 
   #keptSince(sentAt: string): string {
-    const now = this.#now();
+    const now = Date.now();
     const sent = Date.parse(sentAt);
     return new Date(Number.isFinite(sent) ? Math.min(sent, now) : now).toISOString();
   }

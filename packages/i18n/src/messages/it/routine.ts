@@ -179,7 +179,6 @@ export const messages = {
   "routine.card.timeZone": "Fuso di {city}",
   "routine.card.saved": "Salvato",
   "routine.card.saveFailed": "Non è stato possibile salvare la pianificazione.",
-  "routine.card.deleted": "Questa routine è stata cancellata.",
   "routine.card.created": "Routine aggiunta",
   "routine.card.updated": "Routine modificata",
   "routine.card.open": "Vai alla routine {name}",

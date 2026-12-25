@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "Nagłówek frontmatter w SKILL.md nie jest prawidłowym YAML.",
   "error.skill.descriptionLength": "SKILL.md wymaga opisu o długości od 1 do {limit} znaków.",
   "error.skill.nameMismatch": "SKILL.md wymaga „name: {slug}”, zgodnie z nazwą folderu.",
-  "error.skill.draftExpired": "Wybrany pakiet umiejętności wygasł. Wybierz go ponownie.",
   "error.skill.localHasNoVersion": "Lokalna umiejętność nie ma opublikowanej wersji.",
   "error.skill.publishLocalFirst": "Opublikuj lokalne umiejętności osobno, zanim opublikujesz tego agenta.",
   "error.skill.bundleMismatch": "Pobrana umiejętność nie pasuje do podpisanego wpisu w katalogu.",

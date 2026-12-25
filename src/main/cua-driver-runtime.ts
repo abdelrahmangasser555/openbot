@@ -168,7 +168,6 @@ export interface CuaDriverRuntimeOptions {
   spawnProcess?: SpawnDriverProcess;
   onDiagnostic?: (message: string) => void;
   readPermissions?: (config: McpServerConfig, platform: NodeJS.Platform) => Promise<readonly ComputerUsePermission[]>;
-  waitForSocket?: (path: string) => Promise<void>;
   actionTap?: CuaDriverActionTap;
   quitting?: () => boolean;
   now?: () => number;
@@ -599,9 +598,7 @@ export class CuaDriverRuntime {
       this.#scheduleRecheck();
     });
 
-    const ready = yield* Effect.result(
-      Effect.raceFirst(waitForDriverSocket(this.#options.waitForSocket, socketPath), Deferred.await(spawnFailure)),
-    );
+    const ready = yield* Effect.result(Effect.raceFirst(waitForSocketEffect(socketPath), Deferred.await(spawnFailure)));
     if (Result.isFailure(ready)) {
       yield* this.#stop();
       return yield* ready.failure;
@@ -1127,11 +1124,4 @@ function grantedIn(source: DynamicRecord, id: MacPermissionId): boolean {
     if (isDynamicRecord(value) && typeof value.granted === "boolean") return value.granted;
   }
   return false;
-}
-
-function waitForDriverSocket(
-  injected: CuaDriverRuntimeOptions["waitForSocket"],
-  path: string,
-): Effect.Effect<void, CuaDriverFailure> {
-  return injected ? cuaIO(() => injected(path)) : waitForSocketEffect(path);
 }

@@ -67,7 +67,6 @@ export interface WhatsAppIdentity {
 
 export interface WhatsAppInboundContext {
   me: WhatsAppIdentity;
-  openedAt: number;
   now: number;
   rules: WhatsAppSenderRules;
   chats: WhatsAppChatState;

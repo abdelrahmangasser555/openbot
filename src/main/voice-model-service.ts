@@ -124,19 +124,6 @@ const COHERE_TRANSCRIBE_MODEL_FILES: readonly VoiceModelFile[] = [
 
 type DownloadedModelId = LocalVoiceModelId | LocalSpeechModelId;
 
-export {
-  LOMASUB_OPEN_MODEL_DIRECTORY,
-  PARAKEET_MODEL_DIRECTORY,
-  PARAKEET_MODEL_FILES,
-  PARAKEET_ULTRA_MODEL_DIRECTORY,
-  PARAKEET_UNIFIED_MODEL_DIRECTORY,
-  QWEN3_ASR_MODEL_DIRECTORY,
-  SENSE_VOICE_MODEL_DIRECTORY,
-  SUPERTONIC_MODEL_DIRECTORY,
-  WHISPER_TURBO_MODEL_DIRECTORY,
-  ZIPFORMER_THAI_MODEL_DIRECTORY,
-} from "@openbot/contracts/speech-models";
-
 const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = {
   "parakeet-tdt-0.6b-v3": PARAKEET_MODEL_FILES,
   "parakeet-unified-en-0.6b": PARAKEET_UNIFIED_MODEL_FILES,
@@ -168,7 +155,6 @@ interface VoiceModelEvents<Id extends DownloadedModelId> {
 interface VoiceModelServiceOptions<Id extends DownloadedModelId> {
   modelId: Id;
   directory: string;
-  files?: readonly VoiceModelFile[];
   fetch?: ((input: string | URL | Request, init?: RequestInit) => Promise<Response>) | undefined;
 }
 
@@ -197,7 +183,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
     super();
     this.modelId = options.modelId;
     this.#directory = options.directory;
-    this.#files = options.files ?? VOICE_MODEL_FILES[this.modelId];
+    this.#files = VOICE_MODEL_FILES[this.modelId];
     this.#totalBytes = this.#files.reduce((total, file) => total + file.bytes, 0);
     this.#fetch = options.fetch ?? fetch;
   }

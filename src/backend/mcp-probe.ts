@@ -74,17 +74,14 @@ function probeTimeoutMs(config: McpServerConfig) {
   return config.transport === "stdio" ? MCP_STDIO_PROBE_TIMEOUT_MS : MCP_PROBE_TIMEOUT_MS;
 }
 
-interface McpProbeResult {
-  toolCount: number;
-  error: string | null;
-}
-
 type McpProbeNeed = "sign_in" | "key";
 
 const MCP_PROBE_TOOL_NAMES = 50;
 export const MCP_PROBE_TOOL_NAME_LENGTH = 128;
 
-export interface McpProbeOutcome extends McpProbeResult {
+export interface McpProbeOutcome {
+  toolCount: number;
+  error: string | null;
   tools: string[];
   toolSignature: string;
   needs: McpProbeNeed | null;
@@ -99,17 +96,6 @@ class McpProbeFailure extends Schema.TaggedError<McpProbeFailure>()("McpProbeFai
 const { io: probeIo, rewrap: toMcpProbeFailure } = causeHelpers(McpProbeFailure);
 
 export type McpSignInPlace = "here" | "host";
-
-export const testMcpServer = Effect.fnUntraced(function* (
-  config: McpServerConfig,
-  timeoutMs = probeTimeoutMs(config),
-  tools: McpToolRuntimes = NO_MCP_TOOL_RUNTIMES,
-  oauth?: Pick<McpOAuthAuthority, "accessToken" | "signIn">,
-  signInPlace: McpSignInPlace | null = null,
-) {
-  const { toolCount, error } = yield* inspectMcpServer(config, timeoutMs, tools, oauth, signInPlace);
-  return { toolCount, error } satisfies McpProbeResult;
-});
 
 export const inspectMcpServer = Effect.fnUntraced(function* (
   config: McpServerConfig,

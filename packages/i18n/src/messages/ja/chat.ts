@@ -537,7 +537,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "マーケットプレイスで {name} を開く",
   "chat.suggestion.dismissed": "{name} の提案を閉じました。",
   "chat.suggestion.undo": "元に戻す",
-  "chat.suggestion.localOnly": "{name} は自分のコンピューターの OpenBot で接続してください。",
   "chat.suggestion.unavailable": "このサーバーでは {name} を接続できません。",
   "chat.suggestion.notAllowed": "{name} を接続できるのはサーバーの所有者または管理者だけです。",
   "chat.mcpSignIn.notNeeded": "{name} はサインインなしで使えるようになりました。",

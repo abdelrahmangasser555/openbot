@@ -177,7 +177,6 @@ export const messages = {
   "routine.card.timeZone": "Ortszeit {city}",
   "routine.card.saved": "Gespeichert",
   "routine.card.saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
-  "routine.card.deleted": "Diese Routine wurde gelöscht.",
   "routine.card.created": "Routine erstellt",
   "routine.card.updated": "Routine aktualisiert",
   "routine.card.open": "Routine {name} öffnen",

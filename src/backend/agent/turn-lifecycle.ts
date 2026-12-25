@@ -518,7 +518,7 @@ export interface AgentBrowserHost extends AttentionBrowserHost, BrowserUploadTar
 }
 
 export interface TurnHooks {
-  emitFailure?(failure: FailureSignal): void;
+  emitFailure(failure: FailureSignal): void;
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string, context?: FailureContext, link?: string): void;
   emitRuntimeSnapshot(): void;
@@ -549,7 +549,7 @@ export interface TurnHooks {
   workflowRunWorks(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   waitOpenInChat(agentId: string, taskId: string | null): boolean;
   waitServesRequests(agentId: string, deliveryIds: readonly string[]): boolean;
-  routineRunEndedQuiet?(agentId: string, turnId: string, nothingNew: boolean): void;
+  routineRunEndedQuiet(agentId: string, turnId: string, nothingNew: boolean): void;
   routineRunFailed?(turnId: string): void;
   startedRoutineRun(deliveryId: string): boolean;
   emitToolUsage(usage: ToolUsageSignal): void;
@@ -578,7 +578,7 @@ export interface TurnHooks {
   routineRunCancelled(deliveryId: string): boolean;
   taskForThread(threadId: string): string | null;
   inMessagingLane(agentId: string, threadId: string): boolean;
-  promptSuggestions?(): boolean;
+  promptSuggestions(): boolean;
   isRoutineThread(threadId: string): boolean;
   startedThread(agentId: string, taskId: string): boolean;
   taskOpen(taskId: string): boolean;
@@ -793,7 +793,7 @@ export class TurnLifecycle {
   readonly #traces = new TurnTraces();
   readonly #replyMask = new ReplyMask(() => this.#hooks.modelTextMask());
   readonly #promptSuggestions = new PromptSuggestions({
-    enabled: () => this.#hooks.promptSuggestions?.() ?? false,
+    enabled: () => this.#hooks.promptSuggestions(),
     emit: (event) => this.#hooks.emit(event),
     mask: (text) => this.#hooks.modelTextMask().mask(text),
   });
@@ -1528,7 +1528,7 @@ export class TurnLifecycle {
     deliveries: readonly DeliveryContext[],
     answer: string | undefined,
   ): FinishCheckMode {
-    if (deliveries.length === 0 || this.#planContinuation.limit <= 0) return "no";
+    if (deliveries.length === 0) return "no";
     if (deliveries.every(({ delivery }) => this.#mailbox.isReminderDelivery(delivery.id))) return "no";
     if (deliveries.every(({ workflowRunReport }) => workflowRunReport !== undefined)) return "no";
     if (
@@ -2249,7 +2249,7 @@ export class TurnLifecycle {
       this.#hooks.emitError("agent_error", shown, agentId, failover.context, failover.link);
       return;
     }
-    this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
+    this.#hooks.emitFailure({ code: "agent_error", agentId, ...failover.context });
     if (taskId !== null) this.#hooks.taskFailed(taskId, shown);
   }
 
@@ -2295,7 +2295,7 @@ export class TurnLifecycle {
     running.promptBlock = this.#hooks.redactMcp(reason);
     this.#turnErrors.set(turnId, running.promptBlock);
     this.#turnCauses.set(turnId, "content_blocked");
-    this.#hooks.emitFailure?.({
+    this.#hooks.emitFailure({
       code: "agent_error",
       agentId,
       turnId,
@@ -2601,7 +2601,7 @@ export class TurnLifecycle {
     );
     this.#turnCauses.set(turnId, "empty_answer");
     this.#unansweredChannelTurns.add(turnId);
-    this.#hooks.emitFailure?.({
+    this.#hooks.emitFailure({
       code: "agent_error",
       agentId,
       turnId,
@@ -3732,7 +3732,7 @@ export class TurnLifecycle {
           else this.#safetyBlockedTurns.set(turnId, safetyBlock(source.provider, endError));
         }
         if (status === "failed" && !this.#turnErrors.has(turnId)) {
-          this.#hooks.emitFailure?.({
+          this.#hooks.emitFailure({
             code: "agent_error",
             agentId,
             turnId,
@@ -4278,7 +4278,7 @@ export class TurnLifecycle {
             );
             return;
           }
-          this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId !== undefined ? { agentId } : {}), ...context });
+          this.#hooks.emitFailure({ code: "agent_error", ...(agentId !== undefined ? { agentId } : {}), ...context });
           if (taskId !== null) this.#hooks.taskFailed(taskId, workspaceCredits ?? providerShownMessage ?? message);
           return;
         }
@@ -4401,7 +4401,7 @@ export class TurnLifecycle {
             provider: source.provider,
             message: this.#hooks.redactMcp(message),
           });
-          this.#hooks.emitFailure?.({ code: "agent_warning", ...(agentId ? { agentId } : {}), ...context });
+          this.#hooks.emitFailure({ code: "agent_warning", ...(agentId ? { agentId } : {}), ...context });
           return;
         }
         const taskId =
@@ -4422,7 +4422,7 @@ export class TurnLifecycle {
           ? sourceText(BLOCKED_BACKUPS_TEXT[blockedBackups])
           : (providerShownMessage ?? shownMessage);
         if (taskId !== null) {
-          this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
+          this.#hooks.emitFailure({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
           this.#hooks.taskFailed(taskId, shown);
         } else this.#hooks.emitError(`agent_${notification.method}`, shown, agentId, context, link);
       }
@@ -5498,7 +5498,7 @@ export class TurnLifecycle {
       if (failover && (failedOver || runsAgainHere) && failedKey !== null) {
         if (failedOver && this.#showsRefusedCredential(agentId, threadId, failover))
           this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
-        else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
+        else this.#hooks.emitFailure({ code: "agent_error", agentId, ...failover.context });
         const runAgain = failedOver ? openDeliveries : deliveries;
         for (const { delivery } of runAgain) {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
@@ -5548,7 +5548,7 @@ export class TurnLifecycle {
       if (failover && channelRetry !== "scheduled" && cancelledImageFailure === null && earlierImageFailure === null)
         this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
       if (compactionFailure && compactionContinuation)
-        this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
+        this.#hooks.emitFailure({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
       if (limited) {
@@ -5596,7 +5596,7 @@ export class TurnLifecycle {
             ? refusedContext
             : { causeCode: "content_blocked" as const, provider: block.provider, model, turnId };
         if (laneTaskId !== null && failure !== undefined) {
-          this.#hooks.emitFailure?.({ code: "agent_error", agentId, causeCode: classifyFailure(failure), ...context });
+          this.#hooks.emitFailure({ code: "agent_error", agentId, causeCode: classifyFailure(failure), ...context });
           this.#hooks.taskFailed(laneTaskId, failure);
         } else this.#hooks.emitError("agent_error", failure, agentId, context);
       }
@@ -5668,7 +5668,7 @@ export class TurnLifecycle {
       if (quiet && quietTurn) {
         keepNewest(this.#quietTurns, turnId);
         if (includesRoutine && heldAnswer === undefined)
-          this.#hooks.routineRunEndedQuiet?.(
+          this.#hooks.routineRunEndedQuiet(
             agentId,
             turnId,
             !this.#runDeliveredOrWaits(agentId, threadId, turnId, deliveries, snapshot.messages),
@@ -6975,7 +6975,7 @@ export class TurnLifecycle {
         idempotencyKey: `${AUTO_RESULT_KEY_PREFIX}${turnId}:${messageId}`,
       })
       .pipe(toTurnOperationFailed);
-    const senderSnapshot = this.#conversation.snapshotToUpdate(agentId);
+    const senderSnapshot = this.#conversation.snapshot(agentId);
     if (senderSnapshot) {
       this.#mailboxSync.syncMailboxMessages(senderSnapshot);
       this.#conversation.emitConversation(senderSnapshot);

@@ -554,7 +554,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "פתיחת צ'אט עם {name}",
   "mobile.chat.upload.cancelling": "מבטל…",
   "mobile.chat.upload.cancel": "ביטול ההעלאה · {completed} מתוך {total}",
-  "mobile.chat.upload.cancelled": "העלאת הקובץ המצורף בוטלה.",
   "mobile.chat.upload.uploaded": "הועלה",
   "mobile.chat.upload.uploadingLabel": "מעלה",
   "mobile.chat.outbox.sendsWhenOnline": "יישלח כשהשרת יתחבר",

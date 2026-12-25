@@ -1,6 +1,5 @@
 import { EventEmitter } from "node:events";
 import { join } from "node:path";
-import type { RemoteDesktopIceServer } from "@openbot/contracts/ipc";
 import { type IceServer, SIGNAL_HOME_WATCH_CAPABILITY } from "@openbot/contracts/signal-protocol/messages";
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
 import { sourceText } from "@openbot/i18n/source";
@@ -51,12 +50,11 @@ interface TeamWebRtcBridgeEvents {
   egressData: [peerId: string, data: string | ArrayBuffer];
   path: [peerId: string, path: "p2p" | "relay"];
   error: [peerId: string, code: string, message: string, terminal?: boolean];
-  iceServers: [peerId: string, servers: RemoteDesktopIceServer[]];
+  iceServers: [peerId: string, servers: IceServer[]];
 }
 
 interface TeamWebRtcBridgeOptions {
   developmentUrl?: string | null | undefined;
-  preloadPath?: string;
   iceTransportPolicy?: "all" | "relay";
 }
 
@@ -141,7 +139,6 @@ type BridgeCommand =
       type:
         | "disconnect"
         | "disconnect-peer"
-        | "restart-ice"
         | "renew-host-signal"
         | "close"
         | "open-egress"
@@ -173,7 +170,7 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
   #ready: Fiber.Fiber<void, RemoteWorkflowError> | null = null;
   #scope = Scope.makeUnsafe();
   #stopping: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
-  readonly #iceServers = new Map<string, RemoteDesktopIceServer[]>();
+  readonly #iceServers = new Map<string, IceServer[]>();
   readonly #linkReadings = new Map<string, TeamWebRtcLinkReading>();
   readonly #peers = new Set<string>();
   #lostWindow: BrowserWindow | null = null;
@@ -295,15 +292,11 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     yield* this.#command({ type: "send-egress", peerId, data });
   }).bind(this);
 
-  readonly restartIce = Effect.fn("TeamWebRtcBridge.restartIce")(function* (this: TeamWebRtcBridge, peerId: string) {
-    yield* this.#command({ type: "restart-ice", peerId });
-  }).bind(this);
-
   readonly renewHostSignal = Effect.fn("TeamWebRtcBridge.renewHostSignal")(function* (this: TeamWebRtcBridge) {
     if (this.#port) yield* this.#command({ type: "renew-host-signal", peerId: "all" });
   }).bind(this);
 
-  getIceServers(peerId: string): RemoteDesktopIceServer[] {
+  getIceServers(peerId: string): IceServer[] {
     return structuredClone(this.#iceServers.get(peerId) ?? []);
   }
 
@@ -353,7 +346,7 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
         new BrowserWindow({
           show: false,
           webPreferences: {
-            preload: this.#options.preloadPath ?? join(__dirname, "../preload/teamWebrtc.cjs"),
+            preload: join(__dirname, "../preload/teamWebrtc.cjs"),
             sandbox: true,
             contextIsolation: true,
             nodeIntegration: false,

@@ -192,7 +192,7 @@ import {
   showMainWindow,
   windowsOpenInBackground,
 } from "./main-window";
-import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
+import { secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
 import { recoverFromBlockedWindow, recoverFromNewerDatabase } from "./newer-database-recovery";
 import { removeOrcaPaneEnvironment } from "./orca-pane-environment";
@@ -230,12 +230,7 @@ import {
 } from "./session-configuration";
 import { OWNER_PIN_KEY } from "./sidebar-pin-store";
 import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-instance-owner";
-import {
-  StartAttempts,
-  takeForcedRendererStop,
-  takeForcedShutdownHang,
-  takeForcedStartFailure,
-} from "./start-attempts";
+import { StartAttempts, takeForcedRendererStop, takeForcedStartFailure } from "./start-attempts";
 import { compatiblePreviousRelease, readDatabaseSchemaVersion } from "./start-recovery-release";
 import { openStartRecoveryWindow, type StartRecovery } from "./start-recovery-window";
 import {
@@ -351,7 +346,6 @@ const localServerChildEnvironment = takeLocalServerChildEnvironment(process.env,
 const localServerChild = serverMode || hostedServer ? null : localServerChildEnvironment;
 const forcedStartFailure = takeForcedStartFailure(process.env, app.isPackaged);
 const forcedRendererStop = takeForcedRendererStop(process.env, app.isPackaged);
-const forcedShutdownHang = takeForcedShutdownHang(process.env, app.isPackaged);
 const serverStartGuard =
   serverMode !== null || hostedServer !== null || takeServerStartGuardTest(process.env, app.isPackaged);
 const localServerControl = localServerChild
@@ -1518,11 +1512,10 @@ async function recoverFromStartLoop(): Promise<
 }
 
 async function presentApplication(): Promise<void> {
-  await ensureMacApplicationPresence(
-    process.platform,
-    (policy) => app.setActivationPolicy(policy),
-    () => (windowsOpenInBackground() ? Promise.resolve() : (app.dock?.show() ?? Promise.resolve())),
-  );
+  if (process.platform === "darwin") {
+    app.setActivationPolicy("regular");
+    if (!windowsOpenInBackground()) await app.dock?.show();
+  }
   if (process.platform === "linux") {
     const entryPath = await Effect.runPromise(
       installLinuxDesktopEntry({
@@ -2238,7 +2231,7 @@ if (!hasSingleInstanceLock) {
       const tray = backgroundTray;
       const syncBackground = () => {
         tray.sync(appBehavior.keepRunningInBackground);
-        if (!localServerChild) hideMacDockWithoutWindow(appBehavior.hidesDockWithoutWindow);
+        hideMacDockWithoutWindow(appBehavior.hidesDockWithoutWindow);
       };
       syncBackground();
       const unsubscribeScreenShortcut =
@@ -2433,7 +2426,7 @@ if (!hasSingleInstanceLock) {
       app.on("browser-window-focus", (_event, window) => {
         if (isAppWindow(window)) {
           startDirectoryWatch();
-          if (process.platform === "win32" && !localServerChild && !serverMode && !hostedServer)
+          if (process.platform === "win32" && !serverMode && !hostedServer)
             clearShownNotifications(() => clearWindowsNotifications(WINDOWS_APP_USER_MODEL_ID));
           void Effect.runPromise(remoteServers.setAppFocused(true));
         }
@@ -2561,7 +2554,6 @@ app.on("before-quit", (event) => {
 });
 
 function loadMenuBarIcon(): NativeImage | null {
-  if (process.platform !== "darwin") return null;
   const icon = nativeImage.createFromPath(
     resolveMenuBarIconPath({
       isPackaged: app.isPackaged,
@@ -2647,7 +2639,6 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       services?.screenAsk.destroy();
       services?.selectionSpeech.destroy();
       macHapticFeedback.destroy();
-      if (forcedShutdownHang) await new Promise<never>(() => {});
       await teardown.runAll();
       if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
       runMarker?.clean();

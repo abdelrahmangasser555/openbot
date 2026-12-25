@@ -519,7 +519,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Open chat met {name}",
   "mobile.chat.upload.cancelling": "Annuleren…",
   "mobile.chat.upload.cancel": "Annuleer upload · {completed} van {total}",
-  "mobile.chat.upload.cancelled": "Upload van bijlage geannuleerd.",
   "mobile.chat.upload.uploaded": "Geüpload",
   "mobile.chat.upload.uploadingLabel": "Uploaden",
   "mobile.chat.outbox.sendsWhenOnline": "Wordt verstuurd als de server online is",

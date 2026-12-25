@@ -567,7 +567,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "Chat mit {name} öffnen",
   "mobile.chat.upload.cancelling": "Wird abgebrochen…",
   "mobile.chat.upload.cancel": "Hochladen abbrechen · {completed} von {total}",
-  "mobile.chat.upload.cancelled": "Hochladen des Anhangs abgebrochen.",
   "mobile.chat.upload.uploaded": "Hochgeladen",
   "mobile.chat.upload.uploadingLabel": "Wird hochgeladen",
   "mobile.chat.outbox.sendsWhenOnline": "Wird gesendet, sobald der Server online ist",

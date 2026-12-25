@@ -39,7 +39,6 @@ import { isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { ACP_REGISTRY_CAPABILITY } from "@openbot/contracts/team-protocol/acp-registry-v1";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
-import { AGENT_ACTIVE_QUEUES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import {
@@ -49,11 +48,9 @@ import {
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-colors-v1";
-import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
 import { AGENT_DEFAULTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import { AGENT_EMAIL_SEND_CAPABILITY } from "@openbot/contracts/team-protocol/agent-email-send-v1";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
-import { AGENT_FIRST_REQUEST_CAPABILITY } from "@openbot/contracts/team-protocol/agent-first-request-v1";
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
@@ -101,7 +98,6 @@ import {
   TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
   withAttachmentDimensions,
 } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
-import { ATTACHMENT_RANGES_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-ranges-v1";
 import {
   ATTACHMENT_THUMBHASH_CAPABILITY,
   type AttachmentThumbhashLookup,
@@ -494,10 +490,6 @@ import {
   ROUTINE_THREAD_TURN_CAPABILITY,
   routineThreadTurnForPeer,
 } from "@openbot/contracts/team-protocol/routine-thread-turn-v1";
-import {
-  ROUTINES_ONCE_CAPABILITY,
-  ROUTINES_ONCE_TIMEZONE_CAPABILITY,
-} from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_AUDIT_CAPABILITY } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/server-safe-mode-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
@@ -1208,11 +1200,6 @@ export class TeamApiServer {
             client.protocol === TEAM_PROTOCOL_V1_WEBSOCKET,
           );
         });
-        return;
-      }
-      if (url.pathname === TEAM_API_ROUTES.remoteDesktopUpgrade) {
-        socket.write("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
-        socket.destroy();
         return;
       }
       socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
@@ -2865,8 +2852,7 @@ export class TeamApiServer {
                 ...(event.origin === undefined ? {} : { origin: event.origin }),
               }
             : event.type === "sidebar-layout-changed" && connection.capabilities.has(SIDEBAR_FOLDERS_CAPABILITY)
-              ? // The layout with the parents. `sidebar-layout-changed` goes through the frozen adapter, which drops them.
-                sidebarFoldersEvent({
+              ? sidebarFoldersEvent({
                   type: "sidebar-folders-changed",
                   layout: this.#peerView(
                     event.layout,
@@ -2967,28 +2953,20 @@ export class TeamApiServer {
                     this.#hiddenAgentIdsOf(agents(), protocol, connection.capabilities, member),
                   ),
                 }
-              : optional.type === "chat-colors-changed"
+              : optional.type === "agent-voices-changed"
                 ? {
                     type: optional.type,
-                    ...visibleChatColors(
+                    ...visibleAgentVoices(
                       optional,
                       this.#hiddenAgentIdsOf(agents(), protocol, connection.capabilities, member),
                     ),
                   }
-                : optional.type === "agent-voices-changed"
+                : optional.type === "dashboard-changed"
                   ? {
                       type: optional.type,
-                      ...visibleAgentVoices(
-                        optional,
-                        this.#hiddenAgentIdsOf(agents(), protocol, connection.capabilities, member),
-                      ),
+                      cards: this.#memberDashboardCards(agents(), protocol, connection.capabilities, member),
                     }
-                  : optional.type === "dashboard-changed"
-                    ? {
-                        type: optional.type,
-                        cards: this.#memberDashboardCards(agents(), protocol, connection.capabilities, member),
-                      }
-                    : noticeTurnsForPeer(optional, connection.capabilities),
+                  : noticeTurnsForPeer(optional, connection.capabilities),
         );
         if (event.type === "agent-task-conversation")
           outgoing = this.#withMessageExtensions(
@@ -4016,8 +3994,7 @@ export class TeamApiServer {
       const limits = new Map<string, string[]>();
       for (const [mcpServerId, memberId] of mcpServerOwners.entries()) {
         const member = store.getMember(memberId);
-        if (!saved.has(mcpServerId) || !member || canAdministerServer(member.role) || member.role !== "member")
-          continue;
+        if (!saved.has(mcpServerId) || !member || member.role !== "member") continue;
         if (mcpAccess.get(mcpServerId).agents === null) limits.set(mcpServerId, this.#managedAgentIds(memberId));
       }
       return mcpAccess.limitMemberServers(limits);
@@ -4369,7 +4346,6 @@ export class TeamApiServer {
         if (capability === MACHINE_RESOURCES_CAPABILITY) return this.#options.machine !== undefined;
         if (capability === SERVER_SAFE_MODE_CAPABILITY) return false;
         if (capability === BACKGROUND_PROCESSES_CAPABILITY) return this.#options.backgroundProcesses !== undefined;
-        if (capability === ROUTINES_ONCE_CAPABILITY || capability === ROUTINES_ONCE_TIMEZONE_CAPABILITY) return true;
         if (capability === HOSTED_SITES_CAPABILITY) return this.#options.hostedSites !== undefined;
         if (capability === AGENT_ADMIN_CAPABILITY) return this.#options.admin?.agents !== undefined;
         if (capability === ACP_REGISTRY_CAPABILITY) return this.#options.admin?.acpRegistry !== undefined;
@@ -4381,10 +4357,6 @@ export class TeamApiServer {
         if (capability === AGENT_INSTRUCTIONS_CAPABILITY) return this.#options.admin?.instructions !== undefined;
         if (capability === AGENT_HIDDEN_CAPABILITY) return this.#options.hiddenAgents !== undefined;
         if (capability === AGENT_HIDDEN_WORK_CAPABILITY) return this.#options.hiddenAgents !== undefined;
-        if (capability === AGENT_COLORS_CAPABILITY) return true;
-        if (capability === AGENT_VOICES_CAPABILITY) return true;
-        if (capability === ATTACHMENT_RANGES_CAPABILITY) return true;
-        if (capability === CHAT_COLORS_CAPABILITY) return true;
         if (capability === AGENT_TASKS_CAPABILITY || capability === ROUTINE_CARDS_CAPABILITY)
           return this.#options.agentTasks !== undefined;
         if (capability === AGENT_QUEUE_TASK_CAPABILITY) return this.#options.agentTasks !== undefined;
@@ -4393,13 +4365,10 @@ export class TeamApiServer {
         if (capability === AGENT_TASK_STEPS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY) return this.#options.agentTasks !== undefined;
-        if (capability === AGENT_ACTIVE_QUEUES_CAPABILITY) return true;
         if (capability === STUDIO_HISTORY_CAPABILITY)
           return !!this.#options.agents.studioHistory && this.#options.admin?.appStudio?.get().enabled !== false;
         if (capability === STUDIO_SHARE_CAPABILITY)
           return !!this.#options.agents.studioShare && this.#options.admin?.appStudio?.get().enabled !== false;
-        if (capability === AGENT_CREATE_OPERATION_CAPABILITY || capability === AGENT_FIRST_REQUEST_CAPABILITY)
-          return true;
         if (capability === AGENT_THREADS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_TASK_UI_BLOCKS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_READS_CAPABILITY) return this.#options.agentTasks !== undefined;
@@ -4681,15 +4650,12 @@ export class TeamApiServer {
         body: { error: "Invalid Team API protocol headers.", code: "protocol_error", host: host() },
       };
     }
-    if (protocol >= TEAM_PROTOCOL_V1 && protocol <= TEAM_PROTOCOL_V10) return null;
-    const clientIsOlder = protocol < TEAM_PROTOCOL_V1;
+    if (protocol <= TEAM_PROTOCOL_V10) return null;
     return {
       status: 426,
       body: {
-        error: clientIsOlder
-          ? sourceText("error.team.clientUpdateRequired")
-          : sourceText("error.team.hostUpdateRequired"),
-        code: clientIsOlder ? "client_update_required" : "host_update_required",
+        error: sourceText("error.team.hostUpdateRequired"),
+        code: "host_update_required",
         host: host(),
         client: { appVersion: clientAppVersion, protocol },
       },
@@ -5014,7 +4980,6 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "hidden-agents-changed") return AGENT_HIDDEN_CAPABILITY;
   if (event.type === "agent-colors-changed") return AGENT_COLORS_CAPABILITY;
   if (event.type === "agent-voices-changed") return AGENT_VOICES_CAPABILITY;
-  if (event.type === "chat-colors-changed") return CHAT_COLORS_CAPABILITY;
   if (event.type === "agent-access-changed") return AGENT_ACCESS_CAPABILITY;
   if (event.type === "browser-user-control-changed") return BROWSER_USER_CONTROL_CAPABILITY;
   if (event.type === "browser-page-state-changed") return BROWSER_PAGE_STATE_CAPABILITY;

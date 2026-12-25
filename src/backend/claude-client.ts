@@ -21,7 +21,6 @@ import {
   query,
   type SDKUserMessage,
   type SdkPluginConfig,
-  type SessionMessage,
   type SessionStore,
   type Settings,
   type SlashCommand,
@@ -120,7 +119,6 @@ import { claudeContextCategories } from "./claude-context-categories";
 import {
   CLAUDE_NO_RESPONSE_TEXT,
   type ClaudeHistoryOptions,
-  claudeHistoryFromMessages,
   claudeHistoryReader,
   claudeTaskTurnId,
   claudeTranscriptFile,
@@ -128,7 +126,6 @@ import {
   claudeWakeTurnId,
   isClaudeErrorReply,
   isClaudeNoResponsePlaceholder,
-  isClaudeSkippedReply,
 } from "./claude-history";
 import { claudeSkillsLostAtCompaction, lostSkillsNote } from "./claude-lost-skills";
 import {
@@ -170,13 +167,7 @@ import {
   cliPathEnvironment,
   cliSpawnTarget,
 } from "./cli";
-import {
-  isClaudeCompactionSummary,
-  isClaudeInterruptMarker,
-  isClaudeLocalCommand,
-  isClaudeTaskNotification,
-  LOST_BACKGROUND_WORK_TAG,
-} from "./conversation-snapshots";
+import { LOST_BACKGROUND_WORK_TAG } from "./conversation-snapshots";
 import { runCauseEffect } from "./effect-boundary";
 import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { skillFolderNames } from "./home-skills";
@@ -221,8 +212,6 @@ import {
   type RequestId,
   type ResponseDecoder,
   type RpcError,
-  type ThreadItem,
-  type ThreadResponse,
   type TurnResponse,
 } from "./protocol";
 import {
@@ -1035,7 +1024,6 @@ interface ClaudeQuery extends AsyncIterable<ClaudeStreamMessage> {
 }
 
 type QueryFactory = (params: Parameters<typeof query>[0]) => ClaudeQuery;
-type SessionHistoryReader = (sessionId: string, options?: { dir?: string }) => Promise<SessionMessage[]>;
 type ClaudeEffortCapability = { supported: ClaudeEffort[]; defaultEffort: ClaudeEffort } | null;
 
 const queryLogger = createOpenBotLogger("claude-query");
@@ -1212,7 +1200,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #cli: ClaudeCliInfo;
   readonly #sdkLaunch: ClaudeSdkLaunch;
   readonly #createQuery: QueryFactory;
-  readonly #readSessionMessages: SessionHistoryReader | undefined;
   readonly #requestTimeoutMs: number;
   readonly #mcpServers: McpServerSource;
   readonly #reportMcpDrops: McpDropReporter | undefined;
@@ -1268,7 +1255,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   constructor(
     cli: ClaudeCliInfo,
     createQuery: QueryFactory = query,
-    readSessionMessages?: SessionHistoryReader,
     requestTimeoutMs = 30_000,
     mcpServers: McpServerSource = () => [],
     reportMcpDrops?: McpDropReporter,
@@ -1276,7 +1262,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     mcpEndpoint?: McpEndpointSource,
     stateDirectory?: string,
     agentEnvironment?: ClaudeEnvironmentSource,
-    historyIndexDirectory?: string,
     fallbackApiKey?: () => string | null,
     userSetup: () => boolean = () => false,
     launchProcess?: ProcessLaunch,
@@ -1294,7 +1279,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#cli = cli;
     this.#sdkLaunch = claudeSdkLaunch(cli.executable);
     this.#createQuery = createQuery;
-    this.#readSessionMessages = readSessionMessages;
     this.#requestTimeoutMs = requestTimeoutMs;
     this.#mcpServers = mcpServers;
     this.#reportMcpDrops = reportMcpDrops;
@@ -1311,7 +1295,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#savedApiKey = savedApiKey;
     this.#openBotAgents = openBotAgents;
     const historyEnvironment = agentEnvironment?.();
-    const resolvedHistoryIndexDirectory = historyIndexDirectory ?? stateDirectory;
     const historyOptions: ClaudeHistoryOptions = {
       ...(historyEnvironment?.CLAUDE_CONFIG_DIR === undefined
         ? {}
@@ -1319,11 +1302,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ...(historyEnvironment?.CLAUDE_CODE_PROJECT_DIR_NAME === undefined
         ? {}
         : { projectDirectoryName: historyEnvironment.CLAUDE_CODE_PROJECT_DIR_NAME }),
-      ...(resolvedHistoryIndexDirectory === undefined ? {} : { indexDirectory: resolvedHistoryIndexDirectory }),
+      ...(stateDirectory === undefined ? {} : { indexDirectory: stateDirectory }),
     };
-    this.readHistory = readSessionMessages
-      ? claudeHistoryFromMessages(readSessionMessages)
-      : claudeHistoryReader(historyOptions);
+    this.readHistory = claudeHistoryReader(historyOptions);
     this.#historyOptions = historyOptions;
   }
 
@@ -1939,8 +1920,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         const response = { data: yield* this.#listModelsEffect(timeoutMs) };
         return yield* providerSync(() => decoder(response));
       }
-      case "plugin/list":
-        return yield* providerSync(() => decoder({ marketplaces: [] }));
       case "thread/start": {
         const threadId = randomUUID();
         yield* this.#startThread(threadId, readThreadConfig(params), false);
@@ -1965,10 +1944,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           yield* exit;
         }).pipe(Effect.uninterruptible);
         return yield* providerSync(() => decoder({ thread: { id: threadId } }));
-      }
-      case "thread/read": {
-        const response = yield* this.#readThreadEffect(requiredString(params, "threadId"));
-        return yield* providerSync(() => decoder(response));
       }
       case "turn/start": {
         const response = yield* this.#startTurnEffect(params);
@@ -2189,7 +2164,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       for (const [id, capability] of effortCapabilities) this.#modelEffortCapabilities.set(id, capability);
       this.#modelSdkValues = sdkValues;
       for (const id of sdkValues.keys()) CLAUDE_LISTED_MODELS.add(id);
-      return yield* providerSync(() => result);
+      return result;
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -2370,7 +2345,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const status = parseAuthStatus(stdout);
     if (status && (failure === null || status.loggedIn === false)) {
       if (!withApiKey) lastAuthStatuses.set(this.#environment(false).CLAUDE_CONFIG_DIR ?? "", status);
-      return yield* providerSync(() => status);
+      return status;
     }
     if (isDynamicRecord(failure) && failure.killed === true)
       return yield* providerFailure(new RequestTimeoutError("Claude", "account/read"));
@@ -2379,7 +2354,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       outputLength: isString(stdout) ? stdout.length : null,
     });
     const last = withApiKey ? null : lastAuthStatuses.get(this.#environment(false).CLAUDE_CONFIG_DIR ?? "");
-    return yield* providerSync(() => (last?.loggedIn === true ? last : { loggedIn: true }));
+    return last?.loggedIn === true ? last : { loggedIn: true };
   });
 
   #usesApiKey(): boolean {
@@ -2649,9 +2624,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               options.signal,
             );
           if (toolName !== "AskUserQuestion") {
-            return yield* providerCall(
-              () => ({ behavior: "allow", updatedInput: toolInput }) satisfies PermissionResult,
-            );
+            return { behavior: "allow", updatedInput: toolInput } satisfies PermissionResult;
           }
           return yield* this.#requestUserInputEffect(threadId, toolInput, options.toolUseID ?? randomUUID());
         }),
@@ -2758,7 +2731,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         );
     const flagSettings: Settings = {
       ...openBotSettings,
-      ...pinnedSettings,
       ...(openBotSettings.env || pinnedSettings.env ? { env: { ...openBotSettings.env, ...pinnedSettings.env } } : {}),
     };
     const sandbox = config.workspaceOnly
@@ -5244,119 +5216,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
     if (runtime.unreadSteers.size > 0) this.#threads.awaitOwnTurn(runtime);
     else yield* this.#threads.markIdle(runtime);
-  });
-
-  readonly #readThreadEffect = Effect.fn("ClaudeAgentClient.readThread")(function* (
-    this: ClaudeAgentClient,
-    threadId: string,
-  ): Effect.fn.Return<ThreadResponse, ProviderClientOperationError> {
-    const cwd = this.#threads.get(threadId)?.config.cwd ?? this.#threads.released(threadId)?.cwd;
-    if (!this.#readSessionMessages) {
-      const turns: NonNullable<ThreadResponse["thread"]["turns"]> = [];
-      let currentTurn: (typeof turns)[number] | null = null;
-      yield* this.readHistory({ threadId, ...(cwd === undefined ? {} : { cwd }), items: "full" }, (fragment) =>
-        Effect.sync(() => {
-          if (currentTurn?.id === fragment.turnId) {
-            currentTurn.items = [...(currentTurn.items ?? []), ...fragment.items];
-            return true;
-          }
-          currentTurn = {
-            id: fragment.turnId,
-            status: fragment.status ?? "completed",
-            ...(fragment.startedAt === undefined ? {} : { startedAt: fragment.startedAt }),
-            items: fragment.items,
-          };
-          turns.unshift(currentTurn);
-          return true;
-        }),
-      );
-      return { thread: { id: threadId, turns } };
-    }
-    const readSessionMessages = this.#readSessionMessages;
-    if (!readSessionMessages) return { thread: { id: threadId, turns: [] } };
-    const messages = yield* providerCall(() => readSessionMessages(threadId, cwd ? { dir: cwd } : undefined));
-    const turns: NonNullable<ThreadResponse["thread"]["turns"]> = [];
-    let current: (typeof turns)[number] | "compaction" | null = null;
-    let currentThinking: ThreadItem | null = null;
-    let currentAnswer: ThreadItem | null = null;
-    for (const message of messages) {
-      if (message.parent_tool_use_id) continue;
-      const text = messageText(message.message);
-      if (message.type === "user") {
-        if (text.length === 0 || isClaudeInterruptMarker(text)) continue;
-        if (isClaudeCompactionSummary(text)) {
-          current = "compaction";
-          continue;
-        }
-        current = {
-          id: message.uuid,
-          status: "completed",
-          items:
-            isClaudeTaskNotification(text) || isClaudeLocalCommand(text)
-              ? []
-              : [
-                  {
-                    id: message.uuid,
-                    type: "userMessage",
-                    clientId: message.uuid,
-                    content: [{ type: "text", text }],
-                  },
-                ],
-        };
-        turns.push(current);
-        currentThinking = null;
-        currentAnswer = null;
-      } else if (message.type === "assistant") {
-        if (current === "compaction" || isClaudeSkippedReply(message)) continue;
-        const thinking = messageThinking(message.message);
-        const endsStep = messageToolCalls(message.message).length > 0;
-        if (!thinking && !text && !endsStep) continue;
-        if (!current && (thinking || text)) {
-          current = { id: message.uuid, status: "completed", items: [] };
-          turns.push(current);
-          currentThinking = null;
-          currentAnswer = null;
-        }
-        if (!current) continue;
-        const beforeThinking = thinking ? textBeforeThinking(message.message) : "";
-        if (thinking) {
-          if (currentAnswer) {
-            currentAnswer.phase = "commentary";
-            currentAnswer = null;
-          }
-          if (beforeThinking) {
-            current.items?.push({
-              id: `${message.uuid}:narration`,
-              type: "agentMessage",
-              phase: "commentary",
-              text: beforeThinking,
-            });
-          }
-          if (currentThinking) {
-            currentThinking.text = `${currentThinking.text ?? ""}\n${thinking}`;
-          } else {
-            currentThinking = {
-              id: `${current.id}:reasoning`,
-              type: "agentMessage",
-              phase: "commentary",
-              text: thinking,
-            };
-            current.items?.push(currentThinking);
-          }
-        }
-        const answerText = text.slice(beforeThinking.length);
-        if (answerText) {
-          if (currentAnswer) currentAnswer.phase = "commentary";
-          currentAnswer = { id: message.uuid, type: "agentMessage", text: answerText };
-          current.items?.push(currentAnswer);
-        }
-        if (endsStep && currentAnswer) {
-          currentAnswer.phase = "commentary";
-          currentAnswer = null;
-        }
-      }
-    }
-    return { thread: { id: threadId, turns } };
   });
 
   #createOpenBotServers(threadId: string, channelTools: boolean) {

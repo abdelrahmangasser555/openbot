@@ -552,7 +552,6 @@ export const messages = {
   "mobile.chat.exchange.openChat": "{name} ile sohbeti aç",
   "mobile.chat.upload.cancelling": "Vazgeçiliyor…",
   "mobile.chat.upload.cancel": "Yüklemeyi iptal et · {completed}/{total}",
-  "mobile.chat.upload.cancelled": "Ek yükleme iptal edildi.",
   "mobile.chat.upload.uploaded": "Gönderildi",
   "mobile.chat.upload.uploadingLabel": "Gönderiliyor",
   "mobile.chat.outbox.sendsWhenOnline": "Sunucu çevrim içi olunca gönderilecek",

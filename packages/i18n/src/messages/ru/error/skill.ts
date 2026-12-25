@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "Заголовок SKILL.md не является допустимым YAML.",
   "error.skill.descriptionLength": "Описание в SKILL.md должно быть длиной от 1 до {limit} символов.",
   "error.skill.nameMismatch": 'В SKILL.md нужна строка "name: {slug}", такая же, как имя его папки.',
-  "error.skill.draftExpired": "Срок выбранного пакета навыка истёк. Выберите его снова.",
   "error.skill.localHasNoVersion": "Опубликованной версии у локального навыка нет.",
   "error.skill.publishLocalFirst": "Прежде чем публиковать этого агента, опубликуйте локальные навыки отдельно.",
   "error.skill.bundleMismatch": "Скачанный навык не совпал с подписанной записью каталога.",

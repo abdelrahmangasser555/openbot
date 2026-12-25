@@ -172,8 +172,7 @@ export class ImageGenRuntime {
       getString(item, "revisedPrompt") ??
       getString(item, "revised_prompt") ??
       getString(item, "prompt") ??
-      previous?.prompt ??
-      undefined;
+      previous?.prompt;
     const aspectRatio =
       imageGenerationAspectRatio(item) ?? previous?.aspectRatio ?? (kind === "video" ? "landscape" : "square");
     const providerStatus = getString(item, "status");
@@ -292,7 +291,6 @@ export class ImageGenRuntime {
           latestMessage.imageGeneration.aspectRatio = imageAspectRatioOf(size);
         }
         this.#conversation.emitConversation(latestSnapshot);
-        return;
       });
     }).pipe(
       Effect.catch((failure) =>

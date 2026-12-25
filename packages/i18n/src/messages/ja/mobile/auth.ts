@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "招待を読み込んでいます…",
   "mobile.auth.scanner.scanDesktop": "デスクトップのコードをスキャンしてください",
   "mobile.auth.scanner.scanInvitation": "招待コードをスキャンしてください",
-  "mobile.auth.scanner.verifying": "ワンタイムコードを確認しています。",
   "mobile.auth.scanner.checkingServer": "サーバーの ID を確認しています。",
   "mobile.auth.scanner.keepCentered": "QR コードを枠の中央に合わせてください。",
   "mobile.auth.scanner.connectFallback": "OpenBot はこのスマートフォンを接続できませんでした。",

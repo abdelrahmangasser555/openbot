@@ -24,7 +24,7 @@ import {
   AgentMemoryStore,
 } from "../agent-memory-store";
 import type { AgentStore } from "../agent-store";
-import { memorySitesForHost, normalizeMemorySite, normalizeMemoryText } from "../memory-store";
+import { memorySitesForHost, normalizeMemorySite } from "../memory-store";
 import { type DynamicToolCallParams, isRecord } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { MemoryReviewOperation } from "./memory-review-prompt";
@@ -290,7 +290,7 @@ export class AgentMemories {
         .map((memory) => memory.text),
     );
     ordered.forEach((operation, index) => {
-      if (operation.type === "add" && saved.has(normalizeMemoryText(operation.text))) return;
+      if (operation.type === "add" && saved.has(operation.text)) return;
       if (operation.type !== "add" && !reviewed(operation.memoryId)) return;
       this.handleTool(
         {
@@ -424,13 +424,10 @@ export class AgentMemories {
           `${sourceText("error.backend.memoryGone")} Call list_memories to read your current memories. To keep the fact, save it without memoryId.`,
         );
       const planned = this.#plannedContext(senderAgentId, params.turnId, params.callId);
-      const normalizedText = normalizeMemoryText(text);
       const duplicateEntry = [...planned.all].find(([key, memory]) => key !== memoryId && memory.text === text);
       const activeDuplicate = duplicateEntry?.[1];
       const archivedDuplicate = !activeDuplicate
-        ? this.#memories
-            .listArchived(senderAgentId)
-            .find((memory) => memory.id !== memoryId && normalizeMemoryText(memory.text) === normalizedText)
+        ? this.#memories.listArchived(senderAgentId).find((memory) => memory.id !== memoryId && memory.text === text)
         : undefined;
       const duplicate = activeDuplicate ?? archivedDuplicate;
       const sourceSelection = current ? this.#memories.getSelection(senderAgentId, current.id) : null;
@@ -472,10 +469,9 @@ export class AgentMemories {
       let archiveNote: string | undefined;
       if (!memoryId) {
         const projected = this.#projectedMemories(senderAgentId, params.turnId, params.callId);
-        const normalized = normalizeMemoryText(text);
         const limit = this.#memories.limit();
         const saved = projected.size;
-        if (saved >= limit && ![...projected.values()].some((memory) => memory.text === normalized)) {
+        if (saved >= limit && ![...projected.values()].some((memory) => memory.text === text)) {
           if (this.#memories.archiveCandidateCount(senderAgentId) <= saved - limit) {
             const key =
               saved > limit ? "error.backend.agentMemoryLimitExceeded" : "error.backend.agentMemoryLimitReached";
@@ -739,14 +735,13 @@ export class AgentMemories {
 
   #commitRemember(mutation: Extract<PendingMemoryMutation, { type: "remember" }>, createdMemories: Set<string>): void {
     this.#memories.withMemoryTransaction(() => {
-      const normalized = normalizeMemoryText(mutation.text);
       const activeDuplicate = this.#memories
         .list(mutation.agentId)
         .find((memory) => memory.id !== mutation.memoryId && memory.text === mutation.text);
       const archivedDuplicate = !activeDuplicate
         ? this.#memories
             .listArchived(mutation.agentId)
-            .find((memory) => memory.id !== mutation.memoryId && normalizeMemoryText(memory.text) === normalized)
+            .find((memory) => memory.id !== mutation.memoryId && memory.text === mutation.text)
         : undefined;
       const duplicate = activeDuplicate ?? archivedDuplicate;
       const duplicateSelection = duplicate ? this.#memories.getSelection(mutation.agentId, duplicate.id) : null;
@@ -794,7 +789,6 @@ export class AgentMemories {
         sourceTurnId: mutation.sourceTurnId,
         ...(mutation.site ? { site: mutation.site } : {}),
       });
-      if (!memory) return;
       const selection = this.#memories.getSelection(mutation.agentId, memory.id);
       if (!selection || selection.inclusion === mutation.inclusion || selection.userControlled) return;
       const next = [...this.essentialFor(mutation.agentId), memory];
@@ -836,7 +830,7 @@ export class AgentMemories {
           memory.id,
           changedElsewhere.has(memory.id)
             ? { text: null, updatedAt: null }
-            : { text: normalizeMemoryText(memory.text), updatedAt: memory.updatedAt },
+            : { text: memory.text, updatedAt: memory.updatedAt },
         ]),
     );
     for (const mutation of (this.#pending.get(turnId) ?? []).filter(counts)) {
@@ -846,7 +840,7 @@ export class AgentMemories {
           memories.delete(mutation.memoryId);
         continue;
       }
-      const text = normalizeMemoryText(mutation.text);
+      const text = mutation.text;
       const same = [...memories].find(([, memory]) => memory.text === text)?.[0];
       if (!mutation.memoryId) {
         if (same === undefined) memories.set(`staged:${mutation.callId}`, { text, updatedAt: null });

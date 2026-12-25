@@ -33,9 +33,9 @@ class OpenCodeUsageFailed extends Schema.TaggedError<OpenCodeUsageFailed>()("Ope
 const OPENCODE_CONSOLE_URL = "https://opencode.ai/console";
 const OPENCODE_DB_BUSY_TIMEOUT_MS = 100;
 
-export function openCodeDatabasePath(env: NodeJS.ProcessEnv, home?: string): string | null {
+export function openCodeDatabasePath(env: NodeJS.ProcessEnv): string | null {
   const databaseFile = env.OPENCODE_DB || "opencode.db";
-  return databaseFile === ":memory:" ? null : resolve(openCodeDataDirectory(env, home), databaseFile);
+  return databaseFile === ":memory:" ? null : resolve(openCodeDataDirectory(env), databaseFile);
 }
 
 export function readOpenCodeDatabase<A>(databasePath: string, read: (database: DatabaseSync) => A): A {
@@ -145,13 +145,16 @@ const ACTIVE_CREDENTIAL_PROVIDERS_QUERY = "SELECT DISTINCT integration_id FROM c
 
 const hasStoredCredential = Effect.fn("OpenCode.hasStoredCredential")(function* (
   env: NodeJS.ProcessEnv,
-  query: string,
   provider: string,
 ) {
   const databasePath = openCodeDatabasePath(env);
   if (env.OPENCODE_AUTH_CONTENT || !databasePath) return false;
   return yield* Effect.try({
-    try: () => readOpenCodeDatabase(databasePath, (database) => database.prepare(query).get(provider) !== undefined),
+    try: () =>
+      readOpenCodeDatabase(
+        databasePath,
+        (database) => database.prepare(PROVIDER_CREDENTIAL_QUERY).get(provider) !== undefined,
+      ),
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
   }).pipe(Effect.orElseSucceed(() => false));
 });
@@ -161,7 +164,7 @@ export const hasOpenCodeProviderKey = Effect.fn("OpenCode.hasProviderKey")(funct
   env: NodeJS.ProcessEnv,
 ) {
   if ((yield* readAuthFileProviders(env)).includes(provider)) return true;
-  return yield* hasStoredCredential(env, PROVIDER_CREDENTIAL_QUERY, provider);
+  return yield* hasStoredCredential(env, provider);
 });
 
 const readStoredCredentialProviders = Effect.fn("OpenCode.readStoredCredentialProviders")(function* (

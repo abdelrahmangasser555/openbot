@@ -41,18 +41,6 @@ const BATCH_MILLISECONDS = 15;
 
 export const FIRST_RETENTION_PRUNE_CURSOR: RetentionPruneCursor = { scope: "thread", afterOwnerId: null };
 
-export function pruneDatabaseRetention(core: DatabaseCore): RetentionPruneResult {
-  const result: RetentionPruneResult = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0 };
-  let cursor: RetentionPruneCursor | null = FIRST_RETENTION_PRUNE_CURSOR;
-  while (cursor) {
-    const batch = pruneDatabaseRetentionBatch(core, cursor);
-    result.threadActivitiesRemoved += batch.threadActivitiesRemoved;
-    result.syncTombstonesRemoved += batch.syncTombstonesRemoved;
-    cursor = batch.next;
-  }
-  return result;
-}
-
 export function pruneDatabaseRetentionBatch(core: DatabaseCore, cursor: RetentionPruneCursor): RetentionPruneBatch {
   const owners = ownersAfter(core, cursor);
   const batch: RetentionPruneBatch = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0, next: null };

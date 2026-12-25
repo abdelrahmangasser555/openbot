@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "Frontmatter SKILL.md bukan YAML yang valid.",
   "error.skill.descriptionLength": "SKILL.md memerlukan deskripsi sepanjang 1 hingga {limit} karakter.",
   "error.skill.nameMismatch": "SKILL.md harus memuat “name: {slug}” sesuai nama foldernya.",
-  "error.skill.draftExpired": "Paket keahlian yang dipilih kedaluwarsa. Pilih lagi.",
   "error.skill.localHasNoVersion": "Ada keahlian lokal yang belum memiliki versi terpublikasi.",
   "error.skill.publishLocalFirst": "Publikasikan keahlian lokal secara terpisah sebelum memublikasikan agen ini.",
   "error.skill.bundleMismatch": "Keahlian yang diunduh tidak sesuai dengan catatan katalog yang ditandatangani.",

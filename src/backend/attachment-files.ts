@@ -28,7 +28,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { isHeldTargetError } from "./atomic-json-file";
-import { type AttachmentOperationError, attachmentCall, attachmentFailure, attachmentSync } from "./attachment-effects";
+import { type AttachmentOperationError, attachmentCall, attachmentFailure } from "./attachment-effects";
 import { sha256File } from "./file-hash";
 import { ImageSizeMemory } from "./image-header-size";
 import { isWithin } from "./workspace-paths";
@@ -134,24 +134,27 @@ export class AttachmentFiles {
   }
 
   transferRootForPath(path: string): string | null {
-    return transferRootForPath(this.#transfersRoot, path);
+    const candidate = relative(this.#transfersRoot, path);
+    if (!candidate || candidate.startsWith("..") || isAbsolute(candidate)) return null;
+    const segment = candidate.split(/[\\/]/u)[0];
+    return segment && !segment.startsWith(".") ? join(this.#transfersRoot, segment) : null;
   }
 
   generatedRootForPath(path: string): string | null {
-    return generatedRootForPath(this.#transfersRoot, path);
+    const candidate = relative(this.#transfersRoot, path);
+    if (!candidate || candidate.startsWith("..") || isAbsolute(candidate)) return null;
+    const segments = candidate.split(/[\\/]/u);
+    if (segments[0] !== "generated" || !segments[1] || segments[1].startsWith(".")) return null;
+    return join(this.#transfersRoot, "generated", segments[1]);
   }
 
   managedTransferFile(path: string): Effect.Effect<string | null, AttachmentOperationError> {
     return Effect.gen({ self: this }, function* () {
-      try {
-        const [root, candidate] = yield* attachmentCall(() =>
-          Promise.all([realpath(this.#transfersRoot), realpath(path)]),
-        );
-        if (!isWithin(root, candidate)) return null;
-        return (yield* attachmentCall(() => lstat(candidate))).isFile() ? candidate : null;
-      } catch {
-        return null;
-      }
+      const [root, candidate] = yield* attachmentCall(() =>
+        Promise.all([realpath(this.#transfersRoot), realpath(path)]),
+      );
+      if (!isWithin(root, candidate)) return null;
+      return (yield* attachmentCall(() => lstat(candidate))).isFile() ? candidate : null;
     }).pipe(
       Effect.catch(() => Effect.succeed(null)),
       Effect.withSpan("AttachmentFiles.managedTransferFile"),
@@ -254,7 +257,7 @@ export class AttachmentFiles {
           });
         }
         for (const item of data) {
-          const bytes = normalizeBytes(item.bytes);
+          const { bytes } = item;
           const name = sanitizeName(item.name || "pasted-image.png");
           if (bytes.byteLength === 0) throw new Error(sourceText("error.attachment.emptyFile", { name }));
           if (bytes.byteLength > MAX_FILE_BYTES) {
@@ -473,8 +476,7 @@ export class AttachmentFiles {
 
     const id = randomUUID();
     const source = input.sourcePath === undefined ? null : yield* inspectSourceEffect(input.sourcePath);
-    const inputBytes = input.bytes;
-    const bytes = inputBytes === undefined ? null : yield* attachmentSync(() => normalizeBytes(inputBytes));
+    const bytes = input.bytes ?? null;
     const size = source?.size ?? bytes?.byteLength ?? 0;
     const tooLargeText = sourceText(
       input.kind === "video" ? "error.backend.generatedVideoTooLarge" : "error.backend.generatedImageTooLarge",
@@ -791,8 +793,7 @@ function attachmentMetadata(
     ? "image"
     : mimeType === "application/pdf"
       ? "pdf"
-      : // An email is RFC 822 text, so the lightbox shows it with the text branch. `text` is a
-        mimeType.startsWith("text/") || mimeType === "application/json" || mimeType === "message/rfc822"
+      : mimeType.startsWith("text/") || mimeType === "application/json" || mimeType === "message/rfc822"
         ? "text"
         : "none";
   const svg = mimeType.split(";", 1)[0]?.trim().toLowerCase() === "image/svg+xml";
@@ -852,26 +853,6 @@ export function toAttachmentSummary(attachment: StoredAttachment): AttachmentSum
     ...metadata,
     previewUrl: attachment.previewUrl ?? null,
   };
-}
-
-function normalizeBytes(value: Uint8Array): Uint8Array {
-  if (value instanceof Uint8Array) return value;
-  throw new Error("Attachment data is invalid.");
-}
-
-function transferRootForPath(root: string, path: string): string | null {
-  const candidate = relative(root, path);
-  if (!candidate || candidate.startsWith("..") || isAbsolute(candidate)) return null;
-  const segment = candidate.split(/[\\/]/u)[0];
-  return segment && !segment.startsWith(".") ? join(root, segment) : null;
-}
-
-function generatedRootForPath(root: string, path: string): string | null {
-  const candidate = relative(root, path);
-  if (!candidate || candidate.startsWith("..") || isAbsolute(candidate)) return null;
-  const segments = candidate.split(/[\\/]/u);
-  if (segments[0] !== "generated" || !segments[1] || segments[1].startsWith(".")) return null;
-  return join(root, "generated", segments[1]);
 }
 
 interface StoredFile {

@@ -112,10 +112,6 @@ export class PromptSuggestions {
     this.#options = options;
   }
 
-  enabled(): boolean {
-    return this.#options.enabled();
-  }
-
   withdraw(threadId: string, turnId?: string): void {
     this.#dropOffer(threadId, turnId);
     this.#stopSampling(threadId, turnId);

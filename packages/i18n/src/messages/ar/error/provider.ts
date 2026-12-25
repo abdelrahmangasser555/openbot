@@ -854,7 +854,6 @@ export const messages = {
   "error.provider.museUnexpectedProvider": "أرجع Muse Code مزوّد نموذج غير متوقع.",
   "error.provider.museNoActiveTurn": "لا يوجد لدى Muse Code دور نشط لتوجيهه.",
   "error.provider.museInvalidProtocol": "أرجع Muse Code استجابة بروتوكول غير صالحة.",
-  "error.provider.museNotStarted": "لم يبدأ Muse Code.",
   "error.provider.museNativeWindows": "يتطلب Muse Code ملفًا تنفيذيًا أصليًا على Windows.",
   "error.provider.museStartTimeout": "انتهت مهلة تهيئة Muse Code.",
   "error.provider.museStartStopped": "توقف Muse Code أثناء التهيئة.",

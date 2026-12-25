@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "SKILL.md のフロントマターが有効な YAML ではありません。",
   "error.skill.descriptionLength": "SKILL.md には 1〜{limit} 文字の説明が必要です。",
   "error.skill.nameMismatch": "SKILL.md にはフォルダー名と同じ「name: {slug}」が必要です。",
-  "error.skill.draftExpired": "選択したスキルパッケージの有効期限が切れました。もう一度選択してください。",
   "error.skill.localHasNoVersion": "公開済みのバージョンがないローカルスキルがあります。",
   "error.skill.publishLocalFirst": "このエージェントを公開する前に、ローカルスキルを個別に公開してください。",
   "error.skill.bundleMismatch": "ダウンロードしたスキルが、署名済みのカタログ記録と一致しませんでした。",

@@ -2,7 +2,7 @@ import { appendFile, mkdir, readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentEvent } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { redactValue } from "@openbot/logging";
+import { toLogValue } from "@openbot/logging";
 import { Effect, Exit, Scope, Semaphore } from "effect";
 import { analyticsIO } from "./analytics-effects";
 
@@ -44,7 +44,7 @@ export class TraceFile {
 
   record(span: TraceSpan): void {
     if (this.#pending.length + this.#writingLines >= MAX_BUFFERED_LINES) return;
-    const line = redactValue({
+    const line = toLogValue({
       at: new Date().toISOString(),
       kind: span.kind,
       name: span.name,

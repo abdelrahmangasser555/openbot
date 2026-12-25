@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "Lecture de l’invitation…",
   "mobile.auth.scanner.scanDesktop": "Scannez le code de l’ordinateur",
   "mobile.auth.scanner.scanInvitation": "Scannez le code d’invitation",
-  "mobile.auth.scanner.verifying": "Vérification du code à usage unique.",
   "mobile.auth.scanner.checkingServer": "Vérification de l’identité du serveur.",
   "mobile.auth.scanner.keepCentered": "Gardez le code QR au centre du cadre.",
   "mobile.auth.scanner.connectFallback": "OpenBot n’a pas pu connecter ce téléphone.",

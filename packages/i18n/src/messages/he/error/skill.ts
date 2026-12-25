@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "ה-frontmatter של SKILL.md אינו YAML תקין.",
   "error.skill.descriptionLength": "SKILL.md דורש תיאור באורך של 1 עד {limit} תווים.",
   "error.skill.nameMismatch": 'SKILL.md דורש "name: {slug}", זהה לשם התיקייה שלו.',
-  "error.skill.draftExpired": "תוקף חבילת המיומנות שנבחרה פג. יש לבחור אותה שוב.",
   "error.skill.localHasNoVersion": "למיומנות מקומית אין גרסה שפורסמה.",
   "error.skill.publishLocalFirst": "יש לפרסם מיומנויות מקומיות בנפרד לפני פרסום הסוכן הזה.",
   "error.skill.bundleMismatch": "המיומנות שהורדה אינה תואמת לרשומת הקטלוג החתומה שלה.",

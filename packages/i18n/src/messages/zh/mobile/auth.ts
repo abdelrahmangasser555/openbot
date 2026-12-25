@@ -13,7 +13,6 @@ export const messages = {
   "mobile.auth.scanner.readingInvitation": "邀请读取中…",
   "mobile.auth.scanner.scanDesktop": "扫描电脑端显示的二维码",
   "mobile.auth.scanner.scanInvitation": "扫描邀请码",
-  "mobile.auth.scanner.verifying": "正在验证一次性代码。",
   "mobile.auth.scanner.checkingServer": "正在核对服务器身份。",
   "mobile.auth.scanner.keepCentered": "请把二维码对准框内中央。",
   "mobile.auth.scanner.connectFallback": "OpenBot 无法连接这部手机。",

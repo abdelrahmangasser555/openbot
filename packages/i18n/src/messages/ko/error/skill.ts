@@ -20,7 +20,6 @@ export const messages = {
   "error.skill.frontmatterInvalid": "SKILL.md 프런트매터가 올바른 YAML이 아니에요.",
   "error.skill.descriptionLength": "SKILL.md에는 1자 이상 {limit}자 이하의 설명이 필요해요.",
   "error.skill.nameMismatch": 'SKILL.md에는 폴더 이름과 같은 "name: {slug}"가 필요해요.',
-  "error.skill.draftExpired": "선택한 스킬 패키지가 만료되었어요. 다시 선택해 주세요.",
   "error.skill.localHasNoVersion": "로컬 스킬에는 게시된 버전이 없어요.",
   "error.skill.publishLocalFirst": "이 에이전트를 게시하기 전에 로컬 스킬을 먼저 따로 게시해 주세요.",
   "error.skill.bundleMismatch": "다운로드한 스킬이 서명된 카탈로그 기록과 일치하지 않아요.",

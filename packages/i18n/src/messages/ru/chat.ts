@@ -664,7 +664,6 @@ export const messages = {
   "chat.suggestion.detailsNamed": "Открыть {name} в маркетплейсе",
   "chat.suggestion.dismissed": "Предложение «{name}» убрано.",
   "chat.suggestion.undo": "Вернуть",
-  "chat.suggestion.localOnly": "Подключите {name} в OpenBot на своём компьютере.",
   "chat.suggestion.unavailable": "Этот сервер не может подключить {name}.",
   "chat.suggestion.notAllowed": "Подключить {name} может только владелец сервера или администратор.",
   "chat.mcpSignIn.notNeeded": "{name} теперь работает без входа.",

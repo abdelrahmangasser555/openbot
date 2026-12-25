@@ -252,8 +252,6 @@ export const messages = {
   "conversation.tasks.panel.resize": "Redimensionar o painel do tópico",
   "conversation.tasks.section.needsYou": "Precisa de você",
   "conversation.tasks.section.waiting": "Em espera",
-  "conversation.tasks.section.unread": "Não lidos",
-  "conversation.tasks.section.read": "Lidos",
   "conversation.tasks.section.working": "Trabalhando",
   "conversation.tasks.showAll": { one: "Mostrar todas ({count})", other: "Mostrar todas ({count})" },
   "conversation.tasks.showLess": "Mostrar menos",

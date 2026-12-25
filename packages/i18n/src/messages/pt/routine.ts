@@ -177,7 +177,6 @@ export const messages = {
   "routine.card.timeZone": "Hora de {city}",
   "routine.card.saved": "Salvo",
   "routine.card.saveFailed": "Não foi possível salvar a agenda.",
-  "routine.card.deleted": "Esta rotina foi apagada.",
   "routine.card.created": "Criou a rotina",
   "routine.card.updated": "Atualizou a rotina",
   "routine.card.open": "Abrir a rotina {name}",
