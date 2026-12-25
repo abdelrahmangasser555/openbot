@@ -683,9 +683,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 .storage.openLocation({ agentId })
                 .catch((error) =>
                   actionToast.error(t("conversation.panels.openWorkspaceFailed"), {
-                    ...{
-                      description: errorMessage(error, t("conversation.panels.tryAgain")),
-                    },
+                    description: errorMessage(error, t("conversation.panels.tryAgain")),
                     report: { operation: "turn", source: "action", cause_code: classifyFailure(error) },
                   }),
                 )

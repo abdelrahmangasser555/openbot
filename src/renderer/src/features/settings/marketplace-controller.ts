@@ -1,4 +1,5 @@
-import { X_AGENT_LISTING_ID, X_EXTENSION_URL } from "@openbot/contracts/browser-extension-x";
+import { CHROME_EXTENSION_URL } from "@openbot/contracts/browser-extension";
+import { X_AGENT_LISTING_ID } from "@openbot/contracts/browser-extension-x";
 import type {
   AddedAgent,
   ClientAgentSummary,
@@ -751,10 +752,7 @@ export function createMarketplaceController(
       queueMicrotask(() => toast.dismiss(toastId));
       return true;
     };
-    async function removeFrom(
-      entries: readonly { agentId: string; modified: boolean }[],
-      afterEach: (agentId: string, removed: boolean) => void,
-    ) {
+    async function removeFrom(entries: readonly { agentId: string; modified: boolean; removal?: HeldRemoval }[]) {
       const failed: string[] = [];
       const reasons = new Set<string>();
       let lastCause: unknown;
@@ -789,7 +787,7 @@ export function createMarketplaceController(
           });
         }
         heldChangeSettled({ host, agentId: entry.agentId, skillId: skill.id, removed });
-        afterEach(entry.agentId, removed);
+        if (entry.removal) releaseRemoval(entry.removal);
       }
       if (counted) countSettling(skill.id, -1);
       if (failed.length > 0) reportSkillFailure(skillFailure(skill.name, failed, reasons, entries.length), lastCause);
@@ -797,19 +795,12 @@ export function createMarketplaceController(
     }
     async function commit() {
       if (!end()) return;
-      const waiting = held.filter((entry) => removalWaits(entry.removal));
-      await removeFrom(waiting, (agentId) => {
-        const entry = waiting.find((item) => item.agentId === agentId);
-        if (entry) releaseRemoval(entry.removal);
-      });
+      await removeFrom(held.filter((entry) => removalWaits(entry.removal)));
     }
     async function undo() {
       if (!end()) return;
       for (const entry of held) releaseRemoval(entry.removal);
-      const done = await removeFrom(
-        added.map((agentId) => ({ agentId, modified: false })),
-        () => undefined,
-      );
+      const done = await removeFrom(added.map((agentId) => ({ agentId, modified: false })));
       if (done && alive) setNotice(currentText().t("skill.marketplace.undone", { name: skill.name }));
     }
     const text = currentText();
@@ -1047,7 +1038,7 @@ export function createMarketplaceController(
               category: "productivity",
               status: xAgent() ? "connected" : "idle",
               agent: xAgent(),
-              extensionUrl: X_EXTENSION_URL,
+              extensionUrl: CHROME_EXTENSION_URL,
             } satisfies MarketplaceApp,
           ]
         : []),

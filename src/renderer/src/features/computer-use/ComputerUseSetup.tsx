@@ -29,13 +29,12 @@ import {
 import { useText } from "@openbot/ui/text";
 import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
-import { idleRestartTarget } from "../updates/updates-port";
 import { computerUsePort } from "./computer-use-port";
 
 export interface ComputerUseSetupProps {
   variant: "settings" | "compact";
   canChangeBrowserProfileAccess?: boolean;
-  onRestartWhenIdle?: (() => Promise<void>) | undefined;
+  onRestartWhenIdle: () => Promise<void>;
 }
 
 const PERMISSION_DETAILS: Record<
@@ -144,12 +143,7 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
     setRestarting(true);
     setRestartError(null);
     try {
-      if (props.onRestartWhenIdle) {
-        await props.onRestartWhenIdle();
-      } else {
-        const update = computerUsePort().update;
-        await update.restartWhenIdle(idleRestartTarget(await update.getStatus()));
-      }
+      await props.onRestartWhenIdle();
     } catch (cause) {
       if (!disposed) setRestartError(errorMessage(cause, t("update.idleRestart.requestFailed")));
     } finally {

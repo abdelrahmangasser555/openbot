@@ -18,30 +18,28 @@ import {
   ChannelPage,
   type ChannelState,
   type ChannelText,
+  channelOrchestrator,
   messagingChannelState,
 } from "./ChannelParts";
 import { type IntegrationPageSlots, Stepper, UNKNOWN_STATUS, WizardDialog, type WizardLink } from "./IntegrationLayout";
 import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
 
-export type TelegramIntegrationAgent = ChannelAgent;
-export type TelegramOrchestratorChoice = ChannelOrchestratorChoice;
-export type TelegramOrchestratorModels = ChannelOrchestratorModels;
 export type TelegramChatPlace = ConnectTelegramChatInput["place"];
 export type TelegramConnectResult = { link: string | null } | null;
 
 export interface TelegramIntegrationPanelProps extends IntegrationPageSlots, MessagingStatusProps {
-  agents: TelegramIntegrationAgent[];
+  agents: ChannelAgent[];
   connections: MessagingConnection[];
   busy: boolean;
-  models?: TelegramOrchestratorModels | undefined;
+  models?: ChannelOrchestratorModels | undefined;
   onConnectChat: (place: TelegramChatPlace) => Promise<TelegramConnectResult>;
   onOpenLink?: ((url: string) => void) | undefined;
   onDisconnectChat: (workspaceId: string) => void;
   onDisconnectAll: () => void;
   onReconnect: (workspaceId: string) => void;
   onSetEnabled: (workspaceId: string, enabled: boolean) => void;
-  onAddOrchestrator: (choice: TelegramOrchestratorChoice | null) => void;
+  onAddOrchestrator: (choice: ChannelOrchestratorChoice | null) => void;
   hostName?: string | undefined;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
@@ -96,24 +94,13 @@ function isGroupChat(connection: MessagingConnection): boolean {
   return connection.workspaceId.startsWith("-");
 }
 
-export function telegramOrchestrator<Agent extends { id: string }>(
-  connections: readonly MessagingConnection[],
-  agents: readonly Agent[],
-): Agent | null {
-  for (const connection of connections) {
-    const agent = agents.find((candidate) => candidate.id === connection.orchestratorAgentId);
-    if (agent) return agent;
-  }
-  return null;
-}
-
 export function telegramIntegrationState(
   connections: readonly MessagingConnection[],
   agents: readonly { id: string }[],
   loadError?: string | null,
 ): ChannelState {
   if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0, missingAgent: 0 };
-  return messagingChannelState(connections, telegramOrchestrator(connections, agents) ? 0 : connections.length, {
+  return messagingChannelState(connections, channelOrchestrator(connections, agents) ? 0 : connections.length, {
     attention: "connector.telegram.statusAttention",
     connected: "connector.telegram.statusConnected",
   });
@@ -123,7 +110,7 @@ type DialogStart = "chat" | "agent";
 
 export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
   const { t, format } = useText();
-  const orchestrator = () => telegramOrchestrator(props.connections, props.agents);
+  const orchestrator = () => channelOrchestrator(props.connections, props.agents);
   const addsAgent = untrack(() => props.setup === true && props.connections.length > 0 && orchestrator() === null);
   const linksChat = untrack(
     () =>
@@ -257,7 +244,7 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
   );
 }
 
-function orchestratorList(agent: TelegramIntegrationAgent | null): TelegramIntegrationAgent[] {
+function orchestratorList(agent: ChannelAgent | null): ChannelAgent[] {
   return agent ? [agent] : [];
 }
 
@@ -269,17 +256,17 @@ export function TelegramConnectDialog(props: {
   connections: readonly MessagingConnection[];
   agents: readonly { id: string }[];
   busy: boolean;
-  models?: TelegramOrchestratorModels | undefined;
+  models?: ChannelOrchestratorModels | undefined;
   onConnectChat: (place: TelegramChatPlace) => Promise<TelegramConnectResult>;
   onOpenLink?: ((url: string) => void) | undefined;
-  onAddOrchestrator: (choice: TelegramOrchestratorChoice | null) => void;
+  onAddOrchestrator: (choice: ChannelOrchestratorChoice | null) => void;
   onClose: () => void;
 }) {
   const { t } = useText();
   const [waiting, setWaiting] = createSignal(false);
   const [link, setLink] = createSignal<string | null>(null);
   const [expired, setExpired] = createSignal(false);
-  const [choice, setChoice] = createSignal<TelegramOrchestratorChoice | null>(null);
+  const [choice, setChoice] = createSignal<ChannelOrchestratorChoice | null>(null);
   const [before, setBefore] = createSignal<ReadonlySet<string>>(new Set());
   let attempt = 0;
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -304,7 +291,7 @@ export function TelegramConnectDialog(props: {
   const current = () => linked() ?? (props.start === "agent" ? (props.connections[0] ?? null) : null);
   const step = (): ConnectStep => {
     if (!current()) return 0;
-    return telegramOrchestrator(props.connections, props.agents) ? 2 : 1;
+    return channelOrchestrator(props.connections, props.agents) ? 2 : 1;
   };
   createEffect(step, (current) => {
     if (current !== 0) forgetLink();

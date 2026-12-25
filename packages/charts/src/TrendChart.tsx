@@ -43,7 +43,6 @@ import type {
   ChartForecast,
   ChartFrameProps,
   ChartMarker,
-  ChartProfitLoss,
   ChartReferenceArea,
   ChartReferenceLine,
   ChartRow,
@@ -98,7 +97,6 @@ export type TrendChartProps = ChartFrameProps &
   Readonly<{
     curve?: ChartCurve | undefined;
     band?: Readonly<{ lower: string; upper: string }> | undefined;
-    includeZero?: boolean;
     fadeEdges?: boolean;
     endMarker?: ChartEndMarker | undefined;
     brush?: boolean | undefined;
@@ -107,7 +105,8 @@ export type TrendChartProps = ChartFrameProps &
     markers?: readonly ChartMarker[] | undefined;
     forecast?: ChartForecast | undefined;
     trendLine?: ChartTrendLine | undefined;
-    profitLoss?: ChartProfitLoss | undefined;
+    profitLoss?: boolean | undefined;
+    syncId?: string | undefined;
   }>;
 
 type TrendPoint = Readonly<{ x: number; y: number | null }>;
@@ -165,14 +164,12 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatRowX = createRowTitle(props);
   const showValueAxis = () => props.valueAxis !== false;
-  const profitLoss = () => props.profitLoss !== undefined && props.profitLoss !== false;
-  const includeZero = () => profitLoss() || (props.includeZero ?? props.variant === "area");
+  const profitLoss = () => props.profitLoss === true;
+  const includeZero = () => profitLoss() || props.variant === "area";
   const hasBrush = () => props.brush === true && props.data.length > 2;
   const hasMarkers = () => (props.markers?.length ?? 0) > 0;
   const endMarkerKind = (): ChartEndMarker | undefined => props.endMarker ?? (props.forecast ? "dot" : undefined);
   const forecastLabel = () => props.forecast?.label ?? t("chart.forecast.label");
-  const toneLabels = (): Readonly<{ positiveLabel?: string; negativeLabel?: string }> =>
-    typeof props.profitLoss === "object" ? props.profitLoss : {};
   const toneColor = (color: string, value: number) =>
     profitLoss() ? (value < 0 ? NEGATIVE_COLOR : POSITIVE_COLOR) : color;
   const [toneFocus, setToneFocus] = createSignal<string | null>(null);
@@ -378,12 +375,12 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
       items: [
         {
           key: "positive",
-          label: toneLabels().positiveLabel ?? t("chart.profitLoss.positive"),
+          label: t("chart.profitLoss.positive"),
           color: POSITIVE_COLOR,
         },
         {
           key: "negative",
-          label: toneLabels().negativeLabel ?? t("chart.profitLoss.negative"),
+          label: t("chart.profitLoss.negative"),
           color: NEGATIVE_COLOR,
         },
       ],

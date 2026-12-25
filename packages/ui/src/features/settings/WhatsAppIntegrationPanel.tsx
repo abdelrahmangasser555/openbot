@@ -69,6 +69,7 @@ import {
   ChannelPage,
   type ChannelState,
   type ChannelText,
+  channelOrchestrator,
   messagingChannelState,
 } from "./ChannelParts";
 import {
@@ -83,11 +84,6 @@ import {
 import { LanguageSelect } from "./LanguageSelect";
 import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
-import { telegramOrchestrator } from "./TelegramIntegrationPanel";
-
-export type WhatsAppIntegrationAgent = ChannelAgent;
-export type WhatsAppOrchestratorChoice = ChannelOrchestratorChoice;
-export type WhatsAppOrchestratorModels = ChannelOrchestratorModels;
 
 export const WHATSAPP_LINK_IDLE: WhatsAppLinkState = {
   status: "idle",
@@ -98,13 +94,13 @@ export const WHATSAPP_LINK_IDLE: WhatsAppLinkState = {
 };
 
 export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots, MessagingStatusProps {
-  agents: WhatsAppIntegrationAgent[];
+  agents: ChannelAgent[];
   hostName?: string | undefined;
   connections: MessagingConnection[];
   accounts: WhatsAppAccount[];
   keepsOrchestrator?: boolean | undefined;
   busy: boolean;
-  models?: WhatsAppOrchestratorModels | undefined;
+  models?: ChannelOrchestratorModels | undefined;
   link: WhatsAppLinkState;
   onStartLink: (input: StartWhatsAppLinkInput) => void;
   onEndLink: () => void;
@@ -116,7 +112,7 @@ export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots, Mes
   onSetWorkingMessage: (workspaceId: string, workingMessage: boolean) => void;
   onSetStatusReactions: (workspaceId: string, statusReactions: boolean) => void;
   onSetFailureNotices: (workspaceId: string, failureNotices: Partial<WhatsAppFailureNotices>) => void;
-  onAddOrchestrator: (choice: WhatsAppOrchestratorChoice | null) => void;
+  onAddOrchestrator: (choice: ChannelOrchestratorChoice | null) => void;
   loadGroups: (workspaceId: string) => Promise<readonly WhatsAppGroup[]>;
   onAddSender: (workspaceId: string, sender: WhatsAppSender) => void;
   onRemoveSender: (workspaceId: string, senderId: string) => void;
@@ -214,15 +210,13 @@ function numberName(connection: MessagingConnection): string {
   return connection.workspaceName || phoneNumber(connection.workspaceId);
 }
 
-export const whatsappOrchestrator = telegramOrchestrator;
-
 export function whatsappIntegrationState(
   connections: readonly MessagingConnection[],
   agents: readonly { id: string }[],
   loadError?: string | null,
 ): ChannelState {
   if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0, missingAgent: 0 };
-  const state = messagingChannelState(connections, whatsappOrchestrator(connections, agents) ? 0 : connections.length, {
+  const state = messagingChannelState(connections, channelOrchestrator(connections, agents) ? 0 : connections.length, {
     attention: "connector.whatsapp.statusAttention",
     connected: "connector.whatsapp.statusConnected",
   });
@@ -239,7 +233,7 @@ type DialogStart = "number" | "agent";
 
 export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
   const { t, format } = useText();
-  const orchestrator = () => whatsappOrchestrator(props.connections, props.agents);
+  const orchestrator = () => channelOrchestrator(props.connections, props.agents);
   const addsAgent = untrack(() => props.setup === true && props.connections.length > 0 && orchestrator() === null);
   const [dialogOpen, setDialogOpen] = createSignal(addsAgent);
   const [dialogStart, setDialogStart] = createSignal<DialogStart>(addsAgent ? "agent" : "number");
@@ -554,7 +548,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
   );
 }
 
-function orchestratorList(agent: WhatsAppIntegrationAgent | null): WhatsAppIntegrationAgent[] {
+function orchestratorList(agent: ChannelAgent | null): ChannelAgent[] {
   return agent ? [agent] : [];
 }
 
@@ -1053,11 +1047,11 @@ export function WhatsAppLinkDialog(props: {
   connections: readonly MessagingConnection[];
   agents: readonly { id: string }[];
   busy: boolean;
-  models?: WhatsAppOrchestratorModels | undefined;
+  models?: ChannelOrchestratorModels | undefined;
   link: WhatsAppLinkState;
   host?: boolean | undefined;
   onStartLink: (input: StartWhatsAppLinkInput) => void;
-  onAddOrchestrator: (choice: WhatsAppOrchestratorChoice | null) => void;
+  onAddOrchestrator: (choice: ChannelOrchestratorChoice | null) => void;
   onClose: () => void;
 }) {
   const { t } = useText();
@@ -1068,7 +1062,7 @@ export function WhatsAppLinkDialog(props: {
     invalid: boolean;
     choosing: boolean;
   }>({ ownNumber: true, method: "qr", phone: "", invalid: false, choosing: true });
-  const [choice, setChoice] = createSignal<WhatsAppOrchestratorChoice | null>(null);
+  const [choice, setChoice] = createSignal<ChannelOrchestratorChoice | null>(null);
   createEffect(
     () => props.open,
     (open) => {
@@ -1106,7 +1100,7 @@ export function WhatsAppLinkDialog(props: {
   };
   const step = (): LinkStep => {
     if (props.start === "number" && phase() !== "linked") return 0;
-    return whatsappOrchestrator(props.connections, props.agents) ? 2 : 1;
+    return channelOrchestrator(props.connections, props.agents) ? 2 : 1;
   };
   const name = () => {
     const connection = current();

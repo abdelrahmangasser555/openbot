@@ -148,8 +148,6 @@ interface AgentSettingsPanelProps
   onOpenNotificationSettings?: ((trigger: HTMLElement) => void) | undefined;
 }
 
-export type { AgentSkillsMode };
-
 function profilesWithProxies(
   state: {
     profiles: readonly BrowserProfileSummary[] | undefined;

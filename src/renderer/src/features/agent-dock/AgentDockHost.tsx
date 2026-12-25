@@ -53,6 +53,7 @@ import { createEffect, createMemo, createSignal, Match, onCleanup, onSettled, Sh
 import { useShowAcpNotes } from "../../acp-notes-preference";
 import { toAgentMessages } from "../../app-message-projection";
 import { appPort } from "../../app-port";
+import { screenShortcut } from "../../global-shortcut-preference";
 import { chatLinkAddress } from "../../link-source-preference";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
@@ -91,7 +92,7 @@ import { useServerUsageLimitAsk } from "../conversation/server-usage-limit-ask";
 import { importPastedFiles } from "../conversation/stores/composer-actions";
 import { withQuestionContext } from "../conversation/stores/scroll-store";
 import { createTurnStreamHold, heldWhileWritten } from "../conversation/turn-stream-hold";
-import { openScreenAsk, screenAskAvailable } from "../screen-ask/screen-ask-preference";
+import { openScreenAsk } from "../screen-ask/screen-ask-preference";
 import { createServerResponseStyle } from "../servers/server-personality";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
@@ -915,7 +916,8 @@ function WindowAgentDock(props: { serverId: string }) {
   const channels = useChannels();
   const { openAppSettings } = useSettings();
   const dock = createServerDock(props.serverId, { readWhenHidden: false });
-  const ask = () => (screenAskAvailable() ? (agentId: string) => openScreenAsk(props.serverId, agentId) : undefined);
+  const ask = () =>
+    screenShortcut.available() ? (agentId: string) => openScreenAsk(props.serverId, agentId) : undefined;
   const media = useDesktopMediaApproval();
   const voice = createAgentDockVoice(() => props.serverId);
   const openTakeoverPage = useTakeoverPageOpener((agentId) => dock.mainTabOf(agentId));
@@ -989,7 +991,7 @@ function ScreenAgentDock(props: { serverId: string }) {
       edge: preference().edge,
       autoHide: autoHide(),
       edgeStrip: preference().edgeStrip,
-      canAskScreen: screenAskAvailable(),
+      canAskScreen: screenShortcut.available(),
       sizePercent: preference().sizePercent,
       offsets: preference().offsets.map((item) => ({ ...item })),
       seats: dock

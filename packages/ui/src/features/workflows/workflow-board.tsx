@@ -285,8 +285,7 @@ export interface WfnBoard {
   newest: (id: string) => WfnResult | undefined;
   picked: (id: string) => string | undefined;
   pick: (id: string, result: string) => void;
-  record: (id: string, value: string, run?: number) => void;
-  recordFailure: (id: string, message: string, run?: number) => void;
+  record: (id: string, value: string) => void;
   viewing: () => number | null;
   view: (run: number | null) => void;
   connected: (node: string, side: WfnPortSide, type: WfnPortType, branch?: string) => boolean;
@@ -859,10 +858,8 @@ export function createBoard(options: BoardOptions) {
     retry(result);
   };
 
-  const add = (id: string, value: string, run: number | undefined, failed: boolean) => {
+  const add = (id: string, value: string) => {
     const result: WfnResult = { id: crypto.randomUUID(), at: new Date().toISOString(), value };
-    if (run !== undefined) result.run = run;
-    if (failed) result.failed = true;
     setState((draft) => {
       draft.results[id] = [...(draft.results[id] ?? []), result];
       delete draft.picked[id];
@@ -1078,8 +1075,7 @@ export function createBoard(options: BoardOptions) {
         draft.picked[id] = { result, newest };
       });
     },
-    record: (id, value, run) => add(id, value, run, false),
-    recordFailure: (id, message, run) => add(id, message, run, true),
+    record: add,
     viewing: () => state.viewing,
     view: (run) =>
       setState((draft) => {
@@ -1738,7 +1734,6 @@ export function createBoard(options: BoardOptions) {
       });
     },
     disconnect,
-    disconnectAll,
     attach,
     cancelDraft,
     selectFrom,

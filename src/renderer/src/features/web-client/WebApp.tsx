@@ -73,7 +73,6 @@ import { createWebAppearancePreference } from "./web-appearance-preference";
 import { takeWebAppStart, WEB_APP_BILLING_PARAM, type WebAppStart } from "./web-billing";
 import { syncWebChatBackground } from "./web-chat-background";
 import { saveChatLinkForSignIn, takeChatLink } from "./web-chat-link";
-import type { WebRuntimeFactory } from "./web-client-context";
 import { extensionReturnUrl, forgetExtensionConnect, takeExtensionConnect } from "./web-extension-connect";
 import { deleteCachedWebHosts } from "./web-host-cache";
 import { takeHostingReturn } from "./web-hosted-servers";
@@ -227,15 +226,15 @@ function takeStartLink(): WebAppStart | null {
   return start;
 }
 
-export function WebApp(props: { createRuntime?: WebRuntimeFactory } = {}) {
+export function WebApp() {
   return (
     <WindowBackdropBubbles>
-      <WebAppContent {...props} />
+      <WebAppContent />
     </WindowBackdropBubbles>
   );
 }
 
-function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
+function WebAppContent() {
   const text = currentText();
   const [state, setState] = createStore<{
     account: CentralAuthUser | null;
@@ -436,14 +435,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     }
     return value;
   }
-  async function signInRequest(path: "email/start" | "email/verify", body: Parameters<typeof request>[1]) {
-    try {
-      return await request(path, body);
-    } catch (error) {
-      if (error instanceof SignInIssueShown) return null;
-      throw error;
-    }
-  }
   function accountFrom(value: unknown): CentralAuthUser {
     if (
       !isDynamicRecord(value) ||
@@ -634,11 +625,14 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   }
   async function verify(challengeId: string, code: string, referralCode?: string) {
     const firstTouch = readFirstTouch(() => window.localStorage, Date.now());
-    const value = await signInRequest("email/verify", {
+    const value = await request("email/verify", {
       challengeId,
       code,
       ...(firstTouch ? { firstTouch } : {}),
       ...(referralCode ? { referralCode } : {}),
+    }).catch((error: unknown) => {
+      if (error instanceof SignInIssueShown) return null;
+      throw error;
     });
     if (value === null) return;
     forgetReferralCode(() => window.localStorage);
@@ -790,7 +784,6 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         onSessionCheck={checkSession}
                         accountSessionEnded={() => sessionEnded}
                         onLogout={logout}
-                        createRuntime={props.createRuntime}
                         accountLive={startWebAccountLive}
                         agentTemplateId={agentTemplateId()}
                         onAgentTemplateClose={() => setAgentTemplateId(null)}

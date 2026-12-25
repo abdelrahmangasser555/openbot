@@ -5,7 +5,7 @@ import { createContext, createMemo, For, Match, type ParentProps, Show, Switch, 
 import { numericCell, useChartFormat } from "./chart-format";
 import { labelWidth, xCell } from "./chart-scales";
 import type { SeriesState } from "./chart-series";
-import type { ChartFrameProps, ChartRow, ChartSeries, ChartValueFormat } from "./chart-types";
+import type { ChartFrameProps, ChartRow, ChartSeries } from "./chart-types";
 import "./charts.css";
 
 const PALETTE_SIZE = 8;
@@ -279,13 +279,12 @@ export function ChartTableFallback(props: ParentProps) {
 }
 
 export type ChartDataTableProps = ChartFrameProps & {
-  columnFormats?: Readonly<Record<string, ChartValueFormat>>;
   rowNote?: (index: number) => string | undefined;
 };
 
 export function ChartDataTable(props: ChartDataTableProps) {
   const { formatValue: defaultFormatValue } = useChartFormat();
-  const formatFor = (key: string) => props.columnFormats?.[key] ?? props.formatValue ?? defaultFormatValue;
+  const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatX = createRowTitle(props);
   const rowTitle = (row: ChartFrameProps["data"][number], index: number) => {
     const note = props.rowNote?.(index);
@@ -294,7 +293,7 @@ export function ChartDataTable(props: ChartDataTableProps) {
   };
   const cell = (row: ChartFrameProps["data"][number], key: string) => {
     const value = numericCell(row[key]);
-    return value === null ? "" : formatFor(key)(value);
+    return value === null ? "" : formatValue(value);
   };
   return (
     <ChartTableFallback>

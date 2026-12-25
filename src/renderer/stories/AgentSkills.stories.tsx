@@ -3,6 +3,7 @@ import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import AgentSettingsPanel from "../src/features/conversation/AgentSettingsPanel";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 import {
   STORY_AGENT,
   STORY_AGENT_STATUS,
@@ -10,9 +11,6 @@ import {
   STORY_MODELS,
   storyRuntimeSettings,
 } from "./fixtures";
-import { createMockOpenBot } from "./mock-openbot";
-
-const storyAgent = STORY_AGENT;
 
 function AgentSkillsStory(props: {
   skills: InstalledSkill[];
@@ -34,8 +32,8 @@ function AgentSkillsStory(props: {
         onCreateSkill={fn()}
         onTrySkill={fn()}
         onOpenUsage={fn()}
-        agent={storyAgent}
-        runtimeSettings={storyRuntimeSettings(storyAgent)}
+        agent={STORY_AGENT}
+        runtimeSettings={storyRuntimeSettings(STORY_AGENT)}
         agentStatus={STORY_AGENT_STATUS}
         modelOptions={STORY_MODELS}
         working={false}
@@ -62,19 +60,6 @@ function AgentSkillsStory(props: {
 const meta = {
   title: "Settings/Agent Skills",
   component: AgentSettingsPanel,
-  args: {
-    agent: storyAgent,
-    runtimeSettings: storyRuntimeSettings(storyAgent),
-    agentStatus: STORY_AGENT_STATUS,
-    modelOptions: STORY_MODELS,
-    working: false,
-    maxWidth: () => 640,
-    onClose: fn(),
-    onWidthChange: fn(),
-    onUpdateAgent: fn(async () => undefined),
-    onUpdateRuntimeSettings: fn(async () => true),
-    onSetAgentAvatar: fn(async () => undefined),
-  },
   parameters: { layout: "fullscreen", a11y: { test: "error" } },
 } satisfies Meta<typeof AgentSettingsPanel>;
 

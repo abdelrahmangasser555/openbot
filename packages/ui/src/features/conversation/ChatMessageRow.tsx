@@ -52,7 +52,6 @@ export interface ChatMessageRowProps {
   pinned?: boolean | undefined;
   stillWorking?: boolean | undefined;
   reactions?: readonly ConversationReaction[] | undefined;
-  reactionOverflowCount?: number | undefined;
   onRemoveReaction?: (() => void) | undefined;
   actions?: JSX.Element;
   menu?: (() => JSX.Element) | undefined;
@@ -62,7 +61,6 @@ export interface ChatMessageRowProps {
   actionsBeside?: boolean | undefined;
   actionRow?: boolean | undefined;
   actionTime?: boolean | undefined;
-  class?: string | undefined;
   "data-chat-search-message"?: string | undefined;
   onSelectAgent: (agentId: string) => void;
   onOpenLink: (url: string) => void;
@@ -154,7 +152,6 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
       "message-entry-with-author": props.showAuthor === true && !person(),
       "message-entry-actions-beside": beside(),
     },
-    props.class,
   ];
   const onSelection = (event: MouseEvent) => {
     const selection = window.getSelection();
@@ -250,7 +247,6 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
           ref={reactionGroup}
           class="message-reaction-anchor"
           align={person() ? "start" : "end"}
-          overflowCount={props.reactionOverflowCount}
           role="group"
           aria-label={t("chat.row.reactions", {
             emoji: (props.reactions ?? []).map((reaction) => reaction.emoji).join(", "),

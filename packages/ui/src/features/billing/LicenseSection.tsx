@@ -78,8 +78,6 @@ export interface LicenseSectionProps {
   billingDetails?: BillingDetailsCalls | undefined;
 }
 
-export { formatMinorMoney } from "./money";
-
 export function licenseMinimumUsers(state: LicenseState): number {
   return Math.min(LICENSE_MAX_USERS, Math.max(LICENSE_INCLUDED_USERS, state.used));
 }

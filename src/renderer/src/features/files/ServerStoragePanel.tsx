@@ -189,15 +189,7 @@ export function ServerStoragePanel(
           when={retention.state.policy}
           fallback={<Show when={retention.state.loadFailed}>{<RetentionLoadError />}</Show>}
         >
-          {(policy) => (
-            <RetentionSection
-              policy={policy()}
-              onPreview={retention.preview}
-              onSave={async (next) => {
-                await retention.save(next);
-              }}
-            />
-          )}
+          {(policy) => <RetentionSection policy={policy()} onPreview={retention.preview} onSave={retention.save} />}
         </Show>
       }
       machine={

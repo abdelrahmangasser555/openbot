@@ -626,10 +626,6 @@
   border-radius: var(--openbot-radius-pill);
 }
 
-.message-reaction-anchor .ui-bubble-reaction-overflow {
-  padding-inline-end: 6px;
-}
-
 .message-reaction-pill:hover {
   background: var(--openbot-hover);
 }

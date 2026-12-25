@@ -60,15 +60,9 @@ import {
 } from "./IntegrationLayout";
 import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 
-export type SlackIntegrationAgent = ChannelAgent;
-
 export type WorkspaceConnectResult = "connected" | "alreadyConnected" | "failed" | "notOpened";
 
 const CONNECT_LIMIT_MS = 10 * 60_000;
-
-export type SlackOrchestratorChoice = ChannelOrchestratorChoice;
-
-export type SlackOrchestratorModels = ChannelOrchestratorModels;
 
 export interface DiscordAccessControl {
   allowed: (workspaceId: string) => readonly MessagingRole[] | null;
@@ -79,17 +73,17 @@ export interface DiscordAccessControl {
 
 export interface SlackIntegrationPanelProps extends IntegrationPageSlots, MessagingStatusProps {
   platform?: WorkspacePlatform | undefined;
-  agents: SlackIntegrationAgent[];
+  agents: ChannelAgent[];
   connections: MessagingConnection[];
   busy: boolean;
-  models?: SlackOrchestratorModels | undefined;
+  models?: ChannelOrchestratorModels | undefined;
   onConnectWorkspace: () => Promise<WorkspaceConnectResult>;
   onFinishLink?: ((link: string) => Promise<boolean>) | undefined;
   onDisconnectWorkspace: (workspaceId: string) => void;
   onDisconnectAll: () => void;
   onReconnect: (workspaceId: string) => void;
   onSetEnabled: (workspaceId: string, enabled: boolean) => void;
-  onAddOrchestrator: (workspaceId: string, choice: SlackOrchestratorChoice | null) => void;
+  onAddOrchestrator: (workspaceId: string, choice: ChannelOrchestratorChoice | null) => void;
   hostName?: string | undefined;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
@@ -730,17 +724,17 @@ export function SlackConnectDialog(props: {
   connection: MessagingConnection | null;
   agents: readonly { id: string }[];
   busy: boolean;
-  models?: SlackOrchestratorModels | undefined;
+  models?: ChannelOrchestratorModels | undefined;
   onConnectWorkspace: () => Promise<WorkspaceConnectResult>;
   onFinishLink?: ((link: string) => Promise<boolean>) | undefined;
-  onAddOrchestrator: (workspaceId: string, choice: SlackOrchestratorChoice | null) => void;
+  onAddOrchestrator: (workspaceId: string, choice: ChannelOrchestratorChoice | null) => void;
   onClose: () => void;
 }) {
   const { t } = useText();
   const text = () => messagingPlatformText(props.platform);
   const [waiting, setWaiting] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
-  const [choice, setChoice] = createSignal<SlackOrchestratorChoice | null>(null);
+  const [choice, setChoice] = createSignal<ChannelOrchestratorChoice | null>(null);
   let attempt = 0;
   let limit: ReturnType<typeof setTimeout> | undefined;
   const endAttempt = () => {

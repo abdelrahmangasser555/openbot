@@ -64,7 +64,6 @@ export function GoogleAppsStopChatCard(props: GoogleAppsStopChatCardProps) {
   const thisMonth = () => props.marker.timestamp.slice(0, 7) === googleAppsMonth(new Date());
   const shown = () =>
     props.latest && thisMonth() && phase() !== "resolved" && !googleAppsStopDismissed(props.messageId);
-  const limitCredits = () => usage()?.limitCredits;
   const usageServerId = () => {
     const serverId = server()?.id;
     return shown() && admin() && props.marker.stop === "limit" ? serverId : undefined;
@@ -102,7 +101,7 @@ export function GoogleAppsStopChatCard(props: GoogleAppsStopChatCardProps) {
         admin={admin()}
         phase={phase() === "thanks" ? "thanks" : "stopped"}
         freeCalls={usage()?.freeCalls ?? GOOGLE_APPS_FREE_CALLS}
-        limitCredits={limitCredits()}
+        limitCredits={usage()?.limitCredits}
         balance={admin() ? balance() : undefined}
         onClose={() => dismissGoogleAppsStop(props.messageId)}
         onBuy={buy()}

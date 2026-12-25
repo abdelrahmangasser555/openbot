@@ -229,13 +229,13 @@ export const CompactingNotice: Story = {
         <Row label="Running — the estimate climbs over the agent's last 20 s duration">
           <Composer
             usage={COMPACTING}
-            notice={<ComposerCompactionNotice startedAt={startedAt} expectedMs={20_000} />}
+            notice={<ComposerCompactionNotice startedAt={startedAt} status="running" expectedMs={20_000} />}
           />
         </Row>
         <Row label="Slower than twice the last run — it shows the elapsed time">
           <Composer
             usage={COMPACTING}
-            notice={<ComposerCompactionNotice startedAt={startedAt - 60_000} expectedMs={20_000} />}
+            notice={<ComposerCompactionNotice startedAt={startedAt - 60_000} status="running" expectedMs={20_000} />}
           />
         </Row>
         <Row label="Done — the provider reported the end">

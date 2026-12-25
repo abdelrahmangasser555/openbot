@@ -235,7 +235,6 @@ function draftOf(kind: VaultItemKind, item: VaultItemSummary | null): Draft {
           expiry: vaultExpiryText(item.expMonth, item.expYear),
           securityCode: "",
           billingContactId: item.billingContactId ?? "",
-          // The item can come from a store, and IPC cannot clone a store proxy, so the list is copied.
           fillSites: [...item.fillSites],
           autoPay: item.limit !== undefined,
           limit: vaultCardLimitDraft(item.limit),
@@ -746,7 +745,6 @@ export function VaultPanel(props: VaultPanelProps) {
                     <ItemGroup class="settings-modal-card" surface="subtle" aria-label={t("vault.near.tab")}>
                       <VaultNearWalletRow
                         status={near().status}
-                        agents={near().agents}
                         actions={near().actions}
                         onOpen={() => setNearPage(true)}
                       />
@@ -1333,7 +1331,7 @@ function ItemDialog(props: {
                 onChange={(password) => set(login(), { password })}
               />
             </Field>
-            <Show when={props.twoStep && !props.fromChat}>
+            <Show when={props.twoStep}>
               <TwoStepRow
                 on={twoStepOn(login())}
                 code={twoStepCode()}
@@ -1422,7 +1420,7 @@ function ItemDialog(props: {
                 </NativeSelect>
               </Field>
             </Show>
-            <Show when={props.cardLimits && !props.fromChat}>
+            <Show when={props.cardLimits}>
               <div class="vault-wide">
                 <SwitchField
                   checked={card().autoPay}

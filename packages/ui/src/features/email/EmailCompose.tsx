@@ -469,11 +469,8 @@ export function Composer(props: {
             const newer = current();
             const cc = restoredDraftList(draft.cc, newer.cc, (address) => address.toLowerCase());
             const bcc = restoredDraftList(draft.bcc, newer.bcc, (address) => address.toLowerCase());
-            if (newer.to.length === 0) setTo(recipientValue(draft.to));
             applyBcc(recipientValue(bcc));
             applyCc(recipientValue(cc));
-            changed({});
-            if (newer.subject === "") setSubject(draft.subject);
             const blank = isBlank();
             setText(blank ? draft.text : restoredDraftText(draft.text, newer.text));
             if (blank) setTemplate(draft.template);

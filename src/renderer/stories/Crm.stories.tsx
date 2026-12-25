@@ -5,9 +5,9 @@ import { CrmScreen } from "../src/features/crm/CrmScreen";
 import { desktopCrmHost } from "../src/features/crm/crm-port";
 import { PlatformProvider } from "../src/platform";
 import type { MockCrmSeed } from "../src/preview/mock-crm";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 import { crmDemoSeed } from "./crm-fixtures";
 import { requireFixture, STORY_AGENTS } from "./fixtures";
-import { createMockOpenBot } from "./mock-openbot";
 
 const CRM_AGENTS: AgentProfile[] = ["chief", "research", "sales"].map((id) =>
   requireFixture(

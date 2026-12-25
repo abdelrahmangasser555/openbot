@@ -176,7 +176,7 @@ function CaseCard(props: { name: Case; onClose: () => void }): JSX.Element {
     case "Usage limit":
       return <ComposerUsageLimitNotice provider="codex" resetsAt={USAGE_RESETS_AT} onDismiss={props.onClose} />;
     case "Compaction":
-      return <ComposerCompactionNotice startedAt={Date.now()} expectedMs={600_000} />;
+      return <ComposerCompactionNotice startedAt={Date.now()} status="running" expectedMs={600_000} />;
     case "Open waits":
       return <OpenWaits items={WAITS} onCancel={props.onClose} />;
   }

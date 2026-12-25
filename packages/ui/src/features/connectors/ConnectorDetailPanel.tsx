@@ -7,7 +7,7 @@ import {
   type BitwardenConnectorPanelProps,
   bitwardenStatus,
 } from "../settings/BitwardenConnectorPanel";
-import { channelRowKind, pausedChannelState } from "../settings/ChannelParts";
+import { channelOrchestrator, channelRowKind, pausedChannelState } from "../settings/ChannelParts";
 import { GITHUB_STATUS, GitHubConnectorPanel, type GitHubConnectorPanelProps } from "../settings/GitHubConnectorPanel";
 import {
   type IntegrationAgent,
@@ -37,7 +37,6 @@ import {
   TelegramIntegrationPanel,
   type TelegramIntegrationPanelProps,
   telegramIntegrationState,
-  telegramOrchestrator,
 } from "../settings/TelegramIntegrationPanel";
 import {
   WhatsAppConnectorPanel,
@@ -45,11 +44,7 @@ import {
   whatsappAgentAnswerers,
   whatsappAgentState,
 } from "../settings/WhatsAppAgentPanel";
-import {
-  whatsappIntegrationState,
-  whatsappOrchestrator,
-  whatsappReconnecting,
-} from "../settings/WhatsAppIntegrationPanel";
+import { whatsappIntegrationState, whatsappReconnecting } from "../settings/WhatsAppIntegrationPanel";
 
 export type ConnectorDetail =
   | { id: "github"; props: GitHubConnectorPanelProps }
@@ -62,13 +57,12 @@ export type ConnectorDetail =
 
 export interface ConnectorSummary {
   status: IntegrationStatus;
-  statusLabel: string;
   summary: string;
   agents?: IntegrationAgent[] | undefined;
 }
 
 function unknownSummary(t: TextValue["t"]): ConnectorSummary {
-  return { status: UNKNOWN_STATUS.status, statusLabel: t(UNKNOWN_STATUS.label), summary: t("connector.readFailed") };
+  return { status: UNKNOWN_STATUS.status, summary: t("connector.readFailed") };
 }
 
 export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): ConnectorSummary {
@@ -79,7 +73,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       const host = detail.props.hostName;
       return {
         status: header.status,
-        statusLabel: t(header.label),
         summary:
           status.state === "connected"
             ? `@${status.login ?? ""}`
@@ -97,7 +90,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       const host = detail.props.hostName;
       return {
         status: header.status,
-        statusLabel: t(header.label),
         summary:
           status.state === "connected" && status.loginCount !== null
             ? t("connector.onePassword.loginCount", { count: status.loginCount })
@@ -112,7 +104,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       const host = detail.props.hostName;
       return {
         status: header.status,
-        statusLabel: t(header.label),
         summary: host ? t("connector.bitwarden.descriptionHost", { host }) : t("connector.bitwarden.description"),
       };
     }
@@ -123,7 +114,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       const host = detail.props.hostName;
       return {
         status: header.status,
-        statusLabel: t(header.label),
         summary:
           header.status === "attention"
             ? t("connector.protonPass.expiredTitle")
@@ -144,7 +134,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
         const orchestrators = connections.flatMap((connection) => slackOrchestrator(connection, agents) ?? []);
         return {
           status: state.status,
-          statusLabel: t(state.label),
           summary:
             state.attention > 0
               ? t(text.attentionTitle, { count: state.attention })
@@ -161,7 +150,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       const workspace = connection?.workspaceName;
       return {
         status: state.status,
-        statusLabel: t(state.label),
         summary:
           state.attention > 0
             ? t(text.attentionTitle, { count: state.attention })
@@ -177,11 +165,10 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       if (messagingStateUnknown(detail.props)) return unknownSummary(t);
       const { connections, agents } = detail.props;
       const state = telegramIntegrationState(connections, agents);
-      const orchestrator = telegramOrchestrator(connections, agents);
+      const orchestrator = channelOrchestrator(connections, agents);
       const count = connections.length;
       return {
         status: state.status,
-        statusLabel: t(state.label),
         summary:
           state.attention > 0
             ? t("connector.telegram.attentionTitle", { count: state.attention })
@@ -201,7 +188,6 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
         const count = setup.connections.length;
         return {
           status: state.status,
-          statusLabel: t(state.label),
           summary:
             state.attention > 0
               ? t("connector.whatsappAgent.attentionTitle", { count: state.attention })
@@ -214,11 +200,10 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
       if (messagingStateUnknown(detail.props)) return unknownSummary(t);
       const { connections, agents } = detail.props;
       const state = whatsappIntegrationState(connections, agents);
-      const orchestrator = whatsappOrchestrator(connections, agents);
+      const orchestrator = channelOrchestrator(connections, agents);
       const count = connections.length;
       return {
         status: state.status,
-        statusLabel: t(state.label),
         summary:
           state.attention > 0
             ? t("connector.whatsapp.attentionTitle", { count: state.attention })
@@ -244,7 +229,7 @@ export function connectorNeedsAgent(detail: ConnectorDetail): boolean {
     }
     case "telegram": {
       const { connections, agents } = detail.props;
-      return connectionsWork(connections) && telegramOrchestrator(connections, agents) === null;
+      return connectionsWork(connections) && channelOrchestrator(connections, agents) === null;
     }
     case "whatsapp": {
       const { agentSetup, connections, agents } = detail.props;
@@ -252,7 +237,7 @@ export function connectorNeedsAgent(detail: ConnectorDetail): boolean {
       return (
         connectionsWork(connections) &&
         !whatsappReconnecting(connections) &&
-        whatsappOrchestrator(connections, agents) === null
+        channelOrchestrator(connections, agents) === null
       );
     }
     default:

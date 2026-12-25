@@ -50,7 +50,6 @@ export interface MockTeamOptions {
   invites?: TeamInviteSummary[];
   sessions?: TeamSessionSummary[];
   remoteDesktopSessions?: RemoteDesktopSession[];
-  ownerTransfers?: Record<string, OwnerTransfer>;
 }
 
 const OWNER_TRANSFER_LIFETIME_MS = 7 * 24 * 60 * 60_000;
@@ -62,14 +61,14 @@ export function createMockTeam(
   readAgents: () => ClientAgentSummary[],
 ) {
   let servers = clone(options.servers ?? STORY_SERVERS);
-  let presence = clone(options.presence ?? STORY_PRESENCE);
+  const presence = clone(options.presence ?? STORY_PRESENCE);
   let directThreads = clone(options.directThreads ?? STORY_DIRECT_THREADS);
   const directSnapshots = clone(options.directSnapshots ?? STORY_DIRECT_SNAPSHOTS);
   let hostStatus = clone(options.hostStatus ?? STORY_HOST_STATUS);
   let teamMembers = clone(options.teamMembers ?? STORY_TEAM_MEMBERS);
   let invites = clone(options.invites ?? STORY_INVITES);
   let sessions = clone(options.sessions ?? STORY_SESSIONS);
-  const ownerTransfers = new Map(Object.entries(clone(options.ownerTransfers ?? {})));
+  const ownerTransfers = new Map<string, OwnerTransfer>();
   let remoteControlPolicy: RemoteControlPolicy = { ...DEFAULT_REMOTE_CONTROL_POLICY };
   let remoteDesktopSessions = clone(options.remoteDesktopSessions ?? [STORY_REMOTE_DESKTOP_SESSION]);
   let directMessageCounter = 10;
@@ -81,11 +80,6 @@ export function createMockTeam(
   const hostListeners = new Set<Listener<HostStatus>>();
   const remoteDesktopListeners = new Set<Listener<RemoteDesktopSession[]>>();
   const latestDirectConversationListeners = new Set<Listener<string>>();
-  function emitPresence(snapshot: TeamPresenceSnapshot): void {
-    presence = clone(snapshot);
-    emit(presenceListeners, snapshot);
-  }
-
   function emitDirectMessage(event: DirectMessageRealtimeEvent): void {
     emit(directMessageListeners, event);
   }
@@ -118,10 +112,6 @@ export function createMockTeam(
     snapshot.revision += 1;
     directSnapshots[memberId] = snapshot;
     return readDirectConversationSnapshot(memberId);
-  }
-
-  function emitInvite(inviteUrl: string): void {
-    emit(inviteListeners, inviteUrl);
   }
 
   function emitHostStatus(status: HostStatus): void {
@@ -566,13 +556,9 @@ export function createMockTeam(
     activeServerId: () => servers.find((server) => server.active)?.id ?? "local",
     host,
     remoteDesktop,
-    emitPresence,
     emitDirectMessage,
     emitDirectTyping,
-    emitInvite,
-    emitHostStatus,
     setServerAppearance,
-    emitRemoteDesktopSessions,
     readDirectConversationSnapshot,
     updateDirectConversationSnapshot,
     onLatestDirectConversationOpened: (listener: Listener<string>) => {

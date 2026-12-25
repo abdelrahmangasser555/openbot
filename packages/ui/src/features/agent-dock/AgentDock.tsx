@@ -1690,7 +1690,10 @@ export function AgentDock(props: AgentDockProps) {
                     onOpenTakeover={(takeover) => {
                       closeChat(false);
                       const openTakeover = props.answers?.openTakeover;
-                      if (openTakeover) openTakeover(takeover);
+                      if (openTakeover)
+                        void Promise.resolve(openTakeover(takeover)).catch((error) =>
+                          showError(id, errorMessage(error, t("prompt.browser.openFailed"))),
+                        );
                       else props.onOpenInMain(refOfKey(id));
                     }}
                     onAskScreen={askScreenFor(id)}

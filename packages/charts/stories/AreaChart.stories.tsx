@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { AreaChart } from "../src/AreaChart";
+import { TrendChart } from "../src/TrendChart";
 import { ChartFrame } from "./ChartFrame";
 import { dailyUsage, quarterlyMargin, weeklyRevenue } from "./sample-data";
 import { forecastFrom, tokenForecast, weeklyNet } from "./trend-data";
@@ -8,7 +8,7 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
 
 const meta = {
   title: "Charts/Area",
-  component: AreaChart,
+  component: TrendChart,
   decorators: [(Story) => <ChartFrame>{<Story />}</ChartFrame>],
   argTypes: {
     data: { control: false },
@@ -16,6 +16,7 @@ const meta = {
     formatX: { control: false },
   },
   args: {
+    variant: "area",
     title: "Weekly revenue",
     data: weeklyRevenue,
     x: "week",
@@ -23,7 +24,7 @@ const meta = {
     series: [{ key: "revenue", label: "Revenue" }],
     formatValue: (value: number) => usd.format(value),
   },
-} satisfies Meta<typeof AreaChart>;
+} satisfies Meta<typeof TrendChart>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -85,7 +86,7 @@ export const ProfitLoss: Story = {
     xLabel: "Week",
     series: [{ key: "net", label: "Net credits" }],
     formatValue: (value: number) => `${value.toLocaleString("en-US")} credits`,
-    profitLoss: { positiveLabel: "Earned", negativeLabel: "Spent" },
+    profitLoss: true,
   },
 };
 

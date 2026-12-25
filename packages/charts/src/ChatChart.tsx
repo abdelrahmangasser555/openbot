@@ -8,7 +8,7 @@ import {
 import type { AppFormat } from "@openbot/i18n";
 import { useText } from "@openbot/ui/text";
 import { createMemo, Match, Switch } from "solid-js";
-import { BarChart, type BarInterval } from "./BarChart";
+import { BarChart } from "./BarChart";
 import { CandlestickChart } from "./CandlestickChart";
 import { ComposedChart, type ComposedSeries } from "./ComposedChart";
 import { useChartFormat } from "./chart-format";
@@ -29,6 +29,7 @@ import { Gauge } from "./Gauge";
 import type { GanttTask } from "./gantt-rows";
 import type { GanttScale } from "./gantt-time";
 import { HeatmapChart } from "./HeatmapChart";
+import type { BarInterval } from "./interval-bars";
 import { PieChart } from "./PieChart";
 import { RadarChart } from "./RadarChart";
 import { RadialBarChart } from "./RadialBarChart";
@@ -475,7 +476,7 @@ function ChartDrawing(props: ChatChartProps) {
           low={columnKey(3)}
           close={columnKey(4)}
           {...(props.spec.columns.length > 5 ? { volume: columnKey(5) } : {})}
-          {...(props.fit ? { ...fullSize(props.fit), legend: false } : {})}
+          {...fullSize(props.fit)}
           formatValue={format()}
         />
       </Match>

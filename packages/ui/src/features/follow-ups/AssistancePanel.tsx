@@ -537,7 +537,6 @@ function LimitInput(props: { account?: boolean; spent: number; value: string; on
     return format.number(value / 100, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
   const describedBy = () => (invalid() ? id : undefined);
-  const invalidAttribute = (): "true" | "false" => (invalid() ? "true" : "false");
   return (
     <Item class="settings-modal-row">
       <ItemContent>
@@ -560,7 +559,7 @@ function LimitInput(props: { account?: boolean; spent: number; value: string; on
           size="sm"
           inputmode="decimal"
           placeholder={t("followUps.noLimit")}
-          aria-invalid={invalidAttribute()}
+          aria-invalid={aria(invalid())}
           aria-describedby={describedBy()}
           value={dollars()}
           onValueChange={(value) => {

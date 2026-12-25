@@ -50,21 +50,14 @@ export type SparklineProps = Readonly<{
   variant?: SparklineVariant;
   color?: string;
   height?: number;
-  width?: number;
   curve?: ChartCurve;
-  strokeWidth?: number;
   endDot?: boolean;
   dot?: boolean;
   crosshair?: SparklineCrosshair;
-  highlight?: boolean;
   hoverValue?: boolean;
   interactive?: boolean;
-  min?: number;
-  max?: number;
-  includeZero?: boolean;
   animate?: boolean;
   syncId?: string;
-  hoverIndex?: number | null;
   onHoverChange?: (index: number | null) => void;
   formatValue?: ChartValueFormat;
   formatX?: ChartXFormat;
@@ -82,11 +75,9 @@ export function Sparkline(props: SparklineProps) {
   const height = () => size().height || props.height || DEFAULT_HEIGHT;
   const interactive = () => props.interactive !== false && props.data.length > 1;
   const padding = () => sparklinePadding(isBar() ? BAR_PADDING : LINE_PADDING);
-  const strokeWidth = () => props.strokeWidth ?? STROKE_WIDTH;
   const label = () => props.label ?? props.title;
   const color = () => seriesColor({ key: props.value, label: label(), color: props.color }, 0);
   const animated = () => props.animate !== false;
-  const highlights = () => !isBar() && props.highlight !== false;
   const crosshair = () => props.crosshair ?? "dashed";
   const { formatValue: defaultFormatValue } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
@@ -100,11 +91,7 @@ export function Sparkline(props: SparklineProps) {
       height: height(),
       padding: padding(),
       kind: kind(),
-      domain: sparklineDomain(values(), {
-        min: props.min,
-        max: props.max,
-        includeZero: props.includeZero ?? isBar(),
-      }),
+      domain: sparklineDomain(values(), isBar()),
     }),
   );
   const layout = createMorph({
@@ -128,10 +115,7 @@ export function Sparkline(props: SparklineProps) {
     lazy: true,
   });
   const followed = createChartSync(() => props.syncId, rowKeys, ownIndex);
-  const activeIndex = () => {
-    if (props.hoverIndex !== undefined) return props.hoverIndex;
-    return ownIndex() ?? followed();
-  };
+  const activeIndex = () => ownIndex() ?? followed();
 
   const active = createMemo(() => {
     const index = activeIndex();
@@ -168,8 +152,7 @@ export function Sparkline(props: SparklineProps) {
   });
   const inactiveOpacity = () => {
     if (!isActive()) return 1;
-    if (isBar()) return BAR_INACTIVE_OPACITY;
-    return highlights() ? LINE_INACTIVE_OPACITY : 1;
+    return isBar() ? BAR_INACTIVE_OPACITY : LINE_INACTIVE_OPACITY;
   };
 
   const ready = () => size().width > 0 && size().height > 0;
@@ -285,9 +268,8 @@ export function Sparkline(props: SparklineProps) {
         ref={measure}
         class={["openbot-chart-plot", "openbot-chart-sparkline-plot", { "is-static": !interactive() }]}
         style={{
-          width: props.width === undefined ? "100%" : `${props.width}px`,
+          width: "100%",
           height: `${props.height ?? DEFAULT_HEIGHT}px`,
-          "--chart-sparkline-color": color(),
           "--chart-sparkline-inactive": String(inactiveOpacity()),
         }}
         {...(interactive() ? slider : { role: "img", "aria-label": props.title })}
@@ -308,14 +290,9 @@ export function Sparkline(props: SparklineProps) {
                   <stop offset="1" stop-color="var(--chart-crosshair)" stop-opacity="0" />
                 </linearGradient>
               </Show>
-              <Show when={highlights() && shown()}>
+              <Show when={!isBar() && shown()}>
                 <clipPath id={`${id}-highlight`}>
-                  <rect
-                    x={segmentX()}
-                    y={-strokeWidth()}
-                    width={segmentWidth()}
-                    height={height() + strokeWidth() * 2}
-                  />
+                  <rect x={segmentX()} y={-STROKE_WIDTH} width={segmentWidth()} height={height() + STROKE_WIDTH * 2} />
                 </clipPath>
               </Show>
             </defs>
@@ -337,10 +314,10 @@ export function Sparkline(props: SparklineProps) {
                   d={paths().line}
                   pathLength={1}
                   stroke={color()}
-                  stroke-width={strokeWidth()}
+                  stroke-width={STROKE_WIDTH}
                 />
               </g>
-              <Show when={highlights() && shown()}>
+              <Show when={shown()}>
                 <path
                   class={[
                     "openbot-chart-sparkline-line",
@@ -349,7 +326,7 @@ export function Sparkline(props: SparklineProps) {
                   ]}
                   d={paths().line}
                   stroke={color()}
-                  stroke-width={strokeWidth()}
+                  stroke-width={STROKE_WIDTH}
                   clip-path={`url(#${id}-highlight)`}
                 />
               </Show>

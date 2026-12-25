@@ -2,8 +2,8 @@ import { onSettled } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import BrowserPreviewSidebar from "../src/features/conversation/BrowserPreviewSidebar";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 import browserPreviewUrl from "./assets/browser-takeover-preview.svg";
-import { createMockOpenBot } from "./mock-openbot";
 
 const tabs = [
   {

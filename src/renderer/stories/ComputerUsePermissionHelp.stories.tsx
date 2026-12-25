@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import logo from "../src/assets/openbot-logo-production.png?inline";
 import { ComputerUsePermissionGuide } from "../src/features/computer-use/ComputerUsePermissionGuide";
 import { ComputerUsePermissionHelp } from "../src/features/computer-use/ComputerUsePermissionHelp";
-import { createMockOpenBot } from "./mock-openbot";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 
 function state(granted: readonly MacPermissionId[]): ComputerUseState {
   return {

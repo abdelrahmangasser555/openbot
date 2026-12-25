@@ -131,11 +131,6 @@
   z-index: var(--openbot-layer-dialog-host);
 }
 
-.billing-lifecycle-list {
-  display: grid;
-  gap: var(--openbot-space-3);
-}
-
 .billing-lifecycle-price {
   display: grid;
   justify-items: end;

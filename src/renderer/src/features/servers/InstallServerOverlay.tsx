@@ -65,7 +65,6 @@ function InstallServerSession(props: InstallServerOverlayProps) {
       });
       expiry = window.setTimeout(
         () => {
-          if (current !== request) return;
           setState((draft) => {
             draft.step = "expired";
           });

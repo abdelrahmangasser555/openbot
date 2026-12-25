@@ -28,8 +28,8 @@ import type { HostProviderSettings } from "../src/features/settings/ProviderSett
 import { LayoutProvider } from "../src/layout";
 import { PlatformProvider } from "../src/platform";
 import { STORY_HOST_STATUS, STORY_INVITES, STORY_PRESENCE, STORY_SERVERS } from "../src/preview/fixtures";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 import { createStoryDetection, STORY_DETECTED_PROVIDERS } from "./detected-providers-fixture";
-import { createMockOpenBot } from "./mock-openbot";
 import { createFakeConnection } from "./provider-connection-fixture";
 import { SettingsPageStory } from "./settings-page-story";
 
@@ -81,13 +81,6 @@ const firstDownloadAgentStatus: AgentStatus = {
   providers: (providerUpdateAgentStatus.providers ?? []).map((provider) =>
     provider.id === "codex" ? { ...provider, state: "not-installed", version: null } : provider,
   ),
-};
-const openCodeInstalledAgentStatus: AgentStatus = {
-  ...providerUpdateAgentStatus,
-  providers: [
-    ...(providerUpdateAgentStatus.providers ?? []),
-    { id: "opencode", state: "sign-in-required", version: "1.18.27", message: null },
-  ],
 };
 const devinAgentStatus: AgentStatus = {
   ...providerUpdateAgentStatus,
@@ -223,7 +216,6 @@ function hostCodexKeys(codex: "missing" | "saved"): ProviderKeyApi {
     getProviderApiKeyState: async (provider) => ({ provider, status: provider === "codex" ? codex : "missing" }),
     setProviderApiKey: fn(async () => undefined),
     clearProviderApiKey: fn(async () => undefined),
-    openExternal: fn(async () => undefined),
   };
 }
 const STORY_CUSTOM_PROVIDERS: readonly CustomProviderSummary[] = [
@@ -371,7 +363,6 @@ function ServerProvidersStory(props: {
   const detection = props.detection
     ? createStoryDetection(props.detection, {
         hidden: props.hiddenDetected,
-        rescan: true,
         onSaved: (saved) => {
           if (saved.kind !== "models") return;
           const { id, name, baseUrl, apiKey, models } = saved.value;
@@ -445,11 +436,9 @@ function ServerProvidersStory(props: {
             ? codeSignInAgentStatus
             : props.providerFirstDownload
               ? firstDownloadAgentStatus
-              : props.providerUpdate
+              : props.providerUpdate || props.openCodeInstalled
                 ? providerUpdateAgentStatus
-                : props.openCodeInstalled
-                  ? openCodeInstalledAgentStatus
-                  : providerAgentStatus;
+                : providerAgentStatus;
       },
       connection:
         props.codeSignIn || props.accountCode || hermes !== undefined
@@ -558,8 +547,6 @@ function ServerProvidersStory(props: {
               onUpdateMember={fn(async () => undefined)}
               onRemoveMember={fn(async () => undefined)}
               onRevokeInvite={fn(async () => undefined)}
-              onOpenScreenRecordingSettings={fn(async () => undefined)}
-              onRecheckScreenRecording={fn(async () => undefined)}
               initialSection="providers"
               hostPromptCacheTtl={{}}
               claudeUserSetup={{}}
@@ -709,7 +696,7 @@ export const HostCustomProviderRemoveOnly: Story = {
 
 export const ProviderDownloads: Story = {
   render: () => <ServerProvidersStory providerDownloads />,
-  parameters: { viewport: { defaultViewport: "serverPhone" } },
+  globals: { viewport: "serverPhone" },
 };
 
 export const ProviderUpdateAvailable: Story = {

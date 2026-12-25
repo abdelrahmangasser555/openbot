@@ -187,11 +187,7 @@ export function SignatureCardFields(props: {
   );
 }
 
-export function SignatureCardPreview(props: {
-  card: EmailSignatureCard;
-  pictureUrl: (id: string) => string | null;
-  class?: string;
-}) {
+export function SignatureCardPreview(props: { card: EmailSignatureCard; pictureUrl: (id: string) => string | null }) {
   const html = () => {
     const card = cleanSignatureCard(props.card);
     return renderSignatureCardEmail({
@@ -204,5 +200,5 @@ export function SignatureCardPreview(props: {
       },
     });
   };
-  return <EmailHtmlPreview html={html()} class={props.class} />;
+  return <EmailHtmlPreview html={html()} />;
 }

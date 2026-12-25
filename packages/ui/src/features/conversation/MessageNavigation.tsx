@@ -1,4 +1,3 @@
-import type { AppTranslate } from "@openbot/i18n";
 import { ArrowDown, Button, CornerDownLeft, X } from "@openbot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
@@ -13,10 +12,6 @@ export function scrollToLatestMessage(scrollElement: HTMLElement): void {
     top: scrollElement.scrollHeight,
     behavior: preferredMessageScrollBehavior(),
   });
-}
-
-export function newMessagesLabel(count: number, t: AppTranslate): string {
-  return t("chat.newMessages.count", { count });
 }
 
 export function ScrollToLatestButton(props: { onClick: () => void; newMessageCount?: number; onDismiss?: () => void }) {
@@ -35,7 +30,7 @@ export function ScrollToLatestButton(props: { onClick: () => void; newMessageCou
       >
         <ArrowDown />
         <Show when={showCount()}>
-          <span class="scroll-to-latest-count">{newMessagesLabel(count(), t)}</span>
+          <span class="scroll-to-latest-count">{t("chat.newMessages.count", { count: count() })}</span>
         </Show>
       </Button>
       <Show when={showCount()}>

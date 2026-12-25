@@ -30,7 +30,6 @@ import {
   showProviderUpdateToast,
 } from "./provider-update-toast";
 
-const PROVIDERS = MANAGED_RUNTIME_PROVIDERS;
 const DOWNLOADABLE_PROVIDERS = [...MANAGED_RUNTIME_PROVIDERS, ...INSTALLER_PROVIDERS];
 
 function downloadRuns(status: ProviderRuntimeStatus | undefined): boolean {
@@ -372,7 +371,7 @@ export function createProviderRuntimeStore(
   }
 
   createEffect(
-    () => (isLocalServer() ? PROVIDERS.map((provider) => providerUpdate(provider)) : null),
+    () => (isLocalServer() ? MANAGED_RUNTIME_PROVIDERS.map((provider) => providerUpdate(provider)) : null),
     (next) => {
       if (!next) return;
       for (const update of next) {
@@ -439,7 +438,9 @@ export function createProviderRuntimeStore(
     providerRuntimeStatuses: () => providerRuntimeSnapshot().providers,
     toolRuntimeStatuses: () => providerRuntimeSnapshot().toolRuntimes,
     providerAvailableVersions: () =>
-      Object.fromEntries(PROVIDERS.map((provider) => [provider, providerUpdate(provider).availableVersion])),
+      Object.fromEntries(
+        MANAGED_RUNTIME_PROVIDERS.map((provider) => [provider, providerUpdate(provider).availableVersion]),
+      ),
     providerRuntimeDownloadsAvailable: () => Boolean(api()),
     applyProviderRuntimeSnapshot,
     refreshProviderRuntimes: () => refreshProviderRuntimes(api()),

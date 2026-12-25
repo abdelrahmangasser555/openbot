@@ -1,7 +1,7 @@
 import type {
   MessagingDesktopApi,
+  MessagingOverview,
   StartWhatsAppLinkInput,
-  WhatsAppAgentOverview,
   WhatsAppLinkState,
   WhatsAppOverview,
   WhatsAppPairingRequest,
@@ -149,7 +149,7 @@ export function createWhatsAppConnector(
   agentPort: () => WhatsAppAgentPort | null = () => null,
 ): ConnectorController {
   const [loaded, setLoaded] = createSignal<ServerRead<WhatsAppOverview> | null>(null);
-  const [agentLoaded, setAgentLoaded] = createSignal<ServerRead<WhatsAppAgentOverview> | null>(null);
+  const [agentLoaded, setAgentLoaded] = createSignal<ServerRead<MessagingOverview> | null>(null);
   const ofServer = <T>(last: ServerRead<T> | null, serverId: string | undefined) =>
     last && last.serverId === serverId ? last : null;
   const current = () => ofServer(loaded(), options.serverId?.());

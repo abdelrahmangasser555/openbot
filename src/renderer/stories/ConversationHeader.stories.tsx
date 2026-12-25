@@ -2,7 +2,14 @@ import { ConversationHeader } from "@openbot/ui/features/conversation/Conversati
 import type { PinnedMessageItem } from "@openbot/ui/features/conversation/PinnedMessages";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { STORY_AGENT, STORY_AGENT_STATUS, STORY_AGENTS, STORY_MODELS, storyRuntimeSettings } from "./fixtures";
+import {
+  requireFixture,
+  STORY_AGENT,
+  STORY_AGENT_STATUS,
+  STORY_AGENTS,
+  STORY_MODELS,
+  storyRuntimeSettings,
+} from "./fixtures";
 
 const STORY_PINS: PinnedMessageItem[] = [
   {
@@ -32,14 +39,7 @@ const STORY_PINS: PinnedMessageItem[] = [
 ];
 
 const MANY_STORY_PINS: PinnedMessageItem[] = Array.from({ length: 50 }, (_, index) => {
-  const base = STORY_PINS[index % STORY_PINS.length] ?? {
-    id: "pin",
-    author: "You",
-    time: "",
-    body: "",
-    thread: null,
-    pinnedBy: null,
-  };
+  const base = requireFixture(STORY_PINS[index % STORY_PINS.length], "Story pin");
   const body =
     index % 7 === 3
       ? "ok"

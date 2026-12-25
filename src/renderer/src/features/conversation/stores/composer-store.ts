@@ -121,11 +121,6 @@ export function createComposerStore(deps: ComposerStoreDeps) {
     clearConversationError(target);
   }
 
-  function setComposerErrorForTarget(target: ConversationTarget, message: string): void {
-    const key = composerDraftKey(target);
-    deps.setComposerErrors((current) => (current[key] === message ? current : { ...current, [key]: message }));
-  }
-
   const updateCurrentDraft = (patch: Partial<ComposerDraft>) => {
     const target = currentTarget();
     if (!target) return;
@@ -206,7 +201,6 @@ export function createComposerStore(deps: ComposerStoreDeps) {
     currentTarget,
     currentEditingDeliveryId,
     currentDraft,
-    currentConversationError,
     currentComposerError,
     currentChatError,
     unreferencedDraftAttachments,
@@ -220,8 +214,6 @@ export function createComposerStore(deps: ComposerStoreDeps) {
     clearConversationError,
     replaceConversationError,
     setConversationError,
-    clearComposerError,
-    setComposerErrorForTarget,
     clearChatErrors,
     restoreVoiceTranscript,
     keepSpokenWords,

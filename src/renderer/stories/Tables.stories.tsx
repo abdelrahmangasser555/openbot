@@ -4,8 +4,8 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { TablesScreen } from "../src/features/tables/TablesScreen";
 import { desktopTablesCalls } from "../src/features/tables/tables-port";
 import { PlatformProvider } from "../src/platform";
+import { createMockOpenBot, type MockOpenBotOptions } from "../src/preview/mock-openbot";
 import { STORY_AGENTS } from "./fixtures";
-import { createMockOpenBot, type MockOpenBotOptions } from "./mock-openbot";
 
 function TablesStory(props: { table?: string; tables?: MockOpenBotOptions["tables"] }) {
   const previousApi = window.openbot;

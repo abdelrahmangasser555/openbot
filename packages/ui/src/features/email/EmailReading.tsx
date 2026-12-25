@@ -31,7 +31,7 @@ import {
   Kbd,
   LabelTooltip,
   LabelTooltipTrigger,
-  Link,
+  Link2,
   Mail,
   MessageSquareReply,
   Plus,
@@ -683,7 +683,7 @@ function MoreMenu(props: { view: EmailViewState; item: EmailListItem }) {
           <Show when={props.view.model.canLink}>
             <DropdownMenu.Separator />
             <DropdownMenu.Item onSelect={() => props.view.model.copyLink(props.item, "web")}>
-              <Link aria-hidden="true" />
+              <Link2 aria-hidden="true" />
               {t("email.action.copyLink")}
             </DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => props.view.model.copyLink(props.item, "app")}>

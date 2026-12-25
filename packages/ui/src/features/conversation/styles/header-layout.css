@@ -176,10 +176,6 @@
   color: var(--openbot-paper-text);
 }
 
-.conversation-title[aria-label="View agent settings"]:hover {
-  color: var(--openbot-text-primary);
-}
-
 .browser-panel {
   position: absolute;
   z-index: 14;

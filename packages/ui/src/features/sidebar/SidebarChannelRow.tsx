@@ -71,9 +71,7 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
       <ContextMenu.Trigger
         as="button"
         type="button"
-        ref={(element: HTMLElement) => {
-          setRowElement(element);
-        }}
+        ref={setRowElement}
         class={[
           buttonVariants({ variant: "ghost" }),
           "agent-row channel-row",

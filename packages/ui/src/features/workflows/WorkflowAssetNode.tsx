@@ -22,7 +22,7 @@ import {
   toast,
   Upload,
 } from "@openbot/ui";
-import { createSignal, createStore, For, onCleanup, Show, untrack } from "solid-js";
+import { createSignal, createStore, For, onCleanup, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
@@ -114,8 +114,7 @@ function thumbUrl(board: WfnBoard, file: AssetFile): string | null | undefined {
   const copy = board.localCopyOf(file.id);
   if (copy) return copy;
   const preview = board.catalogs().mediaPreview;
-  if (!preview || file.previewKind !== "image" || board.uploads().some((upload) => upload === file))
-    return file.previewUrl;
+  if (!preview || board.uploads().some((upload) => upload === file)) return file.previewUrl;
   return preview(file.id);
 }
 
@@ -379,15 +378,10 @@ function AssetLibrary(props: { selected?: string | undefined; onPick: (file: Sto
   );
 }
 
-export function AssetNode(props: { id: string; file?: string }) {
+export function AssetNode(props: { id: string }) {
   const board = useBoard();
   const { t, format, errorMessage } = useText();
-  const [fileName] = useField(
-    () => props.id,
-    "file",
-    untrack(() => props.file ?? ""),
-    asString,
-  );
+  const [fileName] = useField(() => props.id, "file", "", asString);
   const [fileId] = useField(() => props.id, "fileId", "", asString);
   const [mediaField] = useField(() => props.id, "media", "", asString);
   const file = () => findFile(board, fileId(), fileName(), mediaField());

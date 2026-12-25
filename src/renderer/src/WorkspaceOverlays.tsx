@@ -147,7 +147,7 @@ export function WorkspaceOverlays(props: AccountProps) {
     <>
       <SharedAgentInstall />
       <McpInstallLink />
-      <JoinServer account={props.account} />
+      <JoinServer />
       <AddServer />
       <CreateLocalServer />
       <InstallServer />
@@ -408,7 +408,7 @@ function SharedAgentInstall() {
   );
 }
 
-function JoinServer(props: AccountProps) {
+function JoinServer() {
   const setup = useSetup();
   const { joinServerOpen, setJoinServerOpen } = useServers();
   const { joinServer } = useServerSelection();
@@ -417,7 +417,6 @@ function JoinServer(props: AccountProps) {
     <JoinServerOverlay
       open={joinServerOpen()}
       inviteUrl={setup.pendingInviteUrl()}
-      accountEmail={props.account().email}
       onClose={() => {
         setJoinServerOpen(false);
         setup.setPendingInviteUrl("");
@@ -746,7 +745,6 @@ function ServerSettings() {
     refreshServerSettings,
     saveServerIdentity,
     saveServerAppearance,
-    recheckScreenRecording,
     rotateHostKey,
     startNewServer,
     setServerPublished,
@@ -1104,8 +1102,6 @@ function ServerSettings() {
               ? leaveServer
               : undefined
           }
-          onOpenScreenRecordingSettings={() => appPort().openExternal("mac-screen-recording")}
-          onRecheckScreenRecording={recheckScreenRecording}
           storage={storageOptions(server())}
           providers={providerSettings(server())}
           onSwitchToManageProviders={
@@ -1188,8 +1184,7 @@ function ServerSettings() {
                   copy: copyOptions(),
                 }
               : serverCanAdminister(server(), "instance-transfer-v1")
-                ? // Only the transfer in parts carries the chat history; the full copy chooses each part.
-                  {
+                ? {
                     history: serverCanAdminister(server(), "instance-transfer-chunks-v1"),
                     fullCopy:
                       serverCanAdminister(server(), "instance-transfer-chunks-v1") &&

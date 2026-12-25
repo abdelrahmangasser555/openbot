@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
-import { LineChart } from "../src/LineChart";
+import { TrendChart } from "../src/TrendChart";
 import { ChartFrame } from "./ChartFrame";
 import { createCyclingData, scaleRows } from "./live-data";
 import { dailyUsage, monthlyRuns, paletteRows, paletteSeries, sparseLatency, weeklyRevenue } from "./sample-data";
@@ -18,7 +18,7 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
 
 const meta = {
   title: "Charts/Line",
-  component: LineChart,
+  component: TrendChart,
   decorators: [(Story) => <ChartFrame>{<Story />}</ChartFrame>],
   argTypes: {
     data: { control: false },
@@ -26,6 +26,7 @@ const meta = {
     formatX: { control: false },
   },
   args: {
+    variant: "line",
     title: "Tokens per day by provider",
     data: dailyUsage,
     x: "day",
@@ -36,7 +37,7 @@ const meta = {
       { key: "gemini", label: "Gemini" },
     ],
   },
-} satisfies Meta<typeof LineChart>;
+} satisfies Meta<typeof TrendChart>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -142,7 +143,7 @@ export const LiveData: Story = {
   render: (args) => {
     const data = createCyclingData(revenueVariants, 2400);
     return (
-      <LineChart
+      <TrendChart
         {...args}
         title="Weekly revenue"
         data={data()}
@@ -158,8 +159,9 @@ export const LiveData: Story = {
 export const Synced: Story = {
   render: (args) => (
     <div class="openbot-chart-story-stack">
-      <LineChart {...args} syncId="usage" />
-      <LineChart
+      <TrendChart {...args} syncId="usage" />
+      <TrendChart
+        variant="line"
         title="Claude tokens per day"
         data={dailyUsage}
         x="day"

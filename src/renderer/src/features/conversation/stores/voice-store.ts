@@ -55,8 +55,6 @@ function transcriptTooShortForRecording(text: string, recordingSeconds: number):
   return letters * 60 < recordingSeconds * MINIMUM_TRANSCRIPT_LETTERS_PER_MINUTE;
 }
 
-export { VOICE_LEVEL_COUNT } from "@openbot/ui/voice-recording";
-
 interface LiveSegments {
   samples: number;
   text: string;
@@ -850,10 +848,6 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     stopVoiceRecordingAndSend,
     cancelVoiceRecording,
     dropVoiceStart,
-    finishVoiceRecording,
-    stopVoiceStream,
     cancelCloudStream,
-    startVoiceElapsedTimer,
-    stopVoiceElapsedTimer,
   };
 }

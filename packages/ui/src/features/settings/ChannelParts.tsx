@@ -146,6 +146,17 @@ export function messagingChannelState(
   return pausedChannelState(connections) ?? { status: "connected", label: label.connected, attention, missingAgent };
 }
 
+export function channelOrchestrator<Agent extends { id: string }>(
+  connections: readonly MessagingConnection[],
+  agents: readonly Agent[],
+): Agent | null {
+  for (const connection of connections) {
+    const agent = agents.find((candidate) => candidate.id === connection.orchestratorAgentId);
+    if (agent) return agent;
+  }
+  return null;
+}
+
 export function ChannelPage(
   props: IntegrationPageSlots & {
     text: ChannelText;

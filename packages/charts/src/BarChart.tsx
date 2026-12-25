@@ -30,7 +30,6 @@ import {
 } from "./chart-scales";
 import { createSeriesState, type ShownSeries } from "./chart-series";
 import { createElementSize } from "./chart-size";
-import { createChartSync, xKey } from "./chart-sync";
 import type {
   ChartBarVariant,
   ChartFrameProps,
@@ -85,8 +84,6 @@ const LOLLIPOP_RADIUS = 6;
 const LOLLIPOP_ACTIVE_RADIUS = 7.5;
 const LOLLIPOP_HALO = 12;
 const LOLLIPOP_GAP = 3;
-
-export type { BarInterval } from "./interval-bars";
 
 export type BarOrientation = "vertical" | "horizontal";
 
@@ -399,17 +396,8 @@ export function BarChart(props: BarChartProps) {
     return barCategoryLabels(frame);
   });
 
-  const rowKeys = createMemo(() => props.data.map((row) => xKey(xCell(row, props.x))));
-  const followed = createChartSync(
-    () => props.syncId,
-    rowKeys,
-    () => hover.hover.index,
-  );
-  const activeIndex = () => hover.hover.index ?? followed();
-  const ownHover = () => hover.hover.index !== null;
-
   const active = createMemo((): ActiveState | undefined => {
-    const band = activeIndex();
+    const band = hover.hover.index;
     const row = band === null ? undefined : props.data[band];
     if (band === null || !row) return undefined;
     const frame = layout();
@@ -462,7 +450,7 @@ export function BarChart(props: BarChartProps) {
     if (interval?.endLabel)
       rows.push({ key: "end", label: interval.endLabel, color: "var(--chart-1)", value: formatValue(interval.to) });
     return {
-      visible: ownHover() && isActive(),
+      visible: isActive(),
       x: tooltipX(),
       y: tooltipY(),
       width: layout().width,

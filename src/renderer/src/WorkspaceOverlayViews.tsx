@@ -276,12 +276,12 @@ export function ServerSettingsOverlay(
   );
 }
 
-export function GlobalSearchOverlay(props: ComponentProps<typeof GlobalSearch>) {
+export function GlobalSearchOverlay(props: ComponentProps<typeof GlobalSearch> & { open: boolean }) {
   const search = omit(props, "open");
   return (
     <Show when={props.open}>
       <Loading>
-        <GlobalSearch open={true} {...search} isToggleShortcut={(event) => matchesShortcut(event, "globalSearch")} />
+        <GlobalSearch {...search} isToggleShortcut={(event) => matchesShortcut(event, "globalSearch")} />
       </Loading>
     </Show>
   );

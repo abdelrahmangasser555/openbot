@@ -1,7 +1,7 @@
 import type { MessagingConnection, WhatsAppAccount, WhatsAppLinkState } from "@openbot/contracts/ipc";
+import type { ChannelAgent } from "@openbot/ui/features/settings/ChannelParts";
 import {
   WHATSAPP_LINK_IDLE,
-  type WhatsAppIntegrationAgent,
   WhatsAppIntegrationPanel,
   WhatsAppLinkDialog,
 } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
@@ -21,7 +21,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const AGENTS: WhatsAppIntegrationAgent[] = STORY_AGENT_SUMMARIES.map((agent) => ({
+const AGENTS: ChannelAgent[] = STORY_AGENT_SUMMARIES.map((agent) => ({
   id: agent.id,
   name: agent.name,
   title: agent.title,
@@ -30,7 +30,7 @@ const AGENTS: WhatsAppIntegrationAgent[] = STORY_AGENT_SUMMARIES.map((agent) => 
   avatarUrl: null,
 }));
 
-const ORCHESTRATOR: WhatsAppIntegrationAgent = {
+const ORCHESTRATOR: ChannelAgent = {
   id: "agent-whatsapp-orchestrator",
   name: "WhatsApp Orchestrator",
   title: "Answers in WhatsApp and asks the team",

@@ -253,7 +253,6 @@ function BuilderModel(props: {
             reasoningEffort={current().reasoningEffort}
             modelOptions={options()}
             agentStatus={props.status}
-            disabled={props.session.working()}
             onReasoningEffortChange={(reasoningEffort) => props.session.setRuntime({ ...current(), reasoningEffort })}
             onChange={(model, provider, _account, reasoningEffort) =>
               props.session.setRuntime({

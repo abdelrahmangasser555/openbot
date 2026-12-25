@@ -52,7 +52,7 @@ const meta = {
   },
   argTypes: {
     action: { control: "inline-radio", options: ["created", "updated"] },
-    state: { control: "select", options: ["idle", "saving", "saved", "error", "deleted"] },
+    state: { control: "select", options: ["idle", "saving", "saved", "error"] },
   },
   parameters: { layout: "centered", a11y: { test: "error" } },
 } satisfies Meta<CardArgs>;
@@ -89,10 +89,6 @@ export const OtherTimeZone: Story = { args: { timeZoneLabel: "Warsaw time" } };
 
 export const SaveError: Story = {
   args: { action: "updated", state: "error", errorText: "Could not save the schedule. Try again." },
-};
-
-export const Deleted: Story = {
-  args: { state: "deleted", nextRunLabel: undefined },
 };
 
 export const ReadOnly: Story = {

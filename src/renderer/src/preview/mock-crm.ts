@@ -55,10 +55,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 type CrmErrorKey = Exclude<Extract<keyof SourceMessages, `error.crm.${string}`>, "error.crm.amountDecimals">;
 
 class MockCrmError extends Error {
-  constructor(
-    key: CrmErrorKey,
-    readonly missing = key.endsWith("Missing"),
-  ) {
+  constructor(readonly key: CrmErrorKey) {
     super(sourceText(key));
   }
 }
@@ -405,7 +402,7 @@ export function mockCrm(seed: MockCrmSeed, emit: () => void): OpenBotDesktopApi[
           proposals = proposals.filter((entry) => entry.id !== proposal.id);
           return result;
         } catch (error) {
-          if (error instanceof MockCrmError && error.missing)
+          if (error instanceof MockCrmError && error.key.endsWith("Missing"))
             proposals = proposals.filter((entry) => entry.id !== proposal.id);
           throw error;
         }

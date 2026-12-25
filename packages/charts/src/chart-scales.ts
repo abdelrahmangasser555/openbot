@@ -221,8 +221,7 @@ function xNumber(value: ChartX | null, values: readonly (ChartX | null)[]): numb
 }
 
 function evenIndexes(count: number, wanted: number): number[] {
-  if (count <= wanted || wanted < 2)
-    return Array.from({ length: Math.min(count, Math.max(wanted, 0)) }, (_, index) => index);
+  if (count <= wanted) return Array.from({ length: count }, (_, index) => index);
   const step = Math.ceil((count - 1) / (wanted - 1));
   return Array.from({ length: Math.floor((count - 1) / step) + 1 }, (_, index) => index * step);
 }

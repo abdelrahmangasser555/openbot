@@ -43,7 +43,7 @@ export interface CrmSourceActions {
 
 export type CrmForm =
   | { kind: "customer" }
-  | { kind: "source"; source: CrmSourceKind | null }
+  | { kind: "source" }
   | { kind: "payment"; customerId: string | null; paymentId?: string }
   | { kind: "plan"; customerId: string; planId?: string }
   | { kind: "split"; paymentId: string };
@@ -124,8 +124,7 @@ export function createCrmView(props: CrmViewProps) {
   const privateFields = () => overview()?.privateFields ?? [];
   const access = () => overview()?.agentIds ?? [];
 
-  const apply = (change: CrmChange) => props.apply(change);
-  const ok = async (change: CrmChange): Promise<boolean> => (await apply(change))?.ok === true;
+  const ok = async (change: CrmChange): Promise<boolean> => (await props.apply(change))?.ok === true;
   const setPrivate = createListChanges(privateFields, (fields) => ok({ kind: "private-fields", fields }));
   const setAccess = createListChanges(access, (agentIds) => ok({ kind: "agent-access", agentIds }));
 
@@ -200,10 +199,9 @@ export function createCrmView(props: CrmViewProps) {
       if (!props.data.paidLoaded) props.onLoadPaid();
     },
 
-    apply,
     ok,
     async created(change: CrmChange): Promise<string | null> {
-      const result = await apply(change);
+      const result = await props.apply(change);
       return result?.ok === true ? result.id : null;
     },
     updateCustomer(customer: CrmCustomer, patch: CrmCustomerPatch) {

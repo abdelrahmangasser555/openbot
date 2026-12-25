@@ -1,10 +1,9 @@
 import type { AppFormat } from "@openbot/i18n";
 import { RadioGroup } from "@openbot/ui/complex";
-import { Check, ChevronLeft, ChevronRight } from "@openbot/ui/icons";
+import { ChevronLeft, ChevronRight } from "@openbot/ui/icons";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
-import { useChartFormat } from "./chart-format";
 import { createIntro, createMorph, createSpring, lerp, prefersReducedMotion } from "./chart-motion";
 import {
   ariaFlag,
@@ -20,7 +19,6 @@ import {
 import { createSeriesState } from "./chart-series";
 import { createElementSize } from "./chart-size";
 import type { ChartSeries, ChartX } from "./chart-types";
-import { ganttEntryDirection, ganttExitDirection, ganttLinkGeometry } from "./gantt-links";
 import { type GanttRow, type GanttSegment, type GanttTask, ganttExtent, ganttRows } from "./gantt-rows";
 import {
   GANTT_SCALES,
@@ -45,37 +43,20 @@ import {
 import "@openbot/ui/styles/sliding-tabs.css";
 import "./gantt-chart.css";
 
-export type { GanttDependencyInput, GanttSegmentInput, GanttTask } from "./gantt-rows";
+export type { GanttTask } from "./gantt-rows";
 export type { GanttScale } from "./gantt-time";
-
-export type GanttLinkStyle = "solid" | "dashed" | "none";
-
-export type GanttDeadline = Readonly<{ date: ChartX; label?: string }>;
 
 export type GanttChartProps = Readonly<{
   title: string;
   tasks: readonly GanttTask[];
   groups?: readonly ChartSeries[];
-  today?: ChartX;
   focus?: ChartX;
-  deadline?: GanttDeadline;
   labelTitle?: string;
   scale?: GanttScale;
-  scales?: readonly GanttScale[];
   revealed?: boolean;
   legend?: boolean;
-  weekends?: boolean;
-  track?: boolean;
-  startLabels?: boolean;
-  progressLabels?: boolean;
-  links?: GanttLinkStyle;
-  rowHeight?: number;
-  barHeight?: number;
-  barRadius?: number;
-  labelWidth?: number;
   animate?: boolean;
   loading?: boolean;
-  onScaleChange?: (scale: GanttScale) => void;
 }>;
 
 type HoverPoint = Readonly<{ row: number; x: number; keyboard: boolean }>;
@@ -90,9 +71,7 @@ type GridLine = Readonly<{ key: string; tier: GanttTier; day: number }>;
 
 type WeekendBand = Readonly<{ day: number; length: number }>;
 
-type LinkShape = Readonly<{ key: string; from: number; to: number; d: string; arrow: string }>;
-
-type TableRow = Readonly<{ key: string; task: string; group: string; start: string; end: string; progress: string }>;
+type TableRow = Readonly<{ key: string; task: string; group: string; start: string; end: string }>;
 
 type DragState = {
   id: number;
@@ -112,7 +91,6 @@ const LABEL_MIN_WIDTH = 96;
 const LABEL_SHARE = 0.32;
 const BAR_GAP = 2;
 const TRACK_PAD = 3;
-const LINK_GAP = 3;
 const PAN_PAD_DAYS = 7;
 const DRAG_THRESHOLD = 4;
 const INERTIA_MS = 260;
@@ -123,11 +101,9 @@ const ADJUSTED_DAYS = 0.25;
 const FOCUS_LEAD = 0.08;
 const HIT_SLOP_PX = 4;
 const PILL_CLEARANCE = 80;
-const DEADLINE_FLIP_PX = 96;
 const MONTH_LABEL_ROOM = 56;
 const ROW_STAGGER = 35;
 const ROW_STAGGER_LIMIT = 24;
-const LINK_STAGGER_LIMIT = 12;
 const LOADING_ROWS = 5;
 const INTRO_MS = 2600;
 const WEEKEND_MIN_PX = 12;
@@ -199,7 +175,6 @@ function hitSegment(row: GanttRow, day: number, slop: number, minDays: number): 
 
 export function GanttChart(props: GanttChartProps) {
   const { t, format } = useText();
-  const { formatShare } = useChartFormat();
   const [frameSize, measureFrame] = createElementSize();
   const series = createSeriesState(() => props.groups ?? []);
   const [scale, setScale] = createSignal<GanttScale>(() => props.scale ?? "week");
@@ -209,22 +184,9 @@ export function GanttChart(props: GanttChartProps) {
   let panFrame = 0;
   let drag: DragState | null = null;
 
-  const rowHeight = () => props.rowHeight ?? ROW_HEIGHT;
-  const barHeight = () => props.barHeight ?? BAR_HEIGHT;
-  const linkStyle = () => props.links ?? "solid";
-  const scales = createMemo(() => (props.scales && props.scales.length > 0 ? props.scales : GANTT_SCALES));
-  const today = createMemo(() => ganttStartOfDay(ganttDate(props.today) ?? new Date()), {
-    equals: (left, right) => left.getTime() === right.getTime(),
-  });
-  const rows = createMemo(() => ganttRows(props.tasks, today()));
-  const deadlineDay = createMemo(() => {
-    const date = props.deadline ? ganttDate(props.deadline.date) : null;
-    return date ? ganttDayOffset(today(), date) : null;
-  });
-  const extent = createMemo(() => {
-    const deadline = deadlineDay();
-    return ganttExtent(rows(), deadline === null ? [0] : [0, deadline]);
-  });
+  const today = ganttStartOfDay(new Date());
+  const rows = createMemo(() => ganttRows(props.tasks, today));
+  const extent = createMemo(() => ganttExtent(rows(), [0]));
   const groupColor = (key: string | undefined) => {
     const entry = key === undefined ? undefined : series.all().find((item) => item.key === key);
     return entry?.color ?? "var(--chart-1)";
@@ -235,33 +197,32 @@ export function GanttChart(props: GanttChartProps) {
 
   const labelColumn = createMemo(() => {
     const width = frameSize().width;
-    const preferred = props.labelWidth ?? LABEL_WIDTH;
-    if (width <= 0) return preferred;
-    return Math.min(preferred, Math.max(LABEL_MIN_WIDTH, Math.round(width * LABEL_SHARE)));
+    if (width <= 0) return LABEL_WIDTH;
+    return Math.min(LABEL_WIDTH, Math.max(LABEL_MIN_WIDTH, Math.round(width * LABEL_SHARE)));
   });
   const bodyWidth = createMemo(() => Math.max(0, frameSize().width - labelColumn()));
 
-  const target = createMemo(() => ganttView(scale(), today(), revealed()));
+  const target = createMemo(() => ganttView(scale(), today, revealed()));
   const focusPan = () => {
     const focus = ganttDate(props.focus);
     if (focus === null) return 0;
     const start = target();
     const lead = (start.t1 - start.t0) * FOCUS_LEAD;
-    return ganttDayOffset(today(), ganttStartOfDay(focus)) - lead - start.t0;
+    return ganttDayOffset(today, ganttStartOfDay(focus)) - lead - start.t0;
   };
   const startPan = untrack(focusPan);
   const [pan, setPan] = createSignal(startPan);
   let panNow = startPan;
   const base = createMorph({
     target,
-    trigger: () => [scale(), revealed(), today().getTime()],
+    trigger: () => [scale(), revealed()],
     mix: mixView,
     enabled: () => props.animate !== false,
   });
   const pxPerDay = () => bodyWidth() / Math.max(1, base().t1 - base().t0);
   const panBounds = createMemo(() => ganttPanBounds(extent(), base().t0, base().t1, PAN_PAD_DAYS));
   const view = createMemo(() => ({ t0: base().t0 + pan(), t1: base().t1 + pan() }));
-  const horizon = createMemo(() => ganttHorizon(view().t0, view().t1, ganttHorizonBuffer(scales())), {
+  const horizon = createMemo(() => ganttHorizon(view().t0, view().t1, ganttHorizonBuffer(GANTT_SCALES)), {
     equals: sameRange,
   });
   const viewAdjusted = () => Math.abs(pan()) >= ADJUSTED_DAYS;
@@ -328,7 +289,7 @@ export function GanttChart(props: GanttChartProps) {
   const pointerRow = (event: PointerEvent) => {
     const bounds = event.currentTarget instanceof HTMLElement ? event.currentTarget.getBoundingClientRect() : null;
     if (!bounds) return null;
-    const row = Math.floor((event.clientY - bounds.top) / rowHeight());
+    const row = Math.floor((event.clientY - bounds.top) / ROW_HEIGHT);
     if (row < 0 || row >= rows().length) return null;
     return { row, x: event.clientX - bounds.left, keyboard: false };
   };
@@ -413,11 +374,10 @@ export function GanttChart(props: GanttChartProps) {
   };
 
   const onScaleChange = (value: string) => {
-    const next = scales().find((item) => item === value);
+    const next = GANTT_SCALES.find((item) => item === value);
     if (!next || next === scale()) return;
     setScale(next);
     tweenPan(0);
-    props.onScaleChange?.(next);
   };
 
   const active = createMemo((): ActiveHover | undefined => {
@@ -454,17 +414,9 @@ export function GanttChart(props: GanttChartProps) {
         value: segmentRange(format, segment),
       },
     ];
-    if (segment.progress !== undefined && state.row.progress !== undefined) {
-      rows.push({
-        key: "progress",
-        label: t("chart.gantt.progress"),
-
-        value: formatShare(state.row.progress),
-      });
-    }
     return {
       x,
-      y: HEADER_HEIGHT + (state.row.index + 0.5) * rowHeight(),
+      y: HEADER_HEIGHT + (state.row.index + 0.5) * ROW_HEIGHT,
       placement: sidePlacement(x, frameSize().width),
       title: state.row.name,
       rows,
@@ -477,7 +429,7 @@ export function GanttChart(props: GanttChartProps) {
   const tipActive = () => tip() !== undefined;
   const tooltipX = createSpring(() => shownTip()?.x ?? 0, tipActive);
   const tooltipY = createSpring(() => shownTip()?.y ?? 0, tipActive);
-  const bandY = createSpring(() => (active()?.row.index ?? 0) * rowHeight(), isHovering);
+  const bandY = createSpring(() => (active()?.row.index ?? 0) * ROW_HEIGHT, isHovering);
   const tooltip = createMemo(
     (): TooltipState => ({
       visible: tipActive() && !panning(),
@@ -491,8 +443,8 @@ export function GanttChart(props: GanttChartProps) {
   );
 
   const horizonDates = createMemo(() => ({
-    start: ganttDayDate(today(), horizon().start),
-    end: ganttDayDate(today(), horizon().end),
+    start: ganttDayDate(today, horizon().start),
+    end: ganttDayDate(today, horizon().end),
   }));
   const monthLabels = createMemo((): MonthLabel[] => {
     const { start, end } = horizonDates();
@@ -500,8 +452,8 @@ export function GanttChart(props: GanttChartProps) {
     const months = [first, ...ganttTierTicks("month", start, end).filter((date) => date.getTime() !== first.getTime())];
     return months.map((date) => ({
       key: `m${date.getTime()}`,
-      day: ganttDayOffset(today(), date),
-      next: ganttDayOffset(today(), new Date(date.getFullYear(), date.getMonth() + 1, 1)),
+      day: ganttDayOffset(today, date),
+      next: ganttDayOffset(today, new Date(date.getFullYear(), date.getMonth() + 1, 1)),
       label: format.date(date, MONTH),
     }));
   });
@@ -510,7 +462,7 @@ export function GanttChart(props: GanttChartProps) {
     const weeks = ganttTierTicks("week", start, end).map((date) => ({
       key: `w${date.getTime()}`,
       tier: "week" as const,
-      day: ganttDayOffset(today(), date),
+      day: ganttDayOffset(today, date),
       label: format.date(date, MONTH_DAY),
     }));
     const days = ganttTierTicks("day", start, end)
@@ -518,68 +470,35 @@ export function GanttChart(props: GanttChartProps) {
       .map((date) => ({
         key: `d${date.getTime()}`,
         tier: "day" as const,
-        day: ganttDayOffset(today(), date),
+        day: ganttDayOffset(today, date),
         label: format.date(date, WEEKDAY),
       }));
     return [...weeks, ...days];
   });
   const gridLines = createMemo((): GridLine[] => {
     const { start, end } = horizonDates();
-    const months = new Set(ganttTierTicks("month", start, end).map((date) => ganttDayOffset(today(), date)));
-    const weeks = new Set(ganttTierTicks("week", start, end).map((date) => ganttDayOffset(today(), date)));
+    const months = new Set(ganttTierTicks("month", start, end).map((date) => ganttDayOffset(today, date)));
+    const weeks = new Set(ganttTierTicks("week", start, end).map((date) => ganttDayOffset(today, date)));
     return ganttTierTicks("day", start, end).map((date) => {
-      const day = ganttDayOffset(today(), date);
+      const day = ganttDayOffset(today, date);
       const tier: GanttTier = months.has(day) ? "month" : weeks.has(day) ? "week" : "day";
       return { key: `${tier}${day}`, tier, day };
     });
   });
   const weekendBands = createMemo((): WeekendBand[] => {
-    if (props.weekends === false) return [];
     const { start, end } = horizonDates();
     return ganttTierTicks("day", start, end).flatMap((date, index) => {
       if (!ganttIsWeekend(date)) return [];
-      if (date.getDay() === 6) return [{ day: ganttDayOffset(today(), date), length: 2 }];
-      return index === 0 ? [{ day: ganttDayOffset(today(), date), length: 1 }] : [];
+      if (date.getDay() === 6) return [{ day: ganttDayOffset(today, date), length: 2 }];
+      return index === 0 ? [{ day: ganttDayOffset(today, date), length: 1 }] : [];
     });
   });
-
-  const links = createMemo((): LinkShape[] => {
-    if (linkStyle() === "none") return [];
-    const perDay = pxPerDay();
-    const origin = view().t0;
-    const height = rowHeight();
-    const byId = new Map(rows().map((row) => [row.id, row]));
-    const px = (day: number) => (day - origin) * perDay;
-    return rows().flatMap((row) =>
-      row.dependencies.flatMap((dependency, index) => {
-        const source = byId.get(dependency.id);
-        if (!source || source.from === null || source.to === null || row.from === null || row.to === null) return [];
-        const out = ganttExitDirection(dependency.type);
-        const into = ganttEntryDirection(dependency.type);
-        const geometry = ganttLinkGeometry(
-          {
-            x0: px(out === 1 ? source.to : source.from) - (out * LINK_GAP) / 2,
-            y0: (source.index + 0.5) * height,
-            x1: px(into === 1 ? row.from : row.to) + into * (LINK_GAP / 2 - 1),
-            y1: (row.index + 0.5) * height,
-            type: dependency.type,
-          },
-          height,
-          barHeight() / 2,
-        );
-        return [{ key: `${source.id}>${row.id}:${index}`, from: source.index, to: row.index, ...geometry }];
-      }),
-    );
-  });
-  const linkActive = (link: LinkShape) => isHovering() && (link.from === activeRow() || link.to === activeRow());
-  const linkMuted = (link: LinkShape) => isHovering() && !linkActive(link);
 
   const tableRows = createMemo(
     (): TableRow[] =>
       rows().flatMap((row) => {
-        const progress = row.progress === undefined ? "" : formatShare(row.progress);
         if (row.segments.length === 0) {
-          return [{ key: row.id, task: row.name, group: groupLabel(row.group) ?? "", start: "", end: "", progress }];
+          return [{ key: row.id, task: row.name, group: groupLabel(row.group) ?? "", start: "", end: "" }];
         }
         return row.segments.map((segment) => ({
           key: segment.key,
@@ -587,7 +506,6 @@ export function GanttChart(props: GanttChartProps) {
           group: groupLabel(segment.group) ?? "",
           start: segment.timed ? format.date(segment.start, DAY_TIME) : format.date(segment.start, MONTH_DAY),
           end: segment.timed ? format.date(segment.end, DAY_TIME) : format.date(segment.end, MONTH_DAY),
-          progress,
         }));
       }),
     { lazy: true },
@@ -595,20 +513,14 @@ export function GanttChart(props: GanttChartProps) {
 
   const intro = createIntro(() => frameSize().width > 0 && props.loading !== true, INTRO_MS);
   const entering = () => props.animate !== false && intro();
-  const showToggle = () => scales().length > 1;
   const legend = () => props.legend ?? (props.groups?.length ?? 0) > 1;
   const hoverDay = () => active()?.day ?? 0;
   const nearPill = (day: number) => isHovering() && Math.abs(day - hoverDay()) * pxPerDay() < PILL_CLEARANCE;
-  const deadlineFlipped = () => {
-    const day = deadlineDay();
-    if (day === null) return false;
-    return (day - view().t0) * pxPerDay() > bodyWidth() - DEADLINE_FLIP_PX;
-  };
   const todayLabel = () => {
     if (viewAdjusted()) return t("chart.gantt.backToToday");
     return revealed() ? t("chart.gantt.hideEarlier") : t("chart.gantt.showEarlier");
   };
-  const loadingHeight = () => `${HEADER_HEIGHT + FOOTER_HEIGHT + LOADING_ROWS * rowHeight()}px`;
+  const loadingHeight = () => `${HEADER_HEIGHT + FOOTER_HEIGHT + LOADING_ROWS * ROW_HEIGHT}px`;
 
   const rootStyle = createMemo(
     (): JSX.CSSProperties => ({
@@ -619,9 +531,9 @@ export function GanttChart(props: GanttChartProps) {
       "--gantt-label": `${labelColumn()}px`,
       "--gantt-header": `${HEADER_HEIGHT}px`,
       "--gantt-footer": `${FOOTER_HEIGHT}px`,
-      "--gantt-row": `${rowHeight()}px`,
-      "--gantt-bar": `${barHeight()}px`,
-      "--gantt-radius": `${props.barRadius ?? BAR_RADIUS}px`,
+      "--gantt-row": `${ROW_HEIGHT}px`,
+      "--gantt-bar": `${BAR_HEIGHT}px`,
+      "--gantt-radius": `${BAR_RADIUS}px`,
       "--gantt-track-pad": `${TRACK_PAD}px`,
     }),
   );
@@ -633,26 +545,24 @@ export function GanttChart(props: GanttChartProps) {
       aria-busy={ariaFlag(props.loading === true)}
     >
       <div class="openbot-chart-gantt-toolbar">
-        <Show when={showToggle()}>
-          <RadioGroup.Root
-            class="ui-sliding-tabs"
-            orientation="horizontal"
-            aria-label={t("chart.gantt.scale")}
-            value={scale()}
-            onChange={onScaleChange}
-          >
-            <For each={scales()}>
-              {(item) => (
-                <RadioGroup.Item class="openbot-chart-gantt-scale" value={item}>
-                  <RadioGroup.ItemInput aria-label={scaleLabel(item)} />
-                  <RadioGroup.ItemControl class="ui-sliding-tabs-trigger" aria-hidden="true">
-                    {scaleLabel(item)}
-                  </RadioGroup.ItemControl>
-                </RadioGroup.Item>
-              )}
-            </For>
-          </RadioGroup.Root>
-        </Show>
+        <RadioGroup.Root
+          class="ui-sliding-tabs"
+          orientation="horizontal"
+          aria-label={t("chart.gantt.scale")}
+          value={scale()}
+          onChange={onScaleChange}
+        >
+          <For each={GANTT_SCALES}>
+            {(item) => (
+              <RadioGroup.Item class="openbot-chart-gantt-scale" value={item}>
+                <RadioGroup.ItemInput aria-label={scaleLabel(item)} />
+                <RadioGroup.ItemControl class="ui-sliding-tabs-trigger" aria-hidden="true">
+                  {scaleLabel(item)}
+                </RadioGroup.ItemControl>
+              </RadioGroup.Item>
+            )}
+          </For>
+        </RadioGroup.Root>
         <ChartHeader legend={legend()} series={series} />
       </div>
       <div
@@ -694,7 +604,7 @@ export function GanttChart(props: GanttChartProps) {
                 <ChevronRight aria-hidden="true" />
               </span>
               <span>{t("chart.gantt.today")}</span>
-              <span class="openbot-chart-gantt-today-date">{format.date(today(), MONTH_DAY)}</span>
+              <span class="openbot-chart-gantt-today-date">{format.date(today, MONTH_DAY)}</span>
             </button>
           </div>
           <div class="openbot-chart-gantt-labels" aria-hidden="true">
@@ -714,7 +624,7 @@ export function GanttChart(props: GanttChartProps) {
           </div>
           <div
             class="openbot-chart-gantt-body"
-            style={{ height: `${rows().length * rowHeight()}px` }}
+            style={{ height: `${rows().length * ROW_HEIGHT}px` }}
             role="img"
             aria-label={props.title}
             tabindex="0"
@@ -755,32 +665,16 @@ export function GanttChart(props: GanttChartProps) {
                 )}
               </For>
             </div>
-            <Show when={deadlineDay() !== null}>
-              <div class="openbot-chart-gantt-deadline">
-                <span class="openbot-chart-gantt-deadline-region" style={{ left: ganttX(deadlineDay() ?? 0) }} />
-                <span class="openbot-chart-gantt-deadline-line" style={{ left: ganttX(deadlineDay() ?? 0) }} />
-                <Show when={props.deadline?.label}>
-                  {(label) => (
-                    <span
-                      class={["openbot-chart-gantt-deadline-label", { "is-flipped": deadlineFlipped() }]}
-                      style={{ left: ganttX(deadlineDay() ?? 0) }}
-                    >
-                      {label()}
-                    </span>
-                  )}
-                </Show>
-              </div>
-            </Show>
             <For each={rows()} keyed={false}>
               {(row) => (
                 <div
                   class={["openbot-chart-gantt-row", { "is-dimmed": rowDimmed(row().index) }]}
                   style={{
-                    top: `${row().index * rowHeight()}px`,
+                    top: `${row().index * ROW_HEIGHT}px`,
                     "--gantt-delay": `${150 + Math.min(row().index, ROW_STAGGER_LIMIT) * ROW_STAGGER}ms`,
                   }}
                 >
-                  <Show when={props.track !== false && row().from !== null && row().to !== null}>
+                  <Show when={row().from !== null && row().to !== null}>
                     <span
                       class="openbot-chart-gantt-track"
                       style={{
@@ -790,26 +684,12 @@ export function GanttChart(props: GanttChartProps) {
                     />
                   </Show>
                   <div class="openbot-chart-gantt-row-content">
-                    <Show when={props.startLabels && row().segments[0]}>
-                      {(first) => (
-                        <span
-                          class="openbot-chart-gantt-start"
-                          style={{
-                            left: ganttX(first().from),
-                            opacity: `clamp(0, calc((var(--gantt-t1) - ${first().from}) * 2), 1)`,
-                          }}
-                        >
-                          {format.date(first().start, MONTH_DAY)}
-                        </span>
-                      )}
-                    </Show>
                     <For each={row().segments.filter(segmentShown)} keyed={false}>
                       {(segment) => (
                         <span
                           class={[
                             "openbot-chart-gantt-bar",
                             {
-                              "is-partial": segment().progress !== undefined && (segment().progress ?? 0) < 1,
                               "is-hovered": activeSegment() === segment().key,
                               "is-faded": segmentFaded(segment()),
                             },
@@ -818,28 +698,10 @@ export function GanttChart(props: GanttChartProps) {
                             left: `calc(${ganttX(segment().from)} + ${segment().timed ? 0 : BAR_GAP / 2}px)`,
                             width: `max(${HIT_SLOP_PX}px, ${ganttWidth(segment().to - segment().from, segment().timed ? 0 : -BAR_GAP)})`,
                             background: groupColor(segment().group),
-                            "--openbot-chart-gantt-progress": `${(segment().progress ?? 1) * 100}%`,
                           }}
-                        >
-                          <Show when={(segment().progress ?? 0) > 0 && (segment().progress ?? 1) < 1}>
-                            <span class="openbot-chart-gantt-progress-edge" />
-                          </Show>
-                        </span>
+                        />
                       )}
                     </For>
-                    <Show when={props.progressLabels && row().progress !== undefined && row().to !== null}>
-                      <span
-                        class="openbot-chart-gantt-progress-label"
-                        style={{
-                          left: ganttX(row().to ?? 0),
-                          opacity: `clamp(0, calc((${row().to ?? 0} - var(--gantt-t0)) * 2), 1)`,
-                        }}
-                      >
-                        <Show when={row().progress === 1} fallback={formatShare(row().progress ?? 0)}>
-                          <Check aria-hidden="true" />
-                        </Show>
-                      </span>
-                    </Show>
                   </div>
                   <Show when={row().from !== null && row().to !== null}>
                     <span
@@ -860,34 +722,6 @@ export function GanttChart(props: GanttChartProps) {
                 </div>
               )}
             </For>
-            <Show when={links().length > 0}>
-              <svg
-                class={["openbot-chart-gantt-links", `is-${linkStyle()}`]}
-                width={bodyWidth()}
-                height={rows().length * rowHeight()}
-                aria-hidden="true"
-              >
-                <For each={links()} keyed={false}>
-                  {(link, index) => (
-                    <g
-                      class={[
-                        "openbot-chart-gantt-link",
-                        { "is-active": linkActive(link()), "is-muted": linkMuted(link()) },
-                      ]}
-                      style={{ "--gantt-delay": `${900 + Math.min(index, LINK_STAGGER_LIMIT) * 50}ms` }}
-                    >
-                      <Show
-                        when={linkStyle() === "solid"}
-                        fallback={<path class="openbot-chart-gantt-link-path" d={link().d} />}
-                      >
-                        <path class="openbot-chart-gantt-link-path" d={link().d} pathLength="1" />
-                      </Show>
-                      <path class="openbot-chart-gantt-link-arrow" d={link().arrow} />
-                    </g>
-                  )}
-                </For>
-              </svg>
-            </Show>
             <span
               class={["openbot-chart-gantt-crosshair", { "is-visible": isHovering() && !panning() }]}
               style={{ left: ganttX(hoverDay() + 0.5) }}
@@ -913,7 +747,7 @@ export function GanttChart(props: GanttChartProps) {
               class={["openbot-chart-x-pill openbot-chart-gantt-pill", { "is-visible": isHovering() && !panning() }]}
               style={{ left: ganttX(hoverDay() + 0.5) }}
             >
-              {format.date(ganttDayDate(today(), hoverDay()), WEEKDAY_MONTH_DAY)}
+              {format.date(ganttDayDate(today, hoverDay()), WEEKDAY_MONTH_DAY)}
             </span>
           </div>
           <div class="openbot-chart-gantt-overlay" aria-hidden="true">
@@ -931,7 +765,6 @@ export function GanttChart(props: GanttChartProps) {
               <th scope="col">{t("chart.gantt.group")}</th>
               <th scope="col">{t("chart.gantt.start")}</th>
               <th scope="col">{t("chart.gantt.end")}</th>
-              <th scope="col">{t("chart.gantt.progress")}</th>
             </tr>
           </thead>
           <tbody>
@@ -942,7 +775,6 @@ export function GanttChart(props: GanttChartProps) {
                   <td>{row().group}</td>
                   <td>{row().start}</td>
                   <td>{row().end}</td>
-                  <td>{row().progress}</td>
                 </tr>
               )}
             </For>

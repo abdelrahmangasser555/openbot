@@ -24,7 +24,7 @@ import {
   type VoiceLanguage,
   type VoiceModelId,
 } from "@openbot/contracts/ipc";
-import { shortVoiceServerModel, voiceServerHost } from "@openbot/contracts/voice-server";
+import { serverAddressHost, shortVoiceServerModel } from "@openbot/contracts/voice-server";
 import {
   Button,
   buttonVariants,
@@ -706,7 +706,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             {(saved) => (
               <Item class="settings-modal-row">
                 <ItemContent>
-                  <ItemTitle>{voiceServerHost(saved().address)}</ItemTitle>
+                  <ItemTitle>{serverAddressHost(saved().address)}</ItemTitle>
                   <Show when={!serverDictates() && !serverSpeaks()}>
                     <ItemDescription>{t("settings.voice.server.notInUse")}</ItemDescription>
                   </Show>

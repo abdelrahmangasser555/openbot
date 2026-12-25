@@ -5,7 +5,7 @@ import {
   type MessagingConnection,
 } from "@openbot/contracts/ipc";
 import type { ConnectorDetail } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
-import type { SlackIntegrationAgent } from "@openbot/ui/features/settings/SlackIntegrationPanel";
+import type { ChannelAgent } from "@openbot/ui/features/settings/ChannelParts";
 import { WHATSAPP_LINK_IDLE } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
 import { fn } from "storybook/test";
 import type { ConnectorController } from "../src/features/connectors/connector-controller";
@@ -134,7 +134,7 @@ export const STORY_CONNECTOR_DETAILS: readonly ConnectorDetail[] = [
   },
 ];
 
-const ORCHESTRATOR: SlackIntegrationAgent = {
+const ORCHESTRATOR: ChannelAgent = {
   id: "agent-orchestrator",
   name: "Orchestrator",
   title: "Answers in the channel and asks the team",

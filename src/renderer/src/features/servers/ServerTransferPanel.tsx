@@ -2,13 +2,12 @@ import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import { CopyAgentsDialog, type CopyAgentsServer } from "@openbot/ui/features/transfer/CopyAgentsDialog";
 import { InstanceTransferView } from "@openbot/ui/features/transfer/InstanceTransferView";
 import { createSignal, Show, untrack } from "solid-js";
-import { createServerCopyStore, type ServerCopyCalls } from "./server-copy-store";
+import { createServerCopyStore } from "./server-copy-store";
 import { createServerTransferStore, type ServerTransferCalls } from "./server-transfer-store";
 
 export interface ServerCopyOptions {
   servers: readonly CopyAgentsServer[];
   onOpenServer: (serverId: string) => void;
-  calls?: ServerCopyCalls;
 }
 
 export interface ServerTransferOptions {
@@ -69,7 +68,7 @@ function ServerCopy(props: { serverId: string; options: ServerCopyOptions; onClo
   const store = createServerCopyStore(
     untrack(() => props.serverId),
     () => props.options.servers,
-    untrack(() => props.options.calls) ?? window.openbot.instanceTransfer,
+    window.openbot.instanceTransfer,
   );
   const openServer = () => {
     const toId = store.state.toId;

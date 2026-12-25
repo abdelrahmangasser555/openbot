@@ -12,8 +12,6 @@ import { ActivityShine } from "./ActivityShine";
 import { useDuration } from "./RunGroup";
 import { type TraceKeyboard, TraceWaterfallDialog } from "./TraceWaterfall";
 
-export type { AgentStep, AgentStepsFacts } from "../../data";
-
 const STEPS_MAX_HEIGHT = 220;
 
 const MEMORY_ACTION_LABEL = {

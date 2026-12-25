@@ -111,7 +111,7 @@ export function SidebarPinnedGroup() {
                     startNativeItemDragging(event, {
                       className: "sidebar-pinned-drag-preview",
                       data: key(),
-                      source: { kind: "pinned", id: item.chat.id, key: key(), origin: "pinned" },
+                      source: { kind: "pinned", id: item.chat.id, key: key() },
                     });
                   }}
                   onDragEnd={stopSidebarDragging}

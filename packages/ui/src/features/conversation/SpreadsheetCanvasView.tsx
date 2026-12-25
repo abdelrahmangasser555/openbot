@@ -19,7 +19,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, flush, onCleanup, Show, untrack } from "solid-js";
 import { readSelectionText, shownSelectionText } from "./spreadsheet-selection-text";
 
-export interface SpreadsheetCanvasHandle {
+interface SpreadsheetCanvasHandle {
   sheetInfo: SheetInfo;
   renderViewport: (
     sheetIndex: number,

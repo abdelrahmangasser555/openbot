@@ -12,7 +12,7 @@ import { AgentUsagePanel } from "../src/features/usage/AgentUsagePanel";
 import { forgetUsageReports } from "../src/features/usage/usage-report-cache";
 import { PlatformProvider } from "../src/platform";
 import { mockHostAnalytics } from "../src/preview/mock-agent-analytics";
-import { createMockOpenBot } from "./mock-openbot";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 
 type UsageStoryState =
   | "ready"

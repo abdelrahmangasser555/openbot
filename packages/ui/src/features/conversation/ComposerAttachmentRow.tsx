@@ -1,10 +1,10 @@
+import { fileReferenceTone } from "@openbot/brand/file-reference";
 import type { DraftAttachment } from "@openbot/contracts/ipc";
 import { Button, CircleAlert, FileNameText, ImageRemoveButton, RadialProgress, RotateCcw, Spinner } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { fileBadge } from "./AttachmentCards";
-import { attachmentReferenceTone } from "./AttachmentReference";
 import { ImageLightbox, type ImageLightboxOpening, isLightboxImage } from "./ImageLightbox";
 
 export interface ComposerPendingImage {
@@ -58,7 +58,7 @@ export function ComposerAttachmentRow(props: {
                   fallback={
                     <span
                       class="composer-attachment-preview"
-                      data-file-tone={chip() === "file" ? attachmentReferenceTone(attachment.name) : undefined}
+                      data-file-tone={chip() === "file" ? fileReferenceTone(attachment.name) : undefined}
                     >
                       <Show when={chip() === "image"} fallback={fileBadge(attachment)}>
                         <img src={attachment.previewUrl ?? ""} alt="" />
@@ -216,7 +216,7 @@ function ComposerUploadChip(props: {
     >
       <span
         class="composer-attachment-preview"
-        data-file-tone={failed() ? undefined : attachmentReferenceTone(props.upload.name)}
+        data-file-tone={failed() ? undefined : fileReferenceTone(props.upload.name)}
       >
         <Show when={!failed()} fallback={<CircleAlert class="composer-upload-failed-icon" aria-hidden="true" />}>
           {progress(<Spinner size="sm" label={uploadingLabel()} />)}

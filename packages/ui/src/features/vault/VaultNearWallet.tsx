@@ -82,7 +82,7 @@ function createPassed(iso: () => string | null) {
   return passed;
 }
 
-export function VaultNearWalletRow(props: VaultNearWalletProps & { onOpen: () => void }) {
+export function VaultNearWalletRow(props: Omit<VaultNearWalletProps, "agents"> & { onOpen: () => void }) {
   const { t, format, sourceText } = useText();
   const [setup, setSetup] = createSignal(false);
   const connected = () => nearWalletConnected(props.status);

@@ -1,4 +1,3 @@
-import { scaleLinear } from "d3-scale";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
@@ -23,7 +22,7 @@ import {
   sidePlacement,
   type TooltipState,
 } from "./chart-parts";
-import { estimateLabelWidth, seriesValues } from "./chart-scales";
+import { estimateLabelWidth } from "./chart-scales";
 import { createSeriesState } from "./chart-series";
 import { createElementSize } from "./chart-size";
 import type { ChartFrameProps } from "./chart-types";
@@ -31,7 +30,6 @@ import "./matrix-charts.css";
 
 const MARGIN = 60;
 const DEFAULT_LEVELS = 5;
-const DEFAULT_MAX = 100;
 const DEFAULT_ASPECT = "3 / 2";
 const LABEL_OFFSET = 24;
 const TOOLTIP_CHROME_HEIGHT = 48;
@@ -57,9 +55,8 @@ const FULL_TURN = Math.PI * 2;
 
 export type RadarChartProps = ChartFrameProps &
   Readonly<{
-    max?: number;
+    max: number;
     levels?: number;
-    points?: boolean;
   }>;
 
 type Point = Readonly<{ x: number; y: number }>;
@@ -91,13 +88,6 @@ export function RadarChart(props: RadarChartProps) {
   const count = () => props.data.length;
   const angleOf = (index: number) => (index * FULL_TURN) / Math.max(1, count()) - Math.PI / 2;
 
-  const maxValue = createMemo(() => {
-    if (props.max !== undefined && props.max > 0) return props.max;
-    const high = Math.max(0, ...seriesValues(props.data, props.series));
-    if (high <= DEFAULT_MAX) return DEFAULT_MAX;
-    return scaleLinear().domain([0, high]).nice().domain()[1] ?? high;
-  });
-
   const layout = createMemo(() => {
     const { width, height } = size();
     return {
@@ -113,7 +103,7 @@ export function RadarChart(props: RadarChartProps) {
   const shares = createMemo(
     (): RadarShape =>
       props.series.map((entry) =>
-        props.data.map((row) => Math.min(1, Math.max(0, (numericCell(row[entry.key]) ?? 0) / maxValue()))),
+        props.data.map((row) => Math.min(1, Math.max(0, (numericCell(row[entry.key]) ?? 0) / props.max))),
       ),
   );
   const shape = createMorph<RadarShape>({
@@ -186,7 +176,7 @@ export function RadarChart(props: RadarChartProps) {
     if (props.valueAxis === false) return [];
     const frame = layout();
     const time = elapsed();
-    const values = Array.from({ length: levels() }, (_, level) => ((level + 1) * maxValue()) / levels());
+    const values = Array.from({ length: levels() }, (_, level) => ((level + 1) * props.max) / levels());
     const format = axisValueFormat(values);
     return values.map((value, level) => ({
       index: level,
@@ -333,19 +323,17 @@ export function RadarChart(props: RadarChartProps) {
                       fill={polygon().color}
                       stroke={polygon().color}
                     />
-                    <Show when={props.points !== false}>
-                      <For each={polygon().points} keyed={false}>
-                        {(point, index) => (
-                          <circle
-                            class="openbot-chart-radar-point"
-                            cx={point().x}
-                            cy={point().y}
-                            r={pointRadius(polygon().key, index)}
-                            fill={polygon().color}
-                          />
-                        )}
-                      </For>
-                    </Show>
+                    <For each={polygon().points} keyed={false}>
+                      {(point, index) => (
+                        <circle
+                          class="openbot-chart-radar-point"
+                          cx={point().x}
+                          cy={point().y}
+                          r={pointRadius(polygon().key, index)}
+                          fill={polygon().color}
+                        />
+                      )}
+                    </For>
                   </g>
                 )}
               </For>

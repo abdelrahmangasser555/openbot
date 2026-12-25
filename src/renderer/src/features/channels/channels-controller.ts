@@ -47,7 +47,6 @@ interface ChannelsState {
   errorReference: string | null;
   editing: "create" | "settings" | null;
   archived: boolean;
-  collapsed: boolean;
 }
 
 export interface ChannelsEnvironment {
@@ -160,7 +159,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
     error: null,
     errorReference: null,
     archived: false,
-    collapsed: false,
   });
   let disposed = false;
   let pendingCommands = 0;
@@ -1000,9 +998,9 @@ export function createChannelsController(env: ChannelsEnvironment) {
       return channelCompactAvailability ? (await channelCompactAvailability(channelId)).available : true;
     },
     refresh,
-    retry: async (onAccepted?: (accepted: ChannelCommand) => void) => {
+    retry: async () => {
       const previous = failedCommand;
-      if (previous) return (await command(previous, onAccepted)) ? previous : null;
+      if (previous) return (await command(previous)) ? previous : null;
       await refresh();
       return null;
     },
@@ -1061,10 +1059,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
         Object.assign(state, initialChannelView(null));
       });
     },
-    edit: () =>
-      setState((state) => {
-        if (!state.page?.channel.archived) Object.assign(state, { editing: "settings" });
-      }),
     closeEditor: () =>
       setState((state) => {
         state.editing = null;
@@ -1079,10 +1073,6 @@ export function createChannelsController(env: ChannelsEnvironment) {
     toggleArchived: () =>
       setState((state) => {
         Object.assign(state, { archived: !state.archived });
-      }),
-    toggleCollapsed: () =>
-      setState((state) => {
-        Object.assign(state, { collapsed: !state.collapsed });
       }),
   };
 }

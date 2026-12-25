@@ -223,7 +223,6 @@ const context = createSimpleContext({
         onRefresh: credits.refresh,
       }),
       openCredits,
-      closeCredits,
       showAgents,
       toggleAgentList() {
         const listShown = page() === "agents" && layout.narrowPane() === "workspace";

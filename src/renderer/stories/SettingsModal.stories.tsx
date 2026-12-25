@@ -18,8 +18,8 @@ import { LayoutProvider } from "../src/layout";
 import { PlatformProvider } from "../src/platform";
 import { STORY_AGENTS, STORY_SERVERS } from "../src/preview/fixtures";
 import { createMockBilling } from "../src/preview/mock-billing";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 import type { MockVoiceOptions } from "../src/preview/mock-voice";
-import { createMockOpenBot } from "./mock-openbot";
 import { SettingsPageStory } from "./settings-page-story";
 import { previewStorySoundSettings } from "./sound-feedback-fixture";
 
@@ -207,6 +207,7 @@ function SettingsModalStory(props: {
               openTab={props.openTab}
               codexLiveAccess={props.codexLiveAccess}
               onConnectCodex={() => setOpen(false)}
+              onRestartWhenIdle={async () => undefined}
               telemetry={{
                 off: telemetryOff(),
                 setOff: async (off) => {
@@ -274,24 +275,6 @@ function SettingsModalStory(props: {
 
 const meta = {
   title: "Settings/SettingsModal",
-  component: SettingsModal,
-  args: {
-    open: false,
-    value: storyGeneralSettings,
-    onValueChange: fn(),
-    appInfo: storyAppInfo,
-    updateStatus: storyUpdateStatus,
-    onUpdateAction: fn(async () => undefined),
-    account: storyAccount,
-    onUpdateAccountName: fn(async () => undefined),
-    onUpdateAccountAvatar: fn(async () => undefined),
-    onSetChatColor: fn(async () => undefined),
-    onCreateMobileConnect: fn(async () => ({
-      qrData:
-        "openbot://mobile-connect?api=https%3A%2F%2Fapi.openbot.run&ticket=storybook-mobile-ticket_1234567890abcdef",
-      expiresAt: Date.now() + 120_000,
-    })),
-  },
   parameters: {
     layout: "fullscreen",
     a11y: { test: "error" },
@@ -312,7 +295,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof SettingsModal>;
+} satisfies Meta;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -323,7 +306,7 @@ export const Open: Story = {
 
 export const Narrow: Story = {
   render: () => <SettingsModalStory initialOpen />,
-  parameters: { viewport: { defaultViewport: "settingsNarrow" } },
+  globals: { viewport: "settingsNarrow" },
 };
 
 export const Profile: Story = {

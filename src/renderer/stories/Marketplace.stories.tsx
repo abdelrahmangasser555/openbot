@@ -41,7 +41,7 @@ const at = (start: (nav: MarketplaceNavigation) => void, props: Omit<StoryProps,
 
 export const Apps: Story = {};
 
-export const Narrow: Story = { parameters: { viewport: { defaultViewport: "marketplaceNarrow" } } };
+export const Narrow: Story = { globals: { viewport: "marketplaceNarrow" } };
 
 export const Agents = at(tab("agents"));
 

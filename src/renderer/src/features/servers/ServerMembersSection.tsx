@@ -51,7 +51,7 @@ import {
   Trash2,
   UserRound,
 } from "@openbot/ui";
-import { formatMinorMoney } from "@openbot/ui/features/billing/LicenseSection";
+import { formatMinorMoney } from "@openbot/ui/features/billing/money";
 import { MemberRoleMenu } from "@openbot/ui/features/servers/ServerRoles";
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { useText } from "@openbot/ui/text";

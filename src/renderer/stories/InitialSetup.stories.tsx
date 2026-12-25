@@ -3,8 +3,8 @@ import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { InitialSetup } from "../src/features/onboarding/InitialSetup";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 import { STORY_AGENT_STATUS } from "./fixtures";
-import { createMockOpenBot } from "./mock-openbot";
 import { createFakeConnection } from "./provider-connection-fixture";
 
 type InitialSetupArgs = Parameters<typeof InitialSetup>[0];
@@ -31,14 +31,13 @@ function MockedInitialSetup(props: { args: InitialSetupArgs }) {
 const args: InitialSetupArgs = {
   state: { completed: false, preferredProvider: "codex", preferredModel: null },
   agentStatus: openCodeInstalledAgentStatus,
-  platform: "darwin",
   accountEmail: "ada@example.com",
   onSave: fn(async () => undefined),
   onPreviewInvite: fn(async () => {
     throw new Error("Not available in this story.");
   }),
   onJoinRemote: fn(async () => undefined),
-  onClose: fn(),
+  onRestartWhenIdle: fn(async () => undefined),
   connection: createFakeConnection({ browser: fn(async () => undefined), alternative: [] }),
   onAddCustomProvider: fn(async () => "restarted" as const),
   onDeleteCustomProvider: fn(async () => "restarted" as const),

@@ -58,7 +58,7 @@ import {
   ItemMedia,
   ItemTitle,
   KeyRound,
-  Link,
+  Link2,
   LogIn,
   LogOut,
   Pencil,
@@ -79,7 +79,7 @@ import {
   Switch,
   Text,
   Trash2,
-  UserRoundPlus,
+  UserPlus,
   X,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
@@ -737,7 +737,7 @@ function AlternativeItem(props: { row: ProviderRow; provider: AgentProviderId })
       {(kind) => (
         <DropdownMenu.Item onSelect={props.row.signInAlternative}>
           <Show when={kind() === "address"} fallback={<Smartphone aria-hidden="true" />}>
-            <Link aria-hidden="true" />
+            <Link2 aria-hidden="true" />
           </Show>
           {kind() === "address" ? t("provider.action.pasteAddress") : providerCodeSignInText(t, props.provider)}
         </DropdownMenu.Item>
@@ -860,7 +860,6 @@ function AccountsSection(props: SectionProps) {
       await props.accountActions?.connectKey?.(props.option.id, accountId, key);
     },
     clearProviderApiKey: async () => undefined,
-    openExternal: async () => undefined,
   });
   const [removing, setRemoving] = createSignal<ProviderPickerAccount | null>(null);
   const [resetting, setResetting] = createSignal<ProviderPickerAccount | null>(null);
@@ -971,7 +970,7 @@ function AccountsSection(props: SectionProps) {
             disabled={props.disabled || !props.row.accountsOffered() || accounts().length >= maxAccounts() || adding()}
             onClick={() => (keyOffered() ? setKeyTarget(null) : props.row.addAccount())}
           >
-            <UserRoundPlus aria-hidden="true" />
+            <UserPlus aria-hidden="true" />
             {t("provider.account.add")}
           </Button>
           <Show when={addKeyButtonOffered()}>
@@ -2078,12 +2077,7 @@ function PromptCacheSection(props: {
                   itemComponent={(item) => <SelectItem item={item.item}>{label(item.item.rawValue)}</SelectItem>}
                 >
                   <SelectTrigger size="sm" aria-labelledby="provider-settings-prompt-cache-label">
-                    <SelectValue<PromptCacheTtl>>
-                      {(state) => {
-                        const selected = state.selectedOption();
-                        return selected ? label(selected) : "";
-                      }}
-                    </SelectValue>
+                    <SelectValue<PromptCacheTtl>>{(state) => label(state.selectedOption())}</SelectValue>
                   </SelectTrigger>
                   <SelectContent mount={props.menuMount} />
                 </Select>
@@ -2192,12 +2186,7 @@ function CompactWindowSection(props: {
                   itemComponent={(item) => <SelectItem item={item.item}>{label(item.item.rawValue)}</SelectItem>}
                 >
                   <SelectTrigger size="sm" aria-labelledby="provider-settings-compact-window-label">
-                    <SelectValue<CompactWindowChoice>>
-                      {(state) => {
-                        const selected = state.selectedOption();
-                        return selected ? label(selected) : "";
-                      }}
-                    </SelectValue>
+                    <SelectValue<CompactWindowChoice>>{(state) => label(state.selectedOption())}</SelectValue>
                   </SelectTrigger>
                   <SelectContent mount={props.menuMount} />
                 </Select>

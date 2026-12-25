@@ -572,10 +572,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     if (lastAgentId) flushDirtyTextFields(lastAgentId);
   });
 
-  async function saveAgentPatch(
-    updates: Omit<UpdateAgentInput, "agentId">,
-    agentId = props.agent.id,
-  ): Promise<boolean> {
+  async function saveAgentPatch(updates: Omit<UpdateAgentInput, "agentId">, agentId: string): Promise<boolean> {
     if (!disposed && props.agent.id === agentId) setSaveError(null);
     try {
       await props.onUpdateAgent(agentId, updates);
@@ -685,7 +682,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   async function saveRuntimeSettings(
     settings: AgentRuntimeSettings,
     updates: AgentRuntimeSettingsPatch,
-    agentId = props.agent.id,
+    agentId: string,
   ): Promise<boolean> {
     setSaveError(null);
     try {
@@ -1100,8 +1097,6 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
             />
           )}
         </Show>
-      </Show>
-      <Show when={!props.detailOpen}>
         <SettingsPanelContent>
           <div ref={(element) => (pageRoot = element)} class="agent-settings-page">
             <Show when={page() === null}>
@@ -1854,7 +1849,6 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
               : "agentSettings.fullAccess.title",
           )}
           description={widenDescription()}
-          cancelLabel={t("common.cancel")}
           confirmLabel={t(
             draft.confirmingPermission === "ask"
               ? "agentSettings.fullAccess.askConfirm"

@@ -2712,13 +2712,6 @@ textarea {
   overflow-y: auto;
 }
 
-@keyframes agent-context-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(-3px);
-  }
-}
-
 .agent-avatar {
   display: grid;
   width: 32px;
@@ -2738,7 +2731,7 @@ textarea {
   width: 128%;
   height: 128%;
   overflow: visible;
-  translate: var(--agent-avatar-optical-offset-x, 0) var(--agent-avatar-optical-offset, 0);
+  translate: 0 var(--agent-avatar-optical-offset, 0);
   pointer-events: none;
 }
 

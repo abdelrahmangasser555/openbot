@@ -15,7 +15,7 @@ import {
   createConnectorActions,
   NO_WATCH,
 } from "./connector-controller";
-import { type GitHubConnectorPort, githubConnectorPort } from "./github-connector-port";
+import type { GitHubConnectorPort } from "./github-connector-port";
 
 const REPOSITORIES_FAILED_TOAST = "github-repositories-failed";
 const STATUS_RETRY_MS = [2_000, 4_000, 8_000];
@@ -25,7 +25,7 @@ export interface GitHubConnectorController extends ConnectorController {
 }
 
 export function createGitHubConnector(
-  port: () => GitHubConnectorPort = githubConnectorPort,
+  port: () => GitHubConnectorPort,
   hostName: () => string | undefined = () => undefined,
 ): GitHubConnectorController {
   const [status, setStatus] = createSignal<GitHubConnectorStatus>(DISCONNECTED_GITHUB_CONNECTOR);

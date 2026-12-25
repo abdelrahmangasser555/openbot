@@ -235,11 +235,11 @@ export function EmailTemplateDialog(props: {
     if (shown) openDesign(target.design);
   };
 
-  const isSelected = (candidate: Selection) => {
+  const isSelected = (candidate: Exclude<Selection, { kind: "new" }>) => {
     const current = selection();
     if (current.kind === "design" && candidate.kind === "design") return current.design === candidate.design;
     if (current.kind === "template" && candidate.kind === "template") return current.id === candidate.id;
-    return current.kind === "new" && candidate.kind === "new";
+    return false;
   };
 
   return (

@@ -8,8 +8,8 @@ import { ConversationControllerProvider } from "../src/features/conversation/con
 import { TasksView } from "../src/features/tasks/TasksView";
 import { desktopTasksSource } from "../src/features/tasks/tasks-port";
 import { PlatformProvider } from "../src/platform";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
 import { requireFixture, STORY_AGENTS } from "./fixtures";
-import { createMockOpenBot } from "./mock-openbot";
 
 const MINUTE = 60_000;
 const NOW = Date.now();
