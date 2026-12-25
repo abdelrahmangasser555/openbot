@@ -1123,6 +1123,7 @@ import {
   type BitwardenCliRunner,
   BitwardenConnectorService,
   BitwardenKeyIdBackfillError,
+  runBitwardenCli,
 } from "../src/main/bitwarden-connector-service";
 import { BitwardenConnectorStore } from "../src/main/bitwarden-connector-store";
 import { createBrowserProfileService } from "../src/main/browser-profile-service";
@@ -3614,6 +3615,7 @@ const bitwardenFile = join(root, "openbot-bitwarden-connector-v1.json");
 const bitwardenCalls: { args: string[]; env: Record<string, string> }[] = [];
 let bitwardenUnlockGate: { started: () => void; released: Promise<void> } | null = null;
 let bitwardenServerRefusesBackfill = false;
+let bitwardenFailedStep: { command: string; stderr: string } | null = null;
 interface BitwardenCliState {
   server: string | null;
   signedIn: boolean;
@@ -3627,10 +3629,17 @@ function saveBitwardenCliState(change: Partial<BitwardenCliState>): void {
   mkdirSync(bitwardenData, { recursive: true });
   writeFileSync(join(bitwardenData, "data.json"), JSON.stringify({ ...bitwardenCliState(), ...change }));
 }
-const fakeBitwardenCli: BitwardenCliRunner = async (_executable, args, env) => {
+const fakeBitwardenCli: BitwardenCliRunner = async (_executable, args, env, signal) => {
   bitwardenCalls.push({ args, env: { ...env } });
   if (env.BITWARDENCLI_APPDATA_DIR !== bitwardenData) throw new Error("bw ran outside the host data folder.");
   const [command, target] = args;
+  if (bitwardenFailedStep && command === bitwardenFailedStep.command)
+    return runBitwardenCli(
+      process.execPath,
+      ["-e", "process.stderr.write(process.env.BW_E2E_STDERR); process.exit(1);"],
+      { ...env, BW_E2E_STDERR: bitwardenFailedStep.stderr },
+      signal,
+    );
   const state = bitwardenCliState();
   if (command === "status")
     return JSON.stringify({ status: state.signedIn ? "locked" : "unauthenticated", serverUrl: state.server });
@@ -21817,6 +21826,44 @@ try {
         !existsSync(bitwardenData),
       { wrongKey: summary(wrongKey), wrongKeyStatus },
     );
+    const settingsUnread = "Unable to fetch ServerConfig from https://vault.example.com/api FetchError: ECONNRESET\n";
+    const tokenFailed = "FetchError: request to https://vault.example.com/identity/connect/token failed, reason:";
+    const reasons = [
+      ["login", "client_id or client_secret is incorrect. Try again.", "error.connector.bitwardenHostKeyRefused"],
+      ["login", "Incorrect client_secret", "error.connector.bitwardenHostKeyRefused"],
+      [
+        "login",
+        `${tokenFailed} unable to verify the first certificate`,
+        "error.connector.bitwardenHostCertificateUntrusted",
+      ],
+      ["login", `${tokenFailed} certificate has expired`, "error.connector.bitwardenHostCertificateExpired"],
+      [
+        "login",
+        `${tokenFailed} Hostname/IP does not match certificate's altnames: Host: vault.example.com.`,
+        "error.connector.bitwardenHostCertificateAddress",
+      ],
+      ["login", `${tokenFailed} connect ECONNREFUSED 127.0.0.1:443`, "error.connector.bitwardenHostUnreachable"],
+      ["login", "Rate limit exceeded. Try again later.", "error.connector.bitwardenHostSignInFailed"],
+      ["unlock", "Invalid master password.", "error.connector.bitwardenHostUnlockFailed"],
+      ["sync", `${tokenFailed} getaddrinfo ENOTFOUND vault.example.com`, "error.connector.bitwardenHostUnreachable"],
+    ] as const;
+    for (const [command, answer, key] of reasons) {
+      bitwardenFailedStep = { command, stderr: `${settingsUnread}${answer}\n` };
+      const reasonSettled = bitwardenSettled(bitwardenConnector);
+      await connectAs(adaToken, input);
+      await reasonSettled;
+      const shown = await call("POST", BITWARDEN_CONNECTOR_ROUTES.status, {
+        token: adaToken,
+        json: {},
+        capabilities: bitwardenCapabilities,
+      });
+      check(
+        `a failed Bitwarden ${command} (${answer.slice(-40)}) shows only its safe reason`,
+        isDeepStrictEqual(shown.body, { state: "disconnected", serverUrl: null, error: sourceText(key) }),
+        summary(shown),
+      );
+    }
+    bitwardenFailedStep = null;
     bitwardenCalls.length = 0;
     const wrongSettled = bitwardenSettled(bitwardenConnector);
     const wrong = await connectAs(adaToken, { ...input, masterPassword: "wrong-master-password" });

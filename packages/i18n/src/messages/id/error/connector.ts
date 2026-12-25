@@ -97,6 +97,18 @@ export const messages = {
     "Gagal membuka Bitwarden di server ini. Periksa alamat server, kunci API, dan kata sandi utama. Pastikan ada satu folder bernama Shared with OpenBot. Lalu hubungkan kembali.",
   "error.connector.bitwardenHostSignInFailed":
     "Gagal masuk ke Bitwarden di server ini. Periksa alamat server dan kunci API, lalu hubungkan kembali.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden tidak menerima kunci API. Periksa client_id dan client_secret, dan pastikan alamat server adalah alamat akun Anda. Lalu hubungkan kembali.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Sertifikat keamanan server Bitwarden sudah kedaluwarsa. Perbarui di server Bitwarden, lalu hubungkan kembali.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Sertifikat keamanan server Bitwarden dibuat untuk alamat lain. Periksa alamat server, lalu hubungkan kembali.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "Server ini tidak memercayai sertifikat keamanan server Bitwarden. Tambahkan sertifikat root-nya ke sertifikat tepercaya di server ini dan mulai ulang OpenBot di server ini. Lalu hubungkan kembali.",
+  "error.connector.bitwardenHostUnreachable":
+    "Server ini tidak dapat menjangkau server Bitwarden. Periksa alamat server dan pastikan server Bitwarden berjalan. Lalu hubungkan kembali.",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden tidak menjawab tepat waktu. Pastikan server Bitwarden berjalan, lalu hubungkan kembali.",
   "error.connector.bitwardenHostUnlockFailed":
     "Gagal membuka kunci Bitwarden di server ini. Periksa kata sandi utama, lalu hubungkan kembali.",
   "error.connector.bitwardenCliInstallFailed":

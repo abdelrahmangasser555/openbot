@@ -85,6 +85,18 @@ export const messages = {
     "이 서버에서 Bitwarden을 열 수 없어요. 서버 주소, API 키, 마스터 비밀번호를 확인하고 Shared with OpenBot이라는 폴더가 하나 있는지 확인해 주세요. 그런 다음 다시 연결해 주세요.",
   "error.connector.bitwardenHostSignInFailed":
     "이 서버에서 Bitwarden에 로그인할 수 없어요. 서버 주소와 API 키를 확인한 후 다시 연결해 주세요.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden이 API 키를 받아들이지 않았어요. client_id와 client_secret, 그리고 서버 주소가 내 계정의 주소인지 확인한 후 다시 연결해 주세요.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Bitwarden 서버의 보안 인증서가 만료되었어요. Bitwarden 서버에서 인증서를 갱신한 후 다시 연결해 주세요.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Bitwarden 서버의 보안 인증서가 다른 주소용이에요. 서버 주소를 확인한 후 다시 연결해 주세요.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "이 서버가 Bitwarden 서버의 보안 인증서를 신뢰하지 않아요. 루트 인증서를 이 서버의 신뢰할 수 있는 인증서에 추가하고 이 서버의 OpenBot을 다시 시작한 후 다시 연결해 주세요.",
+  "error.connector.bitwardenHostUnreachable":
+    "이 서버에서 Bitwarden 서버에 연결할 수 없어요. 서버 주소와 Bitwarden 서버가 실행 중인지 확인한 후 다시 연결해 주세요.",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden이 제시간에 응답하지 않았어요. Bitwarden 서버가 실행 중인지 확인한 후 다시 연결해 주세요.",
   "error.connector.bitwardenHostUnlockFailed":
     "이 서버에서 Bitwarden 잠금을 해제할 수 없어요. 마스터 비밀번호를 확인한 후 다시 연결해 주세요.",
   "error.connector.bitwardenCliInstallFailed":

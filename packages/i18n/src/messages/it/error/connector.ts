@@ -87,6 +87,18 @@ export const messages = {
     "Impossibile aprire Bitwarden su questo server. Controlla l’indirizzo del server, la chiave API e la password principale, e verifica che una cartella si chiami Shared with OpenBot. Poi connetti di nuovo.",
   "error.connector.bitwardenHostSignInFailed":
     "Impossibile accedere a Bitwarden su questo server. Controlla l’indirizzo del server e la chiave API, poi connetti di nuovo.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden non ha accettato la chiave API. Controlla client_id e client_secret, e che l’indirizzo del server sia quello del tuo account. Poi connetti di nuovo.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Il certificato di sicurezza del server Bitwarden è scaduto. Rinnovalo sul server Bitwarden, poi connetti di nuovo.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Il certificato di sicurezza del server Bitwarden è per un altro indirizzo. Controlla l’indirizzo del server, poi connetti di nuovo.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "Questo server non considera attendibile il certificato di sicurezza del server Bitwarden. Aggiungi il suo certificato radice ai certificati attendibili di questo server e riavvia OpenBot su questo server. Poi connetti di nuovo.",
+  "error.connector.bitwardenHostUnreachable":
+    "Questo server non riesce a raggiungere il server Bitwarden. Controlla l’indirizzo del server e che il server Bitwarden sia in funzione. Poi connetti di nuovo.",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden non ha risposto in tempo. Controlla che il server Bitwarden sia in funzione, poi connetti di nuovo.",
   "error.connector.bitwardenHostUnlockFailed":
     "Impossibile sbloccare Bitwarden su questo server. Controlla la password principale, poi connetti di nuovo.",
   "error.connector.bitwardenCliInstallFailed":

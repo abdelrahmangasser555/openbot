@@ -89,6 +89,18 @@ export const messages = {
     "เปิด Bitwarden บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์ คีย์ API และรหัสผ่านหลัก และตรวจสอบว่ามีโฟลเดอร์หนึ่งชื่อ Shared with OpenBot แล้วเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenHostSignInFailed":
     "ลงชื่อเข้าใช้ Bitwarden บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์และคีย์ API แล้วเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden ไม่ยอมรับคีย์ API ตรวจสอบ client_id และ client_secret และตรวจสอบว่าที่อยู่เซิร์ฟเวอร์เป็นของบัญชีคุณ แล้วเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenHostCertificateExpired":
+    "ใบรับรองความปลอดภัยของเซิร์ฟเวอร์ Bitwarden หมดอายุแล้ว ต่ออายุบนเซิร์ฟเวอร์ Bitwarden แล้วเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenHostCertificateAddress":
+    "ใบรับรองความปลอดภัยของเซิร์ฟเวอร์ Bitwarden เป็นของที่อยู่อื่น ตรวจสอบที่อยู่เซิร์ฟเวอร์ แล้วเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "เซิร์ฟเวอร์นี้ไม่เชื่อถือใบรับรองความปลอดภัยของเซิร์ฟเวอร์ Bitwarden เพิ่มใบรับรองรูทของเซิร์ฟเวอร์นั้นในใบรับรองที่เชื่อถือของเซิร์ฟเวอร์นี้ และรีสตาร์ต OpenBot บนเซิร์ฟเวอร์นี้ แล้วเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenHostUnreachable":
+    "เซิร์ฟเวอร์นี้เข้าถึงเซิร์ฟเวอร์ Bitwarden ไม่ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์ และตรวจสอบว่าเซิร์ฟเวอร์ Bitwarden ทำงานอยู่ แล้วเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden ไม่ตอบภายในเวลาที่กำหนด ตรวจสอบว่าเซิร์ฟเวอร์ Bitwarden ทำงานอยู่ แล้วเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenHostUnlockFailed": "ปลดล็อก Bitwarden บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบรหัสผ่านหลัก แล้วเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenCliInstallFailed":
     "ติดตั้ง Bitwarden CLI บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบการเชื่อมต่อเครือข่ายของเซิร์ฟเวอร์ แล้วเชื่อมต่ออีกครั้ง",

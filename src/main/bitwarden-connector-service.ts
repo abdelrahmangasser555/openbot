@@ -93,7 +93,9 @@ function failure(): PasswordVaultError {
 }
 function stepFailure(
   key: "error.connector.bitwardenHostSignInFailed" | "error.connector.bitwardenHostUnlockFailed",
+  error?: PasswordVaultError,
 ): PasswordVaultError {
+  if (error?.cause instanceof BitwardenHostError) return error;
   return new PasswordVaultError({ cause: new Error(sourceText(key)) });
 }
 function cliMissing(): PasswordVaultError {
@@ -101,9 +103,38 @@ function cliMissing(): PasswordVaultError {
 }
 
 export class BitwardenKeyIdBackfillError extends Error {}
-class BitwardenCliOutdatedError extends Error {}
+class BitwardenHostError extends Error {}
 
 const OUTDATED_CLI_REPLIES = ["invalid_client_version", "Please update your app to continue using Bitwarden"];
+const CLI_ANSWERS = [
+  [
+    "error.connector.bitwardenHostKeyRefused",
+    /client_id or client_secret is incorrect|(?:Invalid|Malformed) client_id|Incorrect client_secret/u,
+  ],
+  ["error.connector.bitwardenHostCertificateExpired", /certificate has expired/u],
+  ["error.connector.bitwardenHostCertificateAddress", /does not match certificate's altnames/u],
+  [
+    "error.connector.bitwardenHostCertificateUntrusted",
+    /self[- ]signed certificate|unable to get (?:local )?issuer certificate|unable to verify the first certificate|certificate not trusted/u,
+  ],
+  [
+    "error.connector.bitwardenHostUnreachable",
+    /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ETIMEDOUT)\b|socket hang up/u,
+  ],
+] as const;
+
+function cliFailure(stderr: string, timedOut: boolean): Error {
+  if (stderr.includes("KeyIdBackfillError"))
+    return new BitwardenKeyIdBackfillError(sourceText("error.connector.bitwardenFailed"));
+  if (OUTDATED_CLI_REPLIES.some((reply) => stderr.includes(reply)))
+    return new BitwardenHostError(sourceText("error.connector.bitwardenCliOutdated"));
+  if (timedOut) return new BitwardenHostError(sourceText("error.connector.bitwardenHostTimedOut"));
+  const answer = stderr.trimEnd().split("\n").at(-1) ?? "";
+  const known = CLI_ANSWERS.find(([, pattern]) => pattern.test(answer));
+  return known
+    ? new BitwardenHostError(sourceText(known[0]))
+    : new Error(sourceText("error.connector.bitwardenFailed"));
+}
 
 const CLI_TIMEOUT_MS = 30_000;
 
@@ -130,12 +161,13 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
   const target = cliSpawnTarget(executable, args);
   const wrapper = target.windowsVerbatimArguments;
   return new Promise((resolve, reject) => {
+    let timedOut = false;
     const child = execFile(
       target.command,
       target.args,
       {
         env,
-        ...(wrapper ? {} : { signal, timeout: CLI_TIMEOUT_MS }),
+        ...(wrapper ? {} : { signal }),
         maxBuffer: 8 * 1024 * 1024,
         windowsHide: true,
         windowsVerbatimArguments: wrapper,
@@ -144,15 +176,15 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
         clearTimeout(timer);
         signal.removeEventListener("abort", stop);
         if (!error) resolve(stdout);
-        else if (stderr.includes("KeyIdBackfillError"))
-          reject(new BitwardenKeyIdBackfillError(sourceText("error.connector.bitwardenFailed")));
-        else if (OUTDATED_CLI_REPLIES.some((reply) => stderr.includes(reply)))
-          reject(new BitwardenCliOutdatedError(sourceText("error.connector.bitwardenCliOutdated")));
-        else reject(new Error(sourceText("error.connector.bitwardenFailed")));
+        else reject(cliFailure(stderr, timedOut));
       },
     );
     const stop = () => Effect.runFork(stopWindowsProcessTree(child).pipe(Effect.ignore));
-    const timer = wrapper ? setTimeout(stop, CLI_TIMEOUT_MS).unref() : undefined;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      if (wrapper) stop();
+      else child.kill();
+    }, CLI_TIMEOUT_MS).unref();
     if (!wrapper) return;
     if (signal.aborted) stop();
     else signal.addEventListener("abort", stop, { once: true });
@@ -546,13 +578,7 @@ export class BitwardenConnectorService implements PasswordVault {
         yield* this.#call(session, ["login", "--apikey"], {
           BW_CLIENTID: record.clientId,
           BW_CLIENTSECRET: record.clientSecret,
-        }).pipe(
-          Effect.mapError((error) =>
-            error.cause instanceof BitwardenCliOutdatedError
-              ? error
-              : stepFailure("error.connector.bitwardenHostSignInFailed"),
-          ),
-        );
+        }).pipe(Effect.mapError((error) => stepFailure("error.connector.bitwardenHostSignInFailed", error)));
       }
       const unlock = this.#call(session, ["unlock", "--passwordenv", "BW_PASSWORD", "--raw"], {
         BW_PASSWORD: record.masterPassword,
@@ -565,7 +591,7 @@ export class BitwardenConnectorService implements PasswordVault {
             return unlock;
           },
         ),
-        Effect.mapError(() => stepFailure("error.connector.bitwardenHostUnlockFailed")),
+        Effect.mapError((error) => stepFailure("error.connector.bitwardenHostUnlockFailed", error)),
       )).trim();
       if (!key) return yield* stepFailure("error.connector.bitwardenHostUnlockFailed");
       registerSecretValue(key);
@@ -655,7 +681,7 @@ export class BitwardenConnectorService implements PasswordVault {
           return pending.finally(() => this.#running.delete(pending));
         },
         catch: (error) =>
-          error instanceof BitwardenKeyIdBackfillError || (session.host && error instanceof BitwardenCliOutdatedError)
+          error instanceof BitwardenKeyIdBackfillError || (session.host && error instanceof BitwardenHostError)
             ? new PasswordVaultError({ cause: error })
             : failure(),
       });
@@ -688,10 +714,10 @@ function registerRecord(record: BitwardenConnectorRecord): void {
 }
 
 function hostError(cause: unknown): string {
+  if (cause instanceof BitwardenHostError) return cause.message;
   const named = [
     sourceText("error.connector.bitwardenCliInstallFailed"),
     sourceText("error.connector.bitwardenCliCannotStart"),
-    sourceText("error.connector.bitwardenCliOutdated"),
     sourceText("error.connector.bitwardenHostSignInFailed"),
     sourceText("error.connector.bitwardenHostUnlockFailed"),
     sourceText("error.connector.bitwardenFolderMissing"),

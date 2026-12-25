@@ -89,6 +89,18 @@ export const messages = {
     "このサーバーで Bitwarden を開けませんでした。サーバーのアドレス、API キー、マスターパスワードを確認し、Shared with OpenBot という名前のフォルダーが 1 つあることを確認してから、もう一度接続してください。",
   "error.connector.bitwardenHostSignInFailed":
     "このサーバーで Bitwarden にサインインできませんでした。サーバーのアドレスと API キーを確認してから、もう一度接続してください。",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden が API キーを受け付けませんでした。client_id と client_secret、およびサーバーのアドレスがご自分のアカウントのものであることを確認してから、もう一度接続してください。",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Bitwarden サーバーのセキュリティ証明書の有効期限が切れています。Bitwarden サーバーで証明書を更新してから、もう一度接続してください。",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Bitwarden サーバーのセキュリティ証明書は別のアドレス用です。サーバーのアドレスを確認してから、もう一度接続してください。",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "このサーバーは Bitwarden サーバーのセキュリティ証明書を信頼していません。そのルート証明書をこのサーバーの信頼済み証明書に追加し、このサーバーの OpenBot を再起動してから、もう一度接続してください。",
+  "error.connector.bitwardenHostUnreachable":
+    "このサーバーから Bitwarden サーバーに接続できません。サーバーのアドレスと、Bitwarden サーバーが動作していることを確認してから、もう一度接続してください。",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden が時間内に応答しませんでした。Bitwarden サーバーが動作していることを確認してから、もう一度接続してください。",
   "error.connector.bitwardenHostUnlockFailed":
     "このサーバーで Bitwarden のロックを解除できませんでした。マスターパスワードを確認してから、もう一度接続してください。",
   "error.connector.bitwardenCliInstallFailed":

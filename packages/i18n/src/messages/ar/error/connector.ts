@@ -93,6 +93,18 @@ export const messages = {
     "تعذّر فتح Bitwarden على هذا الخادم. تحقق من عنوان الخادم ومفتاح API وكلمة المرور الرئيسية، وتأكد من وجود مجلد واحد باسم Shared with OpenBot. ثم اتصل مرة أخرى.",
   "error.connector.bitwardenHostSignInFailed":
     "تعذّر تسجيل الدخول إلى Bitwarden على هذا الخادم. تحقق من عنوان الخادم ومفتاح API، ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenHostKeyRefused":
+    "لم يقبل Bitwarden مفتاح API. تحقق من client_id وclient_secret، ومن أن عنوان الخادم هو عنوان حسابك. ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "انتهت صلاحية شهادة الأمان لخادم Bitwarden. جدّدها على خادم Bitwarden، ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "شهادة الأمان لخادم Bitwarden مخصّصة لعنوان آخر. تحقق من عنوان الخادم، ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "لا يثق هذا الخادم بشهادة الأمان لخادم Bitwarden. أضف شهادته الجذرية إلى الشهادات الموثوقة على هذا الخادم وأعد تشغيل OpenBot عليه. ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenHostUnreachable":
+    "لا يستطيع هذا الخادم الوصول إلى خادم Bitwarden. تحقق من عنوان الخادم ومن أن خادم Bitwarden يعمل. ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenHostTimedOut":
+    "لم يستجب Bitwarden في الوقت المحدد. تحقق من أن خادم Bitwarden يعمل، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenHostUnlockFailed":
     "تعذّر فتح قفل Bitwarden على هذا الخادم. تحقق من كلمة المرور الرئيسية، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenCliInstallFailed":

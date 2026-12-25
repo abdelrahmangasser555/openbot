@@ -89,6 +89,18 @@ export const messages = {
     "Kan Bitwarden niet openen op deze server. Controleer het serveradres, de API-sleutel en het hoofdwachtwoord, en zorg dat één map de naam Shared with OpenBot heeft. Verbind daarna opnieuw.",
   "error.connector.bitwardenHostSignInFailed":
     "Kan niet inloggen bij Bitwarden op deze server. Controleer het serveradres en de API-sleutel en verbind opnieuw.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden heeft de API-sleutel niet geaccepteerd. Controleer de client_id en de client_secret, en of het serveradres bij je account hoort. Verbind daarna opnieuw.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Het beveiligingscertificaat van de Bitwarden-server is verlopen. Vernieuw het op de Bitwarden-server en verbind opnieuw.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Het beveiligingscertificaat van de Bitwarden-server is voor een ander adres. Controleer het serveradres en verbind opnieuw.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "Deze server vertrouwt het beveiligingscertificaat van de Bitwarden-server niet. Voeg het rootcertificaat ervan toe aan de vertrouwde certificaten van deze server en start OpenBot op deze server opnieuw. Verbind daarna opnieuw.",
+  "error.connector.bitwardenHostUnreachable":
+    "Deze server kan de Bitwarden-server niet bereiken. Controleer het serveradres en of de Bitwarden-server actief is. Verbind daarna opnieuw.",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden heeft niet op tijd geantwoord. Controleer of de Bitwarden-server actief is en verbind opnieuw.",
   "error.connector.bitwardenHostUnlockFailed":
     "Kan Bitwarden niet ontgrendelen op deze server. Controleer het hoofdwachtwoord en verbind opnieuw.",
   "error.connector.bitwardenCliInstallFailed":

@@ -92,6 +92,17 @@ export const messages = {
     "לא ניתן לפתוח את Bitwarden בשרת הזה. יש לבדוק את כתובת השרת, את מפתח ה-API ואת הסיסמה הראשית, ולוודא שתיקייה אחת נקראת Shared with OpenBot. לאחר מכן יש להתחבר שוב.",
   "error.connector.bitwardenHostSignInFailed":
     "לא ניתן להיכנס ל-Bitwarden בשרת הזה. יש לבדוק את כתובת השרת ואת מפתח ה-API ולהתחבר שוב.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden לא קיבל את מפתח ה-API. יש לבדוק את client_id ואת client_secret, ושכתובת השרת היא הכתובת של החשבון שלך. לאחר מכן יש להתחבר שוב.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "תוקף אישור האבטחה של שרת Bitwarden פג. יש לחדש אותו בשרת Bitwarden ולהתחבר שוב.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "אישור האבטחה של שרת Bitwarden מיועד לכתובת אחרת. יש לבדוק את כתובת השרת ולהתחבר שוב.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "השרת הזה לא נותן אמון באישור האבטחה של שרת Bitwarden. יש להוסיף את אישור הבסיס שלו לאישורים המהימנים של השרת הזה ולהפעיל מחדש את OpenBot בשרת הזה. לאחר מכן יש להתחבר שוב.",
+  "error.connector.bitwardenHostUnreachable":
+    "השרת הזה לא מצליח להגיע לשרת Bitwarden. יש לבדוק את כתובת השרת ושהשרת של Bitwarden פועל. לאחר מכן יש להתחבר שוב.",
+  "error.connector.bitwardenHostTimedOut": "Bitwarden לא ענה בזמן. יש לבדוק ששרת Bitwarden פועל ולהתחבר שוב.",
   "error.connector.bitwardenHostUnlockFailed":
     "לא ניתן לבטל את הנעילה של Bitwarden בשרת הזה. יש לבדוק את הסיסמה הראשית ולהתחבר שוב.",
   "error.connector.bitwardenCliInstallFailed":

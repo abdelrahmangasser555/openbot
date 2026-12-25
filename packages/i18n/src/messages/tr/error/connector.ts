@@ -87,6 +87,18 @@ export const messages = {
     "Bu sunucuda Bitwarden açılamadı. Sunucu adresini, API anahtarını ve ana parolayı kontrol edin ve bir klasörün adının Shared with OpenBot olduğundan emin olun. Sonra tekrar bağlanın.",
   "error.connector.bitwardenHostSignInFailed":
     "Bu sunucuda Bitwarden'da oturum açılamadı. Sunucu adresini ve API anahtarını kontrol edin, sonra tekrar bağlanın.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden API anahtarını kabul etmedi. client_id ve client_secret değerlerini ve sunucu adresinin hesabınıza ait olduğunu kontrol edin. Sonra tekrar bağlanın.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Bitwarden sunucusunun güvenlik sertifikasının süresi doldu. Sertifikayı Bitwarden sunucusunda yenileyin, sonra tekrar bağlanın.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Bitwarden sunucusunun güvenlik sertifikası başka bir adres için. Sunucu adresini kontrol edin, sonra tekrar bağlanın.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "Bu sunucu, Bitwarden sunucusunun güvenlik sertifikasına güvenmiyor. Kök sertifikasını bu sunucunun güvenilen sertifikalarına ekleyin ve bu sunucuda OpenBot'u yeniden başlatın. Sonra tekrar bağlanın.",
+  "error.connector.bitwardenHostUnreachable":
+    "Bu sunucu Bitwarden sunucusuna ulaşamıyor. Sunucu adresini ve Bitwarden sunucusunun çalıştığını kontrol edin. Sonra tekrar bağlanın.",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden zamanında yanıt vermedi. Bitwarden sunucusunun çalıştığını kontrol edin, sonra tekrar bağlanın.",
   "error.connector.bitwardenHostUnlockFailed":
     "Bu sunucuda Bitwarden kilidi açılamadı. Ana parolayı kontrol edin, sonra tekrar bağlanın.",
   "error.connector.bitwardenCliInstallFailed":

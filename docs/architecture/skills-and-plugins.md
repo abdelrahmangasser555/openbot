@@ -179,9 +179,10 @@ resolved to an absolute path from absolute `PATH` entries or common installation
 It runs fixed arguments without a shell and with an allowlisted environment. The user supplies a
 CLI session key after signing in and unlocking Bitwarden outside OpenBot. OpenBot keeps no
 connection file and never asks for the master password. The CLI owns its encrypted cache and server
-configuration. Each operation has a 30-second deadline and an output limit. Errors discard all
-CLI output. Disconnect cancels active calls, and a late call cannot return a credential from an
-old session. Eight hours without a successful vault call ends the connection.
+configuration. Each operation has a 30-second deadline and an output limit. Errors never
+show or log CLI output. On a server, the last line of the output only selects one of the fixed
+reasons: key, certificate, network or time limit. Disconnect cancels active calls, and a late call
+cannot return a credential from an old session. Eight hours without a successful vault call ends the connection.
 
 Connect requires exactly one folder named `Shared with OpenBot`. Its id scopes later reads.
 Each fill syncs and checks the current item, its folder, its saved URI, its deleted state,

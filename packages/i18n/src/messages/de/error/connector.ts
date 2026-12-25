@@ -90,6 +90,18 @@ export const messages = {
     "Bitwarden konnte auf diesem Server nicht geöffnet werden. Prüfe die Serveradresse, den API-Schlüssel und das Master-Passwort und stelle sicher, dass ein Ordner Shared with OpenBot heißt. Verbinde dann erneut.",
   "error.connector.bitwardenHostSignInFailed":
     "Die Anmeldung bei Bitwarden auf diesem Server ist fehlgeschlagen. Prüfe die Serveradresse und den API-Schlüssel und verbinde dann erneut.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden hat den API-Schlüssel nicht akzeptiert. Prüfe client_id und client_secret und ob die Serveradresse zu deinem Konto gehört. Verbinde dann erneut.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Das Sicherheitszertifikat des Bitwarden-Servers ist abgelaufen. Erneuere es auf dem Bitwarden-Server und verbinde dann erneut.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Das Sicherheitszertifikat des Bitwarden-Servers gilt für eine andere Adresse. Prüfe die Serveradresse und verbinde dann erneut.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "Dieser Server vertraut dem Sicherheitszertifikat des Bitwarden-Servers nicht. Füge dessen Stammzertifikat zu den vertrauenswürdigen Zertifikaten dieses Servers hinzu und starte OpenBot auf diesem Server neu. Verbinde dann erneut.",
+  "error.connector.bitwardenHostUnreachable":
+    "Dieser Server kann den Bitwarden-Server nicht erreichen. Prüfe die Serveradresse und ob der Bitwarden-Server läuft. Verbinde dann erneut.",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden hat nicht rechtzeitig geantwortet. Prüfe, ob der Bitwarden-Server läuft, und verbinde dann erneut.",
   "error.connector.bitwardenHostUnlockFailed":
     "Bitwarden konnte auf diesem Server nicht entsperrt werden. Prüfe das Master-Passwort und verbinde dann erneut.",
   "error.connector.bitwardenCliInstallFailed":

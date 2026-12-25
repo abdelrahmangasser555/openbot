@@ -76,6 +76,17 @@ export const messages = {
     "无法在该服务器上打开 Bitwarden。请检查服务器地址、API 密钥和主密码，并确认有一个文件夹名为 Shared with OpenBot。然后重新连接。",
   "error.connector.bitwardenHostSignInFailed":
     "无法在该服务器上登录 Bitwarden。请检查服务器地址和 API 密钥，然后重新连接。",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden 未接受 API 密钥。请检查 client_id 和 client_secret，并确认服务器地址是你账户所用的地址，然后重新连接。",
+  "error.connector.bitwardenHostCertificateExpired":
+    "Bitwarden 服务器的安全证书已过期。请在 Bitwarden 服务器上续订证书，然后重新连接。",
+  "error.connector.bitwardenHostCertificateAddress":
+    "Bitwarden 服务器的安全证书属于另一个地址。请检查服务器地址，然后重新连接。",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "此服务器不信任 Bitwarden 服务器的安全证书。请将其根证书添加到此服务器的受信任证书中，并重启此服务器上的 OpenBot，然后重新连接。",
+  "error.connector.bitwardenHostUnreachable":
+    "此服务器无法访问 Bitwarden 服务器。请检查服务器地址，并确认 Bitwarden 服务器正在运行，然后重新连接。",
+  "error.connector.bitwardenHostTimedOut": "Bitwarden 未及时响应。请确认 Bitwarden 服务器正在运行，然后重新连接。",
   "error.connector.bitwardenHostUnlockFailed": "无法在该服务器上解锁 Bitwarden。请检查主密码，然后重新连接。",
   "error.connector.bitwardenCliInstallFailed": "无法在此服务器上安装 Bitwarden CLI。请检查它的网络连接，然后重新连接。",
   "error.connector.bitwardenCliCannotStart":

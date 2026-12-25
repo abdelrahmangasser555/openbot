@@ -94,6 +94,18 @@ export const messages = defineMessages("error.connector", {
     "Could not open Bitwarden on this server. Check the server address, the API key and the master password, and make sure that one folder is named Shared with OpenBot. Then connect again.",
   "error.connector.bitwardenHostSignInFailed":
     "Could not sign in to Bitwarden on this server. Check the server address and the API key, then connect again.",
+  "error.connector.bitwardenHostKeyRefused":
+    "Bitwarden did not accept the API key. Check the client_id and the client_secret, and that the server address is the one of your account. Then connect again.",
+  "error.connector.bitwardenHostCertificateExpired":
+    "The security certificate of the Bitwarden server has expired. Renew it on the Bitwarden server, then connect again.",
+  "error.connector.bitwardenHostCertificateAddress":
+    "The security certificate of the Bitwarden server is for a different address. Check the server address, then connect again.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "This server does not trust the security certificate of the Bitwarden server. Add its root certificate to the trusted certificates of this server and restart OpenBot on this server. Then connect again.",
+  "error.connector.bitwardenHostUnreachable":
+    "This server cannot reach the Bitwarden server. Check the server address, and that the Bitwarden server is running. Then connect again.",
+  "error.connector.bitwardenHostTimedOut":
+    "Bitwarden did not answer in time. Check that the Bitwarden server is running, then connect again.",
   "error.connector.bitwardenHostUnlockFailed":
     "Could not unlock Bitwarden on this server. Check the master password, then connect again.",
   "error.connector.bitwardenCliInstallFailed":
