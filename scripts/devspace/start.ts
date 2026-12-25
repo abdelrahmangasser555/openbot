@@ -3,6 +3,8 @@ import { existsSync, openSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
+import { readDevSpaceConfig } from "../../src/main/devspace/config";
+import { runningDevSpacePid } from "../../src/main/devspace/instance";
 import { withoutElectronRuntimeFlags } from "../electron-spawn-env";
 import { packageCommand, resolvePackageBin } from "../package-bin";
 import { ensureDevSpacePaths, resolveDevSpacePaths } from "./paths";
@@ -29,6 +31,17 @@ function claudePathEnvironment(): NodeJS.ProcessEnv {
 
 const paths = resolveDevSpacePaths();
 ensureDevSpacePaths(paths);
+try {
+  readDevSpaceConfig({ ...process.env, OPENBOT_DEVSPACE: "1" });
+} catch (error) {
+  logger.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
+const running = runningDevSpacePid(paths);
+if (running !== null) {
+  logger.error(`OpenBot is already running for this data directory (pid ${running}).`);
+  process.exit(1);
+}
 const logFd = openSync(paths.logFile, "a");
 const executable = resolvePackageBin(projectRoot, "electron-vite");
 const { command, args } = packageCommand(executable, ["preview", "--", `--user-data-dir=${paths.userData}`]);
