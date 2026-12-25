@@ -1072,8 +1072,9 @@ event when the list changes.
 
 The optional `agent-backup-hold-v1` capability (protocol 10) adds `agentsWaitingForBackup` to the
 `agent-usage-limit-v1` list: the visible agents that switch automatically and whose waiting message
-starts by itself on a backup model, because that model is on a short hold after a provider error. A
-backup model at a usage limit, removed, signed out, refused or blocked by Workspace only does not count.
+starts by itself on a backup model, because that model is on a hold of at most 10 minutes after a
+passing provider error. A backup model at a usage limit, with no credit, with a longer retry time,
+removed, signed out, refused or blocked by Workspace only does not count.
 A member's agent list carries no backup models, so a client cannot know this by itself. The host sends
 the field only to a peer that declares the capability. A client shows no usage-limit card for these
 agents. Without the field the card shows as before.

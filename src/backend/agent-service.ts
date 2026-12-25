@@ -7090,12 +7090,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const agent = this.#store.get(agentId);
     if (!agent?.backupModels?.automatic) return false;
     const current = agentModelChoice(agent);
+    const lowModel = this.#lowReturn(agent);
     return agent.backupModels.order.some(
       (choice) =>
         !sameAgentModelChoice(choice, current) &&
+        !(lowModel && this.#sharesUsageAccounts(choice, lowModel)) &&
         this.#modelChoiceReady(choice) &&
         !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)) &&
-        this.#usageLimits.isHeldAfterPassingError(usageLimitOf(choice), agentId),
+        this.#usageLimits.isHeldBriefly(usageLimitOf(choice), agentId),
     );
   }
 

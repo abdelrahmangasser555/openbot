@@ -49,6 +49,8 @@ const TURN_FAILURE_CAUSES: ReadonlySet<CauseCode> = new Set([
   "stalled",
 ]);
 
+const BRIEF_FAILURE_CAUSES: ReadonlySet<CauseCode> = new Set([...TURN_FAILURE_CAUSES, "rate_limit"]);
+
 const MAX_TIMER_MS = 2_147_483_647;
 
 const RETURN_READ_TIMEOUT_MS = 10_000;
@@ -100,11 +102,8 @@ interface ProviderFailure extends UsageLimitKey {
   reason: { agentId: string; text: string } | null;
   usageLimit: boolean;
   fixedHold: boolean;
+  brief: boolean;
   timer: ReturnType<typeof setTimeout>;
-}
-
-function isPassingFailure(failure: ProviderFailure): boolean {
-  return !failure.usageLimit && !failure.spent && !failure.refused && !failure.notOffered && !failure.unlicensed;
 }
 
 interface MoveUp {
@@ -221,10 +220,17 @@ export class UsageLimitGate {
     if (!agent) return false;
     const limit = { ...runAccountOf(agent), model: agent.model };
     const failure = this.#ownFailure(limit, agentId) ?? this.#failureFor(limit, agentId);
-    return failure !== undefined && isPassingFailure(failure);
+    return (
+      failure !== undefined &&
+      !failure.usageLimit &&
+      !failure.spent &&
+      !failure.refused &&
+      !failure.notOffered &&
+      !failure.unlicensed
+    );
   }
 
-  isHeldAfterPassingError(limit: UsageLimitKey, agentId: string): boolean {
+  isHeldBriefly(limit: UsageLimitKey, agentId: string): boolean {
     if (
       this.isLimited(limit) ||
       this.isRemoved(limit, agentId) ||
@@ -234,7 +240,7 @@ export class UsageLimitGate {
       return false;
     const shared = this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model));
     const failures = [shared, this.#ownFailure(limit, agentId)].filter((failure) => failure !== undefined);
-    return failures.length > 0 && failures.every(isPassingFailure);
+    return failures.length > 0 && failures.every((failure) => failure.brief);
   }
 
   mayTry(agentId: string): boolean {
@@ -499,6 +505,16 @@ export class UsageLimitGate {
         !notOffered &&
         !unlicensed &&
         !usageLimit,
+      brief:
+        previous?.brief !== false &&
+        !spent &&
+        !refused &&
+        !notOffered &&
+        !unlicensed &&
+        !usageLimit &&
+        cause !== null &&
+        BRIEF_FAILURE_CAUSES.has(cause) &&
+        endsAt <= Date.now() + PROVIDER_FAILURE_HOLD_MS,
       timer: this.#armFailure(key, endsAt),
     });
     this.#hooks.emitRuntimeSnapshot();
@@ -528,6 +544,7 @@ export class UsageLimitGate {
       reason: reason ? { agentId, text: reason } : null,
       usageLimit: false,
       fixedHold: previous === undefined,
+      brief: true,
       timer: this.#armFailure(holdKey, endsAt),
     });
     this.#hooks.emitRuntimeSnapshot();
