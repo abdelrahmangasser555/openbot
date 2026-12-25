@@ -205,6 +205,7 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
 }
 
 const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is locked\b/u;
+const OPENCODE_FAILED_READ = /^(?:Internal error: )?Failed query: select\b/iu;
 const OPENCODE_CREDENTIALS_REJECTED =
   /invalid api key|api key not valid|unauthori[sz]ed|token refresh failed|authentication failed/i;
 
@@ -214,6 +215,10 @@ function isOpenCodeStorageFailure(error: unknown, pattern = OPENCODE_STORAGE_FAI
   if (data.errorName !== undefined && data.errorName !== "unknown") return false;
   if (pattern.test(error.message)) return true;
   return typeof data.details === "string" && pattern.test(data.details);
+}
+
+function isOpenCodeFailedRead(error: unknown): boolean {
+  return isOpenCodeStorageFailure(error, OPENCODE_FAILED_READ);
 }
 
 const OPENCODE_CONNECTION_CLOSED = /\bwebsocket_connection_limit_reached\b|\bNo response\.create frame\b/u;
@@ -709,6 +714,10 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     if (isOpenCodeEventTooLarge(error)) return sourceText("error.provider.opencodeEventTooLarge");
     if (isOpenCodeServiceFailure(error) || isOpenCodeInternalFailure(error) || isOpenCodeServerLost(error))
       return sourceText("error.provider.opencodeServiceFailure");
+    if (isOpenCodeFailedRead(error)) {
+      logger.warn("OpenCode could not read its session storage.", { detail: redact(detail) });
+      return sourceText("error.provider.opencodeServiceFailure");
+    }
     if (isOpenCodeStorageFailure(error)) {
       logger.warn("OpenCode could not write its session storage.", { detail: redact(detail) });
       return sourceText("error.provider.opencodeStorageFailure");
@@ -737,6 +746,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   refusedRequest: isGenericOpenCodeRefusal,
   keepsFailureCause: isOpenCodeNotFoundRequest,
   serverLost: isOpenCodeServerLost,
+  lostServerUntilRestart: isOpenCodeFailedRead,
   startUnreachable: (error) =>
     isOpenCodeServerLost(error) ? sourceText("error.provider.opencodeLocalServiceBlocked") : null,
   emptyAnswerFailure: ({ reasoned }) =>

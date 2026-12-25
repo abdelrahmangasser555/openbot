@@ -4540,6 +4540,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         else if (this.#flavor.lostServerUntilRestart?.(failure))
           yield* this.#endFailingProcess(thread.id, this.#serverLostEnd(), false);
       }
+      if (
+        transport &&
+        !turn.stopped &&
+        !thread.activeTurn &&
+        thread.transport === transport &&
+        this.#flavor.lostServerUntilRestart?.(failure)
+      ) {
+        thread.needsResume = true;
+        yield* transport.stop(Effect.void).pipe(Effect.ignore);
+      }
     }
   });
 

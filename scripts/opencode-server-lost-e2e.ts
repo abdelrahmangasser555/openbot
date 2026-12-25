@@ -6,6 +6,7 @@ import { AGENT_PROVIDERS, COMPUTER_USE_MCP_SERVER_ID, COMPUTER_USE_MCP_SERVER_NA
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
+import { providerExited } from "./provider-fakes/host";
 
 const COMPUTER_USE = process.argv.includes("--computer-use");
 const OUT = resolve(
@@ -52,6 +53,9 @@ function handle(message) {
   if (message.method === "session/resume" || message.method === "session/load") return write({ id: message.id, result: setup(params.sessionId) });
   if (message.method === "session/list") return write({ id: message.id, result: { sessions: [] } });
   if (message.method === "session/prompt") {
+    if (text.includes("Fourth message")) failsReads = true;
+    if (failsReads)
+      return write({ id: message.id, error: { code: -32603, message: 'Internal error: Failed query: select "hash", "value" from "instruction_blob" where "instruction_blob"."hash" in (?)' + NL + "params: [redacted]", data: { errorName: "unknown" } } });
     const lost = text.includes("Second message") ? "exit" : text.includes("Third message") ? "stay" : null;
     const marker = process.env.OPENBOT_FAKE_OPENCODE_LOST + "-" + lost;
     if (lost && !fs.existsSync(marker)) {
@@ -68,6 +72,7 @@ function handle(message) {
   }
   write({ id: message.id, result: {} });
 }
+let failsReads = false;
 let buffer = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (data) => {
@@ -99,6 +104,8 @@ interface Report {
   continuationPrompt?: string | null;
   secondDelivery?: { status: string; error: string | null } | null;
   thirdDelivery?: { status: string; shownError: string | null; startsAfter: number } | null;
+  failedRead?: { status: string; shownErrors: string[]; processEnded: boolean };
+  afterFailedRead?: { status: string; sameProcess: boolean };
   error?: string;
 }
 
@@ -244,6 +251,26 @@ try {
     shownError: errors.slice(errorsBefore).find((message) => message.includes("OpenCode")) ?? null,
     startsAfter: protocol().filter((line) => line.start).length - starts,
   };
+
+  const errorsBeforeRead = errors.length;
+  const settled = async (text: string) => {
+    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
+    const delivery = await waitFor(`"${text}" to settle`, () =>
+      agents
+        .listQueue(agent.id)
+        .deliveries.find((entry) => entry.text === text && ["completed", "failed"].includes(entry.status)),
+    );
+    const pid = protocol().findLast((line) => line.method === "session/prompt" && line.text?.includes(text))?.pid ?? 0;
+    return { status: delivery.status, pid };
+  };
+  const failedRead = await settled("Fourth message.");
+  const processEnded = await waitFor("the process that cannot read to end", () => providerExited(failedRead.pid), 5_000)
+    .then(() => true)
+    .catch(() => false);
+  report.failedRead = { status: failedRead.status, shownErrors: errors.slice(errorsBeforeRead), processEnded };
+  const afterFailedRead = await settled("Fifth message.");
+  report.afterFailedRead = { status: afterFailedRead.status, sameProcess: afterFailedRead.pid === failedRead.pid };
+
   const firstStart = protocol().find((line) => line.start)?.pid;
   report.computerUseOwnProcess = protocol().some(
     (line) =>
@@ -256,7 +283,13 @@ try {
     report.continuationPrompt !== null &&
     report.secondDelivery?.status === "completed" &&
     report.thirdDelivery.startsAfter === 0 &&
-    report.thirdDelivery.shownError?.startsWith("OpenCode could not complete this turn") === true;
+    report.thirdDelivery.shownError?.startsWith("OpenCode could not complete this turn") === true &&
+    report.failedRead.status === "failed" &&
+    report.failedRead.processEnded &&
+    report.failedRead.shownErrors.some((message) => message.startsWith("OpenCode could not complete this turn")) &&
+    !report.failedRead.shownErrors.some((message) => message.includes("Failed query")) &&
+    report.afterFailedRead.status === "completed" &&
+    !report.afterFailedRead.sameProcess;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {

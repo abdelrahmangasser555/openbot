@@ -1383,6 +1383,15 @@ fail with `ServiceUnavailableError` while the CLI starts (OpenCode issue #57204)
 more after two seconds; and a model name starts with the provider id, not its name, so
 `openCodeModelName` restores the group name.
 
+An OpenCode process can lose the ability to read `opencode.db` while the file is good. Each turn then
+fails with "Failed query: select …" until a new process starts (#39921, seen on 2.6.7). OpenBot shows
+`error.provider.opencodeServiceFailure`, writes the database text to its log only, and ends the
+process (`lostServerUntilRestart` of `OPENCODE_ACP_FLAVOR`): the shared process when no other turn
+runs in it, and the own process of a chat at once. The next message starts a new process. OpenBot does
+not send the failed message again, because OpenCode saves it before the read. A failed write does not
+end the process: its cause can be a lock or a full disk. `scripts/opencode-server-lost-e2e.ts` checks
+this with a fake OpenCode, also with `--computer-use`.
+
 OpenCode has no login step OpenBot can drive, because the account is one key: a spawn without it
 lists the free models, and a spawn with it lists the paid Go catalog. OpenBot sends the stored key
 only as `options.apiKey` of the `opencode-go` provider in `OPENCODE_CONFIG_CONTENT`, never as
