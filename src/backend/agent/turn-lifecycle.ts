@@ -361,9 +361,7 @@ const CODEX_CYBER_REROUTE = "highRiskCyberActivity";
 const OPENAI_CYBER_ACCESS_URL = "https://chatgpt.com/cyber";
 const CODEX_USAGE_POLICY_REFUSAL = /\bflagged as potentially violating our usage policy\b/iu;
 const CONTENT_BLOCKED_REPLY = /\bcontent[_-]blocked\b/iu;
-const PROMPT_HOOK_PROVIDERS: ReadonlySet<AgentProviderId> = new Set(["codex", "claude"]);
 const PROMPT_BLOCK_TEXT = /^UserPromptSubmit operation blocked by hook(?::|$)/u;
-const PROMPT_BLOCK_ORIGINAL = "\n\nOriginal prompt: ";
 const SAFETY_BLOCK_REVERT_TIMEOUT_MS = 10_000;
 const SAFETY_BLOCK_REASON_LIMIT = 160;
 
@@ -395,11 +393,6 @@ function safetyBlock(provider: AgentProviderId, error: DynamicRecord | null | un
     stopsConversation: provider === "codex" && error?.codexErrorInfo === "misalignmentPolicyViolation",
     inCompaction: isCodexCompactionError(provider, getString(error, "message") ?? ""),
   };
-}
-
-function promptBlockReason(text: string): string {
-  const original = text.indexOf(PROMPT_BLOCK_ORIGINAL);
-  return (original < 0 ? text : text.slice(0, original)).trim();
 }
 
 function shortSafetyReason(reason: string): string {
@@ -2349,7 +2342,7 @@ export class TurnLifecycle {
   #channelPromptBlocked(agentId: string, threadId: string, turnId: string, source: AgentClient): boolean {
     const running = this.#runningTurns.get(turnId);
     if (
-      !PROMPT_HOOK_PROVIDERS.has(source.provider) ||
+      source.provider !== "codex" ||
       running?.client !== source ||
       running.threadId !== threadId ||
       running.ranStep ||
@@ -2372,7 +2365,7 @@ export class TurnLifecycle {
     )
       return false;
     if (reply && reply.text !== running.promptBlock && !PROMPT_BLOCK_TEXT.test(reply.text.trim())) return false;
-    const reason = reply ? promptBlockReason(reply.text) : running.promptBlock;
+    const reason = reply ? reply.text.trim() : running.promptBlock;
     if (!reason) return false;
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     if (deliveries.some(({ delivery }) => this.#hooks.channelResultPosted(delivery.id))) return false;
@@ -3799,7 +3792,7 @@ export class TurnLifecycle {
         const rejected =
           reported === "completed" &&
           turn?.handledCommand !== true &&
-          ((turn?.modelAnswered !== true && this.#channelPromptBlocked(agentId, threadId, turnId, source)) ||
+          (this.#channelPromptBlocked(agentId, threadId, turnId, source) ||
             this.#holdNoAnswer(agentId, threadId, turnId, source, getString(turn, "compactionFailure")));
         const status =
           ((reported === "failed" && this.#quietEmptyAnswers.has(turnId)) ||

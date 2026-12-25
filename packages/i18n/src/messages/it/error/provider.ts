@@ -620,6 +620,12 @@ export const messages = {
     "Claude Code invia le richieste a {host}, non ad Anthropic: le impostazioni di Claude Code o le variabili d'ambiente definiscono questo indirizzo API. {host} ha rifiutato la richiesta per il saldo dell'account, non per il tuo piano Claude. Aggiungi fondi al tuo account {host}, oppure scegli un altro modello nel menu dei modelli dell'agente.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
     "L'account Claude di questo agente usa {host}, che ha rifiutato la richiesta per il saldo. Aggiungi fondi lì, oppure scegli un altro account Claude nel menu dei modelli. Aggiungi account in Provider > Claude.\n{detail}",
+  "error.provider.claudeMessageLate":
+    "OpenBot ha impiegato troppo tempo a passare questo messaggio a Claude, quindi l'agente non lo ha ricevuto. Invia di nuovo il messaggio.",
+  "error.provider.claudeMessageStopped":
+    "Un hook di Claude Code ha fermato questo messaggio, quindi l'agente non lo ha ricevuto. Cambia il messaggio o l'hook, poi invialo di nuovo.",
+  "error.provider.claudeMessageStoppedReason":
+    "Un hook di Claude Code ha fermato questo messaggio, quindi l'agente non lo ha ricevuto. Cambia il messaggio o l'hook, poi invialo di nuovo.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Il servizio di Claude ha bloccato questa richiesta. Di solito è un breve problema di Claude, non del tuo account. Invia di nuovo il messaggio tra qualche minuto.",
   "error.provider.foreignReasoning":

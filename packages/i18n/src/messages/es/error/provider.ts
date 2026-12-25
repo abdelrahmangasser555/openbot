@@ -611,6 +611,12 @@ export const messages = {
     "Claude Code envía las solicitudes a {host}, no a Anthropic: los ajustes de Claude Code o las variables de entorno definen esta dirección de API. {host} rechazó la solicitud por el saldo de la cuenta, no por tu plan de Claude. Añade saldo a tu cuenta de {host}, o selecciona otro modelo en el menú de modelos del agente.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
     "La cuenta de Claude de este agente usa {host}, que rechazó la solicitud por su saldo. Añade saldo allí, o selecciona otra cuenta de Claude en el menú de modelos. Añade cuentas en Proveedores > Claude.\n{detail}",
+  "error.provider.claudeMessageLate":
+    "OpenBot tardó demasiado en pasar este mensaje a Claude, así que el agente no lo recibió. Envía el mensaje de nuevo.",
+  "error.provider.claudeMessageStopped":
+    "Un hook de Claude Code detuvo este mensaje, así que el agente no lo recibió. Cambia el mensaje o el hook y envíalo de nuevo.",
+  "error.provider.claudeMessageStoppedReason":
+    "Un hook de Claude Code detuvo este mensaje, así que el agente no lo recibió. Cambia el mensaje o el hook y envíalo de nuevo.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "El servicio de Claude bloqueó esta solicitud. Suele ser un problema breve de Claude, no de tu cuenta. Vuelve a enviar el mensaje en unos minutos.",
   "error.provider.foreignReasoning":

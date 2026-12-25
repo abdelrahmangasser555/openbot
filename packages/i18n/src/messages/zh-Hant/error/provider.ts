@@ -538,6 +538,11 @@ export const messages = {
     "Claude Code 將請求傳送到 {host}，而不是 Anthropic：Claude Code 設定或環境變數中指定了這個 API 地址。{host} 因帳戶餘額拒絕了請求，不是你的 Claude 方案的問題。請為你的 {host} 帳戶儲值，或在智慧體的模型選單中選擇其他模型。\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
     "這個智慧體的 Claude 帳戶使用 {host}，{host} 因餘額拒絕了請求。請在那裡儲值，或在模型選單中選擇其他 Claude 帳戶。可在 供應商 > Claude 中新增帳戶。\n{detail}",
+  "error.provider.claudeMessageLate": "OpenBot 把這條訊息交給 Claude 的時間過長，智慧體沒有收到。請重新發送訊息。",
+  "error.provider.claudeMessageStopped":
+    "Claude Code 的一個鉤子（hook）攔下了這條訊息，智慧體沒有收到。請修改訊息或鉤子，然後重新發送。",
+  "error.provider.claudeMessageStoppedReason":
+    "Claude Code 的一個鉤子（hook）攔下了這條訊息，智慧體沒有收到。請修改訊息或鉤子，然後重新發送。\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude 服務攔截了這個請求。這通常是 Claude 方面的短暫問題，不是你的帳號問題。請過幾分鐘再發送一次訊息。",
   "error.provider.foreignReasoning":

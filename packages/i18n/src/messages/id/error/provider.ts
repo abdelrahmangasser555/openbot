@@ -606,6 +606,12 @@ export const messages = {
     "Claude Code mengirim permintaan ke {host}, bukan ke Anthropic. Alamat API ini ditetapkan di pengaturan Claude Code atau variabel lingkungan. {host} menolak permintaan karena saldo akun, bukan karena paket Claude Anda. Tambahkan dana ke akun {host} atau pilih model lain di menu model agen.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
     "Akun Claude agen ini menggunakan {host}, yang menolak permintaan karena saldonya. Tambahkan dana di sana, atau pilih akun Claude lain di menu model. Tambahkan akun di Penyedia > Claude.\n{detail}",
+  "error.provider.claudeMessageLate":
+    "OpenBot terlalu lama meneruskan pesan ini ke Claude, jadi agen tidak menerimanya. Kirim ulang pesan.",
+  "error.provider.claudeMessageStopped":
+    "Hook Claude Code menghentikan pesan ini, jadi agen tidak menerimanya. Ubah pesan atau hook, lalu kirim ulang.",
+  "error.provider.claudeMessageStoppedReason":
+    "Hook Claude Code menghentikan pesan ini, jadi agen tidak menerimanya. Ubah pesan atau hook, lalu kirim ulang.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Layanan Claude memblokir permintaan ini. Biasanya ini masalah singkat di pihak Claude, bukan masalah akun Anda. Kirim ulang pesan dalam beberapa menit.",
   "error.provider.foreignReasoning":

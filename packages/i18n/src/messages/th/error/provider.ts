@@ -539,6 +539,12 @@ export const messages = {
     "Claude Code ส่งคำขอไปยัง {host} ไม่ใช่ Anthropic: การตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อมกำหนดที่อยู่ API นี้ {host} ปฏิเสธคำขอเพราะยอดเงินในบัญชี ไม่ใช่เพราะแพ็กเกจ Claude ของคุณ เติมเงินในบัญชี {host} หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
     "บัญชี Claude ของเอเจนต์นี้ใช้ {host} ซึ่งปฏิเสธคำขอเพราะยอดเงินคงเหลือ เติมเงินที่นั่น หรือเลือกบัญชี Claude อื่นในเมนูโมเดล เพิ่มบัญชีได้ที่ ผู้ให้บริการ > Claude\n{detail}",
+  "error.provider.claudeMessageLate":
+    "OpenBot ใช้เวลานานเกินไปในการส่งข้อความนี้ให้ Claude เอเจนต์จึงไม่ได้รับข้อความ ส่งข้อความอีกครั้ง",
+  "error.provider.claudeMessageStopped":
+    "ฮุกของ Claude Code หยุดข้อความนี้ไว้ เอเจนต์จึงไม่ได้รับข้อความ แก้ไขข้อความหรือฮุก แล้วส่งอีกครั้ง",
+  "error.provider.claudeMessageStoppedReason":
+    "ฮุกของ Claude Code หยุดข้อความนี้ไว้ เอเจนต์จึงไม่ได้รับข้อความ แก้ไขข้อความหรือฮุก แล้วส่งอีกครั้ง\n{detail}",
   "error.provider.claudeServiceBlocked":
     "บริการของ Claude บล็อกคำขอนี้ โดยปกติเป็นปัญหาชั่วคราวฝั่ง Claude ไม่ใช่ปัญหาของบัญชีคุณ ส่งข้อความอีกครั้งในอีกสักครู่",
   "error.provider.foreignReasoning":

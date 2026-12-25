@@ -608,6 +608,12 @@ export const messages = {
     "Claude Code istekleri Anthropic'e değil, {host} adresine gönderiyor: bu API adresini Claude Code ayarları veya ortam değişkenleri belirliyor. {host}, isteği Claude planınız yüzünden değil, hesap bakiyesi yüzünden reddetti. {host} hesabınıza bakiye ekleyin ya da ajanın model menüsünde başka bir model seçin.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
     "Bu ajanın Claude hesabı {host} kullanıyor ve {host}, isteği bakiye yüzünden reddetti. Oraya bakiye ekleyin ya da model menüsünde başka bir Claude hesabı seçin. Hesapları Sağlayıcılar > Claude bölümünden ekleyin.\n{detail}",
+  "error.provider.claudeMessageLate":
+    "OpenBot bu mesajı Claude'a iletmekte çok gecikti, bu yüzden ajan mesajı almadı. Mesajı yeniden gönderin.",
+  "error.provider.claudeMessageStopped":
+    "Bir Claude Code kancası (hook) bu mesajı durdurdu, bu yüzden ajan mesajı almadı. Mesajı veya kancayı değiştirip yeniden gönderin.",
+  "error.provider.claudeMessageStoppedReason":
+    "Bir Claude Code kancası (hook) bu mesajı durdurdu, bu yüzden ajan mesajı almadı. Mesajı veya kancayı değiştirip yeniden gönderin.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Claude hizmeti bu isteği engelledi. Bu genellikle Claude tarafında kısa süreli bir sorundur, hesabınızla ilgili değildir. Mesajı birkaç dakika sonra yeniden gönderin.",
   "error.provider.foreignReasoning":

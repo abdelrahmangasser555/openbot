@@ -606,6 +606,12 @@ export const messages = {
     "Claude Code stuurt verzoeken naar {host}, niet naar Anthropic: de Claude Code-instellingen of de omgevingsvariabelen geven dit API-adres op. {host} weigerde het verzoek vanwege het tegoed van het account, niet vanwege je Claude-abonnement. Voeg tegoed toe aan je {host}-account, of kies een ander model in het modelmenu van de agent.\n{detail}",
   "error.provider.claudeCustomEndpointAccountBilling":
     "Het Claude-account van deze agent gebruikt {host}, dat het verzoek weigerde vanwege het tegoed. Voeg daar tegoed toe, of kies een ander Claude-account in het modelmenu. Voeg accounts toe in Aanbieders > Claude.\n{detail}",
+  "error.provider.claudeMessageLate":
+    "OpenBot deed er te lang over om dit bericht aan Claude door te geven, dus de agent heeft het niet ontvangen. Stuur het bericht opnieuw.",
+  "error.provider.claudeMessageStopped":
+    "Een hook van Claude Code heeft dit bericht gestopt, dus de agent heeft het niet ontvangen. Wijzig het bericht of de hook en stuur het daarna opnieuw.",
+  "error.provider.claudeMessageStoppedReason":
+    "Een hook van Claude Code heeft dit bericht gestopt, dus de agent heeft het niet ontvangen. Wijzig het bericht of de hook en stuur het daarna opnieuw.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "De Claude-dienst heeft dit verzoek geblokkeerd. Meestal is dit een kort probleem bij Claude, geen probleem met je account. Stuur het bericht over een paar minuten opnieuw.",
   "error.provider.foreignReasoning":
