@@ -71,6 +71,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous} terminó el turno sin respuesta. Se cambió a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} no tiene créditos. Se cambió a {model}. Para volver a usarlo, añade créditos y luego selecciónalo.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google ha inhabilitado esta cuenta de Google para Gemini. Se cambió a {model}. Para pedir a Google que vuelva a habilitar la cuenta: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google dice que tu cuenta no puede usar {previous}. Se cambió a {model}. Para volver a intentarlo, selecciónalo.",
   "status.agent.modelReturnedAfterError": "Se volvió a {model} tras el error del proveedor.",

@@ -340,7 +340,10 @@ user sends to an allowed chat from the phone or another linked device. Each What
 from another person. The number's own "Message yourself" chat has none. It downloads their files when they
 arrive, and the agent gets the path of each copy. The copies of one number use at most 2 GB: the
 oldest go first, and their messages keep only the file names. A message that its author deletes for
-everyone goes, and a changed message keeps the new text. `query` keeps the messages whose text or author has
+everyone goes, and a changed message keeps the new text. WhatsApp can give a linked number a message
+without its content, for example a view once message or a message of a Restricted chat. The history
+then has a label in its place, and no agent starts. When WhatsApp gives the content later, it
+replaces the label. `query` keeps the messages whose text or author has
 each of its words, and `before` (an ISO time) reads earlier messages. WhatsApp searches all its saved
 messages; the other platforms search only the newest messages that they give.
 

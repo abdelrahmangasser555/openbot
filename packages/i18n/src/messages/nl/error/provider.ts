@@ -309,6 +309,8 @@ export const messages = {
     "OpenCode heeft niet de sleutel gebruikt die je in OpenBot hebt opgeslagen. Het gebruikte een andere OpenCode Go-sleutel die OpenCode zelf bewaart, en OpenCode Go heeft die sleutel geweigerd. Voer `opencode auth logout opencode-go` uit in een terminal op de computer waarop de agent draait en kies de sleutel om die sleutel te verwijderen. Probeer het daarna opnieuw.",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go heeft het verzoek geweigerd. Een nieuwe API-sleutel lost dit niet op. Je OpenCode Go-abonnement is misschien niet actief, of OpenCode Go blokkeert misschien je netwerk: sommige diensten blokkeren vpn's, proxy's of bepaalde landen. Controleer in OpenCode Console of je abonnement actief is, of zet de vpn uit, en probeer het opnieuw. Je kunt ook een ander model kiezen.",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go heeft het verzoek geweigerd. Controleer abonnement en API-sleutel in OpenCode Console of kies een ander model.\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode kon deze beurt niet voltooien, omdat de lokale service is mislukt. Probeer het opnieuw. Blijft de fout, verbind OpenCode dan opnieuw in Instellingen.",
   "error.provider.opencodeStorageFailure":
@@ -724,6 +726,8 @@ export const messages = {
     "Gemini kan het instellingenbestand van dit account niet openen en kan dus niet inloggen. Verwijder dit account en voeg het opnieuw toe.",
   "error.provider.geminiSettingsUnreadable":
     "Gemini kan zijn instellingenbestand op deze computer niet openen en kan dus niet inloggen. Sluit de andere apps die Gemini gebruiken en sluit en open OpenBot daarna opnieuw.",
+  "error.provider.geminiAccountDisabled":
+    "Google heeft dit Google-account uitgeschakeld voor Gemini. De blokkade geldt voor het account, niet voor je bericht. Kies een model van een andere provider of vraag Google om het account weer in te schakelen: {link}",
   "error.provider.geminiVerificationRequired":
     "Google moet je account verifiëren voordat Gemini kan antwoorden. Verifieer je Google-account in een browser en stuur je bericht daarna opnieuw.",
   "error.provider.geminiSignInVerifyAccount":
@@ -848,6 +852,8 @@ export const messages = {
     "De andere accounts zijn uit de pool gehaald of hebben hun gebruikslimiet bereikt. Log opnieuw in of zet een account terug in de pool bij Serverinstellingen > Aanbieders.",
   "error.provider.poolNoneReady":
     "Geen ander account in de pool is klaar. Log opnieuw in of controleer de accounts bij Serverinstellingen > Aanbieders.",
+  "error.provider.workflowChatClaudeKey":
+    "Je inlog bij Claude is verlopen. Log opnieuw in of gebruik je API-sleutel: kies bij Serverinstellingen > Aanbieders Verbreken voor het uitgelogde Claude-account. Alle agents op dat account gebruiken dan de sleutel.",
   "error.provider.sessionSettingUnavailable":
     "Deze instelling is niet beschikbaar in de huidige sessie van de aanbieder.",
   "error.provider.sessionSettingInvalid": "Deze waarde is niet beschikbaar voor de instelling.",

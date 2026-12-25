@@ -318,6 +318,8 @@ export const messages = {
     "OpenCode は OpenBot に保存したキーを使いませんでした。OpenCode が自身で保持している別の OpenCode Go キーを使い、OpenCode Go がそのキーを拒否しました。そのキーを削除するには、エージェントを実行しているコンピューターのターミナルで `opencode auth logout opencode-go` を実行し、そのキーを選んでください。その後、もう一度お試しください。",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go がリクエストを拒否しました。新しい API キーでは解決しません。OpenCode Go のプランが有効でないか、OpenCode Go がお使いのネットワークをブロックしている可能性があります。一部のサービスは VPN、プロキシ、または一部の国をブロックします。OpenCode Console でプランが有効か確認するか、VPN をオフにしてから、もう一度お試しください。別のモデルを選ぶこともできます。",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go がリクエストを拒否しました。OpenCode Console でプランと API キーを確認するか、別のモデルを選んでください。\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode のローカルサービスが失敗したため、このターンを完了できませんでした。もう一度お試しください。エラーが続く場合は、設定で OpenCode を再接続してください。",
   "error.provider.opencodeStorageFailure":
@@ -738,6 +740,8 @@ export const messages = {
     "Gemini がこのアカウントの設定ファイルを開けないため、サインインできません。このアカウントを削除してから、もう一度追加してください。",
   "error.provider.geminiSettingsUnreadable":
     "Gemini がこのコンピューターで設定ファイルを開けないため、サインインできません。Gemini を使うほかのアプリを終了してから、OpenBot を終了してもう一度開いてください。",
+  "error.provider.geminiAccountDisabled":
+    "Google がこの Google アカウントでの Gemini の利用を停止しました。停止の対象はアカウントで、メッセージではありません。別のプロバイダーのモデルを選ぶか、アカウントの再有効化を Google に依頼してください: {link}",
   "error.provider.geminiVerificationRequired":
     "Gemini が応答するには、Google でアカウントの確認が必要です。ブラウザーで Google アカウントを確認してから、もう一度メッセージを送信してください。",
   "error.provider.geminiSignInVerifyAccount":
@@ -867,6 +871,8 @@ export const messages = {
     "ほかのアカウントはプールから外れているか、使用量の上限に達しています。「サーバーの設定 > プロバイダー」でもう一度サインインするか、アカウントをプールに戻してください。",
   "error.provider.poolNoneReady":
     "プールに使用できるほかのアカウントがありません。「サーバーの設定 > プロバイダー」でもう一度サインインするか、アカウントを確認してください。",
+  "error.provider.workflowChatClaudeKey":
+    "Claude のサインインの有効期限が切れました。もう一度サインインするか、APIキーを使ってください。APIキーを使うには、「サーバーの設定 > プロバイダー」で、サインアウトした Claude アカウントの「切断」を選びます。その後、このアカウントのすべてのエージェントがキーを使います。",
   "error.provider.sessionSettingUnavailable": "この設定は現在のプロバイダーセッションでは利用できません。",
   "error.provider.sessionSettingInvalid": "この値はこの設定では利用できません。",
   "error.provider.sessionSettingsBusy": "セッションの設定を変更する前に、現在のターンが終わるまでお待ちください。",

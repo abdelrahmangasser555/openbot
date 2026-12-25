@@ -268,6 +268,8 @@ export const messages = {
     "OpenCode 沒有使用你在 OpenBot 中儲存的金鑰，而是使用了 OpenCode 自己儲存的另一個 OpenCode Go 金鑰，OpenCode Go 拒絕了該金鑰。要刪除該金鑰，請在執行該代理的電腦上的終端中執行 `opencode auth logout opencode-go`，然後選擇該金鑰。之後再試一次。",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go 拒絕了該請求。新的 API 金鑰無法解決此問題。你的 OpenCode Go 方案可能未啟用，或者 OpenCode Go 可能遮蔽了你的網路：某些服務會遮蔽 VPN、代理或某些國家/地區。請在 OpenCode Console 中確認方案已啟用，或關閉 VPN，然後重試。你也可以選擇其他模型。",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go 拒絕了該請求。請在 OpenCode Console 中檢查你的方案和 API 金鑰，或選擇其他模型。\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode 無法完成這一輪，因為它的本機服務失敗了。請重試。如果錯誤仍然出現，請在「設定」中重新連線 OpenCode。",
   "error.provider.opencodeStorageFailure":
@@ -652,6 +654,8 @@ export const messages = {
     "Gemini 無法開啟此帳號的設定檔案，因此無法登入。請移除此帳號，然後重新新增。",
   "error.provider.geminiSettingsUnreadable":
     "Gemini 無法開啟此電腦上的設定檔案，因此無法登入。請退出其他使用 Gemini 的應用，然後退出並重新開啟 OpenBot。",
+  "error.provider.geminiAccountDisabled":
+    "Google 已停用此 Google 帳戶的 Gemini 使用權限。受限的是帳戶，而不是你的訊息。請選擇其他供應商的模型，或請 Google 重新啟用該帳戶：{link}",
   "error.provider.geminiVerificationRequired":
     "Gemini 回答前，Google 需要驗證你的帳號。在瀏覽器中驗證你的 Google 帳號，然後重新發送訊息。",
   "error.provider.geminiSignInVerifyAccount":
@@ -755,6 +759,8 @@ export const messages = {
   "error.provider.poolLeftOutOrLimited":
     "其他帳戶已移出帳號池或已達到使用上限。請在「伺服器選項 > 供應商」中再次登入，或將一個帳戶放回帳號池。",
   "error.provider.poolNoneReady": "帳號池中沒有其他可用的帳戶。請在「伺服器選項 > 供應商」中再次登入，或檢查這些帳戶。",
+  "error.provider.workflowChatClaudeKey":
+    "你的 Claude 登入已過期。請重新登入，或使用你的 API 金鑰：在「伺服器選項 > 供應商」中，為已登出的 Claude 帳戶選擇「斷開連線」。之後，該帳戶上的所有智慧體都會使用這個金鑰。",
   "error.provider.sessionSettingUnavailable": "目前供應商會話中無法使用此設定。",
   "error.provider.sessionSettingInvalid": "此設定不能使用這個值。",
   "error.provider.sessionSettingsBusy": "請等目前輪次結束後，再更改會話設定。",

@@ -1843,6 +1843,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#stopWatches.delete(key);
   }
 
+  endReplacedTurn(threadId: string, turnId: string): void {
+    const continuation = this.#continuations.get(threadId);
+    const activeId = continuation?.turnId === turnId ? continuation.activeId : turnId;
+    this.#handleMessage({
+      method: "turn/completed",
+      params: { threadId, turn: { id: activeId, status: "interrupted" } },
+    });
+  }
+
   #abandonStoppedTurn(
     threadId: string,
     turnId: string,

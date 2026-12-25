@@ -325,6 +325,8 @@ export const messages = {
     "OpenCode n’a pas utilisé la clé que vous avez enregistrée dans OpenBot. Il a utilisé une autre clé OpenCode Go qu’OpenCode conserve lui-même, et OpenCode Go a refusé cette clé. Pour supprimer cette clé, exécutez `opencode auth logout opencode-go` dans un terminal sur l’ordinateur qui exécute l’agent, puis choisissez la clé. Réessayez ensuite.",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go a refusé la requête. Une nouvelle clé d'API ne corrige pas ce problème. Votre forfait OpenCode Go n'est peut-être pas actif, ou OpenCode Go bloque peut-être votre réseau : certains services bloquent les VPN, les proxys ou certains pays. Vérifiez que votre forfait est actif dans OpenCode Console ou désactivez le VPN, puis réessayez. Vous pouvez aussi choisir un autre modèle.",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go a refusé la requête. Vérifiez le forfait et la clé d’API dans OpenCode Console ou choisissez un autre modèle.\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode n’a pas pu terminer ce tour, car son service local a échoué. Réessayez. Si l’erreur continue, reconnectez OpenCode dans les réglages.",
   "error.provider.opencodeStorageFailure":
@@ -745,6 +747,8 @@ export const messages = {
     "Gemini ne peut pas ouvrir le fichier de réglages de ce compte, donc il ne peut pas se connecter. Supprimez ce compte, puis ajoutez-le à nouveau.",
   "error.provider.geminiSettingsUnreadable":
     "Gemini ne peut pas ouvrir son fichier de réglages sur cet ordinateur, donc il ne peut pas se connecter. Quittez les autres apps qui utilisent Gemini, puis quittez et rouvrez OpenBot.",
+  "error.provider.geminiAccountDisabled":
+    "Google a désactivé ce compte Google pour Gemini. Le blocage concerne le compte, pas votre message. Choisissez un modèle d’un autre fournisseur ou demandez à Google de réactiver le compte : {link}",
   "error.provider.geminiVerificationRequired":
     "Google doit vérifier votre compte avant que Gemini puisse répondre. Vérifiez votre compte Google dans un navigateur, puis renvoyez votre message.",
   "error.provider.geminiSignInVerifyAccount":
@@ -868,6 +872,8 @@ export const messages = {
     "Les autres comptes sont hors du groupe ou ont atteint leur limite d’utilisation. Reconnectez-vous ou remettez un compte dans le groupe dans Réglages du serveur > Fournisseurs.",
   "error.provider.poolNoneReady":
     "Aucun autre compte du groupe n’est prêt. Reconnectez-vous ou vérifiez les comptes dans Réglages du serveur > Fournisseurs.",
+  "error.provider.workflowChatClaudeKey":
+    "Votre connexion à Claude a expiré. Reconnectez-vous ou utilisez votre clé API : dans Réglages du serveur > Fournisseurs, sélectionnez Déconnecter pour le compte Claude dont la session est fermée. Tous les agents de ce compte utilisent alors la clé.",
   "error.provider.sessionSettingUnavailable":
     "Ce réglage n’est pas disponible dans la session actuelle du fournisseur.",
   "error.provider.sessionSettingInvalid": "Cette valeur n’est pas disponible pour ce réglage.",

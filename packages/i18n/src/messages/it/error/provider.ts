@@ -321,6 +321,8 @@ export const messages = {
     "OpenCode non ha usato la chiave che hai salvato in OpenBot. Ha usato un’altra chiave OpenCode Go che OpenCode conserva da sé, e OpenCode Go ha rifiutato quella chiave. Per rimuovere quella chiave, esegui `opencode auth logout opencode-go` in un terminale sul computer che esegue l’agente e scegli la chiave. Poi riprova.",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go ha rifiutato la richiesta. Una nuova chiave API non risolve il problema. Il tuo piano OpenCode Go potrebbe non essere attivo, oppure OpenCode Go potrebbe bloccare la tua rete: alcuni servizi bloccano VPN, proxy o alcuni paesi. Verifica che il piano sia attivo in OpenCode Console o disattiva la VPN, poi riprova. Puoi anche scegliere un altro modello.",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go ha rifiutato la richiesta. Controlla piano e chiave API in OpenCode Console o scegli un altro modello.\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode non è riuscito a completare questo turno perché il suo servizio locale ha avuto un errore. Riprova. Se l'errore continua, riconnetti OpenCode nelle Impostazioni.",
   "error.provider.opencodeStorageFailure":
@@ -738,6 +740,8 @@ export const messages = {
     "Gemini non riesce ad aprire il file delle impostazioni di questo account, quindi non può accedere. Rimuovi questo account e aggiungilo di nuovo.",
   "error.provider.geminiSettingsUnreadable":
     "Gemini non riesce ad aprire il suo file delle impostazioni su questo computer, quindi non può accedere. Chiudi le altre app che usano Gemini, poi chiudi e riapri OpenBot.",
+  "error.provider.geminiAccountDisabled":
+    "Google ha disattivato questo account Google per Gemini. Il blocco riguarda l’account, non il tuo messaggio. Scegli un modello di un altro provider o chiedi a Google di riattivare l’account: {link}",
   "error.provider.geminiVerificationRequired":
     "Google deve verificare il tuo account prima che Gemini possa rispondere. Verifica il tuo account Google in un browser, poi invia di nuovo il messaggio.",
   "error.provider.geminiSignInVerifyAccount":
@@ -862,6 +866,8 @@ export const messages = {
     "Gli altri account sono fuori dal pool o hanno raggiunto il limite di utilizzo. Accedi di nuovo o rimetti un account nel pool in Impostazioni server > Provider.",
   "error.provider.poolNoneReady":
     "Nessun altro account del pool è pronto. Accedi di nuovo o controlla gli account in Impostazioni server > Provider.",
+  "error.provider.workflowChatClaudeKey":
+    "L'accesso a Claude è scaduto. Accedi di nuovo o usa la tua chiave API: in Impostazioni server > Provider, seleziona Disconnetti per l'account Claude disconnesso. Tutti gli agenti di quell'account useranno quindi la chiave.",
   "error.provider.sessionSettingUnavailable": "Questa impostazione non esiste nella sessione corrente del provider.",
   "error.provider.sessionSettingInvalid": "Questo valore non è disponibile per l’impostazione.",
   "error.provider.sessionSettingsBusy":

@@ -6,11 +6,16 @@ import {
   type FollowUpItem,
   type FollowUpSettings,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { followUpInstant, followUpLocalDate } from "@openbot/team-client/follow-ups";
 import { Effect, Schema } from "effect";
-import { backgroundModel, withBackgroundEffort } from "../agent/background-model";
+import { backgroundModel, followUpCheckModel, withBackgroundEffort } from "../agent/background-model";
 import type { MemoryReviewOptions } from "../agent/memory-review";
-import { type GenerationObserver, generateTextWithoutTools } from "../agent/profile-generation";
+import {
+  type GenerationObserver,
+  generateTextWithoutTools,
+  ProfileGenerationFailed,
+} from "../agent/profile-generation";
 import { extractJsonObject } from "../structured-output";
 import { otherLanguage } from "./assistance-language";
 import { calendarDayWord, clockMatches, dateMatches, statedTimeWithinSevenDays } from "./date-evidence";
@@ -176,10 +181,21 @@ function reviewId(index: number) {
   return `t${index + 1}`;
 }
 
+export function followUpFailureReason(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (
+    error instanceof ProfileGenerationFailed &&
+    error.cause instanceof Error &&
+    error.cause.message === sourceText("error.agent.profileTimedOut")
+  )
+    return "time-limit";
+  return error instanceof Error ? error.name : "unknown";
+}
+
 export function followUpReviewer(options: FollowUpModel): Reviewer {
   return Effect.fn("FollowUps.review")(function* (input: ReviewInput, start: StartReview) {
     const { agent } = input;
-    const model = backgroundModel(agent, yield* options.models(agent));
+    const model = followUpCheckModel(agent, yield* options.models(agent));
     if (!model || !options.profileClients.hasSpare() || !input.current()) return yield* Effect.fail("unavailable");
     const client = yield* Effect.try(() => options.createProfileClient(agent));
     const body = prompt(input, options.redact);

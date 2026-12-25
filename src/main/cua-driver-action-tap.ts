@@ -35,6 +35,7 @@ import {
 } from "./cua-driver-finder-folders";
 import { takesWindowPicture, withoutLockedScreenPicture, writesPictureInScript } from "./cua-driver-locked-screen";
 import { parseAnswerLine, rewriteCallAnswer } from "./cua-driver-structured-text";
+import { WindowControls } from "./cua-driver-window-controls";
 
 const MAX_REQUEST_LINE_BYTES = 1_048_576;
 
@@ -583,6 +584,8 @@ function numberIn(value: unknown): number | null {
 
 export type CompactScreenshot = (png: Buffer) => Buffer | null;
 
+type AnswerCorrection = (answer: DynamicRecord) => DynamicRecord | null;
+
 const MIN_COMPACTED_BASE64_CHARS = 262_144;
 
 function withCompactImages(answer: DynamicRecord, compact: CompactScreenshot): DynamicRecord | null {
@@ -665,6 +668,7 @@ class CallAnswerLines extends Transform {
   readonly #compact: CompactScreenshot | null;
   readonly #listed: (line: Buffer) => Buffer;
   readonly #screenLocked: () => boolean;
+  readonly #windowControls: WindowControls | null;
 
   constructor(
     answered: (tool: string, ms: number) => void,
@@ -676,6 +680,7 @@ class CallAnswerLines extends Transform {
     compact: CompactScreenshot | null,
     listed: (line: Buffer) => Buffer,
     screenLocked: () => boolean,
+    windowControls: WindowControls | null,
   ) {
     super();
     this.#answered = answered;
@@ -687,6 +692,7 @@ class CallAnswerLines extends Transform {
     this.#compact = compact;
     this.#listed = listed;
     this.#screenLocked = screenLocked;
+    this.#windowControls = windowControls;
   }
 
   expect(request: ExpectedAnswer | null): void {
@@ -791,13 +797,22 @@ class CallAnswerLines extends Transform {
         call && takesWindowPicture(call.tool) && (call.screenLocked || this.#screenLocked())
           ? (answer: DynamicRecord) => withoutLockedScreenPicture(call.tool, answer, call.scriptWritesPicture)
           : null;
-      this.push(withCopy(line, read, this.#compact, withoutLockedScreen, call?.tool));
+      this.push(withCopy(line, read, this.#compact, this.#correction(withoutLockedScreen), call?.tool));
       if (isAccessibilityRefusal(line)) this.#refused();
       if (call?.input) this.#inputAnswered(inputOutcome(line));
       if (call?.tool === DESKTOP_READ_TOOL) this.#reportCapture(desktopCaptureOutcome(line));
       if (isSessionRefusal(line)) call?.sessionRefused?.(line.includes(SESSION_HELD_BY_OTHER));
       if (call?.sessionEnded && !isFailedAnswer(line)) call.sessionEnded();
     }
+  }
+
+  #correction(withoutLockedScreen: AnswerCorrection | null): AnswerCorrection | null {
+    const controls = this.#windowControls;
+    if (!controls) return withoutLockedScreen;
+    return (answer) => {
+      const unlocked = withoutLockedScreen?.(answer) ?? null;
+      return controls.correct(unlocked ?? answer) ?? unlocked;
+    };
   }
 
   readonly #readScreenshot = (answer: DynamicRecord): void => {
@@ -884,13 +899,13 @@ function withCopy(
   line: Buffer,
   read: ((answer: DynamicRecord) => void) | undefined,
   compact: CompactScreenshot | null,
-  withoutLockedScreen: ((answer: DynamicRecord) => DynamicRecord | null) | null,
+  correct: AnswerCorrection | null,
   tool: string | undefined,
 ): Buffer {
   const pngCompact = compact && line.includes('"image/png"') ? compact : null;
   if (
     !pngCompact &&
-    !withoutLockedScreen &&
+    !correct &&
     !line.includes('"structuredContent"') &&
     !line.includes('"ok":false') &&
     !line.includes('"isError":true')
@@ -898,10 +913,10 @@ function withCopy(
     return line;
   const parsed = parseAnswerLine(line.toString("utf8", 0, line.length - 1));
   if (!parsed) return line;
-  const withoutPicture = withoutLockedScreen?.(parsed) ?? null;
-  const answer = withoutPicture ?? parsed;
+  const corrected = correct?.(parsed) ?? null;
+  const answer = corrected ?? parsed;
   read?.(answer);
-  const compacted = (pngCompact ? withCompactImages(answer, pngCompact) : null) ?? withoutPicture;
+  const compacted = (pngCompact ? withCompactImages(answer, pngCompact) : null) ?? corrected;
   const rewritten = rewriteCallAnswer(compacted ?? answer, tool);
   if (rewritten !== null) return Buffer.from(`${rewritten}\n`, "utf8");
   return compacted ? Buffer.from(`${JSON.stringify(compacted)}\n`, "utf8") : line;
@@ -978,6 +993,7 @@ export class CuaDriverActionTap {
   readonly #compact: CompactScreenshot | null;
   readonly #foregroundInput: boolean;
   readonly #screenLocked: () => boolean;
+  readonly #windowControls: WindowControls | null;
   #deliveryModeTools: ReadonlySet<string> = new Set();
   #typing = false;
   readonly #typingWaiters: TypingWaiter[] = [];
@@ -1012,6 +1028,7 @@ export class CuaDriverActionTap {
     this.#openFinderFolders = openFinderFolders;
     this.#limitsRecoveryReads = platform === "win32";
     this.#screenLocked = screenLocked;
+    this.#windowControls = platform === "linux" ? new WindowControls() : null;
   }
 
   onAccessibilityRefused(listener: () => void): void {
@@ -1366,6 +1383,7 @@ export class CuaDriverActionTap {
       this.#compact,
       (line) => this.#listed(line),
       this.#screenLocked,
+      this.#windowControls,
     );
     const queue: RequestPiece[] = [];
     const busy = () => queue.length > 0 || answers.unanswered().length > 0 || client.writableLength > 0;

@@ -109,6 +109,11 @@ export function isCodexTurnNotRunning(error: unknown): boolean {
   );
 }
 
+export function codexRunningTurnId(error: unknown): string | null {
+  if (!(error instanceof AppServerError)) return null;
+  return /^expected active turn id \S+ but found (\S+)$/.exec(error.message)?.[1] ?? null;
+}
+
 const MISSING_CODEX_HISTORY = [/thread not found:|\bno rollout found\b/i, CODEX_MISSING_SOURCE_ROLLOUT];
 
 function isCodexUnconfiguredThreadProvider(error: AppServerError): boolean {

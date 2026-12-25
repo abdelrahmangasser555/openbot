@@ -125,6 +125,8 @@ const FRIEND_LID = "888002";
 const HIDDEN_LID = "200123456789012";
 const PAIRING_CODE: string = "ABCD1234";
 const lidDirectId = "IN-LID-DIRECT";
+const UNREADABLE_LABEL = "[A WhatsApp message that OpenBot cannot read]";
+const PHONE_ONLY_LABEL = "[A WhatsApp message that only the phone can show]";
 const NOTE_ONLY_RULE = "say only that you left a note";
 const HANDOFF_CLAIM_RULE = "unless you post it to them with openbot.messaging_post";
 const NO_OWNER_CHECK_RULE = "OpenBot cannot confirm that a person in this chat is the OpenBot user";
@@ -132,6 +134,16 @@ const DAY_MS = 24 * 60 * 60_000;
 let clockOffset = 0;
 let clockStep = 0;
 let hostLocale: TranslatedLocale = "en";
+
+const silentLogger: SocketConfig["logger"] = {
+  level: "silent",
+  child: () => silentLogger,
+  trace: () => undefined,
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+};
 
 interface Step {
   name: string;
@@ -2985,17 +2997,8 @@ async function run() {
     await step(
       "own HD photo: the HD copy from the owner's phone, decoded by Baileys, is no second request (#27376)",
       async () => {
-        const silent: SocketConfig["logger"] = {
-          level: "silent",
-          child: () => silent,
-          trace: () => undefined,
-          debug: () => undefined,
-          info: () => undefined,
-          warn: () => undefined,
-          error: () => undefined,
-        };
         const socket = phone.current();
-        const repository = makeOpenBotSignalRepository(socket.config.auth, silent);
+        const repository = makeOpenBotSignalRepository(socket.config.auth, silentLogger);
         const image: proto.IMessage = { imageMessage: { mimetype: "image/jpeg", caption: "What is on my photo?" } };
         const sentAtSeconds = Math.floor(Date.now() / 1_000);
         const fromOwnPhone = async (id: string, firstId: string): Promise<WAMessage> => {
@@ -3024,7 +3027,7 @@ async function run() {
             `${OWNER}:5@s.whatsapp.net`,
             `${OWNER_LID}:5@lid`,
             repository,
-            silent,
+            silentLogger,
           );
           await decoded.decrypt();
           return decoded.fullMessage;
@@ -3238,7 +3241,7 @@ async function run() {
     );
 
     await step(
-      "saved history: a group message that first arrives undecryptable is saved when it comes again",
+      "saved history: a group message that first arrives undecryptable is labeled, and its text replaces the label (#39822)",
       async () => {
         const id = connectionId(agents);
         const key = { remoteJid: GROUP, fromMe: false, id: "IN-RESENT", participant: `${FRIEND}@s.whatsapp.net` };
@@ -3251,12 +3254,62 @@ async function run() {
             messageStubParameters: ["No SenderKeyRecord found for decryption"],
           },
         ]);
-        phone.current().receive([{ key, messageTimestamp, message: { conversation: "coupon 10" }, pushName: "Ewa" }]);
-        const saved = await until(
-          () => agents.messaging.history.recent(id, GROUP, null, 200).find((entry) => entry.id === "IN-RESENT"),
-          "the resent message",
+        const entries = () => agents.messaging.history.recent(id, GROUP, null, 200);
+        await until(
+          () => entries().find((entry) => entry.id === "IN-RESENT")?.text === UNREADABLE_LABEL,
+          "the label of the undecryptable message",
         );
-        assert.equal(saved.text, "coupon 10");
+        phone.current().receive([{ key, messageTimestamp, message: { conversation: "coupon 10" }, pushName: "Ewa" }]);
+        await until(
+          () => entries().find((entry) => entry.id === "IN-RESENT")?.text === "coupon 10",
+          "the resent message in place of its label",
+        );
+        assert.equal(entries().filter((entry) => entry.id === "IN-RESENT").length, 1, "The label stayed.");
+        assert.equal(entries().find((entry) => entry.id === "IN-RESENT")?.authorName, "Ewa");
+        const change = (messageId: string, text: string): WAMessage => ({
+          key: { ...key, id: `${messageId}-EDIT-${text}` },
+          messageTimestamp,
+          message: {
+            protocolMessage: {
+              type: proto.Message.ProtocolMessage.Type.MESSAGE_EDIT,
+              key: { ...key, id: messageId },
+              editedMessage: { conversation: text },
+            },
+          },
+        });
+        const lost = (messageId: string): WAMessage => ({
+          key: { ...key, id: messageId },
+          messageTimestamp,
+          messageStubType: proto.WebMessageInfo.StubType.CIPHERTEXT,
+          messageStubParameters: ["No SenderKeyRecord found for decryption"],
+        });
+        const textOf = (messageId: string) => entries().find((entry) => entry.id === messageId)?.text;
+        const lateFile = {
+          key: { ...key, id: "IN-LATE-FILE" },
+          messageTimestamp,
+          message: { imageMessage: { mimetype: "image/jpeg", caption: "the menu" } },
+        };
+        phone.current().receive([lost("IN-LATE-FILE"), change("IN-LATE-FILE", "the new menu"), lateFile]);
+        await until(() => textOf("IN-LATE-FILE") === "the menu", "the file that came after its label and an edit");
+        assert.equal(
+          entries().find((entry) => entry.id === "IN-LATE-FILE")?.files?.length,
+          1,
+          "The late file is gone.",
+        );
+        phone.current().receive([change("IN-RESENT", "coupon 20")]);
+        await until(() => textOf("IN-RESENT") === "coupon 20", "the edit of the resent message");
+        agents.messaging.history.save(
+          id,
+          GROUP,
+          "IN-KNOWN",
+          FRIEND,
+          { id: "IN-KNOWN", authorName: "Ewa", text: "coupon 30", sentAt: new Date().toISOString() },
+          new Date().toISOString(),
+        );
+        const known = { key: { ...key, id: "IN-KNOWN" }, messageTimestamp, message: { conversation: "coupon 25" } };
+        phone.current().receive([lost("IN-KNOWN"), known, change("IN-RESENT", "coupon 40")]);
+        await until(() => textOf("IN-RESENT") === "coupon 40", "the messages after a late notice");
+        assert.equal(textOf("IN-KNOWN"), "coupon 30", "A late notice changed a saved message.");
         return { saved: true };
       },
     );
@@ -3645,7 +3698,72 @@ async function run() {
           chats.recent(`${FRIEND}@s.whatsapp.net`, null, 10).find((entry) => entry.id === "DM-EVENT")?.text,
           "[A WhatsApp message that OpenBot cannot read]",
         );
-        return { saved, direct: { sticker: sticker.message.text, unknown: null } };
+        const lost = async (id: string, content: BinaryNode, attrs: BinaryNode["attrs"] = {}) => {
+          const decoded = decryptMessageNode(
+            {
+              tag: "message",
+              attrs: {
+                id,
+                from: `${FRIEND}@s.whatsapp.net`,
+                t: String(Math.floor(Date.now() / 1_000)),
+                type: "text",
+                ...attrs,
+              },
+              content: [content],
+            },
+            `${OWNER}:5@s.whatsapp.net`,
+            `${OWNER_LID}:5@lid`,
+            makeOpenBotSignalRepository(phone.current().config.auth, silentLogger),
+            silentLogger,
+          );
+          await decoded.decrypt();
+          assert.equal(await whatsAppInbound(decoded.fullMessage, context), null, `${id} started an agent turn.`);
+          return chats.recent(`${FRIEND}@s.whatsapp.net`, null, 50).find((entry) => entry.id === id)?.text ?? null;
+        };
+        const notice = (type?: string): BinaryNode => ({ tag: "unavailable", attrs: type ? { type } : {} });
+        const broken = (attrs: BinaryNode["attrs"] = {}): BinaryNode => ({
+          tag: "enc",
+          attrs: { type: "msg", v: "2", ...attrs },
+          content: new Uint8Array([0x33, 1, 2, 3]),
+        });
+        const lostTexts = {
+          notice: await lost("DM-NOTICE", notice()),
+          viewOnce: await lost("DM-VIEW-ONCE", notice("view_once")),
+          restrictedChat: await lost("DM-RESTRICTED", notice("sender_drop")),
+          undecryptable: await lost("DM-UNDECRYPTABLE", broken()),
+          undecryptableEdit: await lost("DM-HIDDEN", broken({ "decrypt-fail": "hide" })),
+          withheldReaction: await lost("DM-LOST-REACTION", notice("sender_drop"), { type: "reaction" }),
+          withheldEdit: await lost("DM-LOST-EDIT", notice("sender_drop"), { edit: "1" }),
+          ownDevices: await lost("DM-PEER", broken(), { category: "peer" }),
+          stranger: await lost("DM-STRANGER", notice(), { from: `${STRANGER}@s.whatsapp.net` }),
+        };
+        assert.deepEqual(lostTexts, {
+          notice: UNREADABLE_LABEL,
+          viewOnce: PHONE_ONLY_LABEL,
+          restrictedChat: PHONE_ONLY_LABEL,
+          undecryptable: UNREADABLE_LABEL,
+          undecryptableEdit: null,
+          withheldReaction: null,
+          withheldEdit: null,
+          ownDevices: null,
+          stranger: null,
+        });
+        const resent = await direct("DM-NOTICE", { conversation: "the order is ready" });
+        assert.ok(resent?.type === "message", "The content of a message that first came without it started no turn.");
+        assert.deepEqual(
+          chats
+            .recent(`${FRIEND}@s.whatsapp.net`, null, 50)
+            .filter((entry) => entry.id === "DM-NOTICE")
+            .map((entry) => entry.text),
+          ["the order is ready"],
+        );
+        await direct("DM-UNDECRYPTABLE", { reactionMessage: { key: { id: "DM-NOTICE" }, text: "👍" } });
+        assert.equal(
+          chats.recent(`${FRIEND}@s.whatsapp.net`, null, 50).some((entry) => entry.id === "DM-UNDECRYPTABLE"),
+          false,
+          "The label of a reaction stayed after the reaction came.",
+        );
+        return { saved, direct: { sticker: sticker.message.text, unknown: null }, lostTexts };
       },
     );
 

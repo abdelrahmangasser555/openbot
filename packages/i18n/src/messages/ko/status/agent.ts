@@ -65,6 +65,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous}이(가) 답변 없이 턴을 끝냈어요. {model}(으)로 전환했어요.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous}의 크레딧이 모두 소진되었습니다. {model}(으)로 전환했습니다. 다시 사용하려면 크레딧을 추가한 후 선택하세요.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google이 이 Google 계정의 Gemini 사용을 중지했습니다. {model}(으)로 전환했습니다. Google에 계정을 다시 활성화해 달라고 요청하려면: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google에 따르면 이 계정은 {previous}을(를) 사용할 수 없습니다. {model}(으)로 전환했습니다. 다시 시도하려면 선택하세요.",
   "status.agent.modelReturnedAfterError": "제공자 오류 후 {model}(으)로 다시 전환했어요.",

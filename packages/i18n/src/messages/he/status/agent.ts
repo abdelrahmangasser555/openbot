@@ -63,6 +63,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous} סיים את התור בלי תשובה. עבר אל {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google השביתה את חשבון Google הזה עבור Gemini. עבר ל-{model}. כדי לבקש מ-Google להפעיל שוב את החשבון: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google מציינת שהחשבון שלך לא יכול להשתמש ב-{previous}. עבר ל-{model}. כדי לנסות שוב, בחר בו.",
   "status.agent.modelReturnedAfterError": "חזר אל {model} אחרי שגיאת הספק.",

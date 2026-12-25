@@ -273,6 +273,8 @@ export const messages = {
     "OpenCode ไม่ได้ใช้คีย์ที่คุณบันทึกไว้ใน OpenBot แต่ใช้คีย์ OpenCode Go อีกคีย์ที่ OpenCode เก็บไว้เอง และ OpenCode Go ปฏิเสธคีย์นั้น หากต้องการนำคีย์นั้นออก ให้รัน `opencode auth logout opencode-go` ในเทอร์มินัลบนคอมพิวเตอร์ที่รันเอเจนต์ แล้วเลือกคีย์ จากนั้นลองอีกครั้ง",
   "error.provider.opencodeGoRequestRefused":
     "OpenCode Go ปฏิเสธคำขอ API key ใหม่แก้ปัญหานี้ไม่ได้ แพ็กเกจ OpenCode Go ของคุณอาจไม่ได้ใช้งานอยู่ หรือ OpenCode Go อาจบล็อกเครือข่ายของคุณ: บางบริการบล็อก VPN พร็อกซี หรือบางประเทศ ตรวจสอบว่าแพ็กเกจของคุณใช้งานอยู่ใน OpenCode Console หรือปิด VPN แล้วลองอีกครั้ง คุณยังเลือกโมเดลอื่นได้ด้วย",
+  "error.provider.opencodeGoRefusalReason":
+    "OpenCode Go ปฏิเสธคำขอ ตรวจสอบแพ็กเกจและ API key ของคุณใน OpenCode Console หรือเลือกโมเดลอื่น\n{detail}",
   "error.provider.opencodeServiceFailure":
     "OpenCode ทำรอบนี้ไม่เสร็จเพราะบริการภายในเครื่องล้มเหลว ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เชื่อมต่อ OpenCode อีกครั้งในการตั้งค่า",
   "error.provider.opencodeStorageFailure":
@@ -654,6 +656,8 @@ export const messages = {
     "Gemini เปิดไฟล์การตั้งค่าของบัญชีนี้ไม่ได้ จึงลงชื่อเข้าใช้ไม่ได้ นำบัญชีนี้ออกแล้วเพิ่มอีกครั้ง",
   "error.provider.geminiSettingsUnreadable":
     "Gemini เปิดไฟล์การตั้งค่าบนคอมพิวเตอร์เครื่องนี้ไม่ได้ จึงลงชื่อเข้าใช้ไม่ได้ ปิดแอปอื่นที่ใช้ Gemini แล้วปิดและเปิด OpenBot อีกครั้ง",
+  "error.provider.geminiAccountDisabled":
+    "Google ปิดใช้งาน Gemini สำหรับบัญชี Google นี้ การบล็อกมีผลกับบัญชี ไม่ใช่กับข้อความของคุณ เลือกโมเดลจากผู้ให้บริการรายอื่น หรือขอให้ Google เปิดใช้งานบัญชีอีกครั้ง: {link}",
   "error.provider.geminiVerificationRequired":
     "Google ต้องยืนยันบัญชีของคุณก่อน Gemini จะตอบได้ ยืนยันบัญชี Google ในเบราว์เซอร์ แล้วส่งข้อความอีกครั้ง",
   "error.provider.geminiSignInVerifyAccount":
@@ -760,6 +764,8 @@ export const messages = {
   "error.provider.poolLeftOutOrLimited":
     "บัญชีอื่นไม่อยู่ในกลุ่มหรือถึงขีดจำกัดการใช้งานแล้ว ลงชื่อเข้าใช้อีกครั้งหรือนำบัญชีกลับเข้ากลุ่มที่ การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ",
   "error.provider.poolNoneReady": "ไม่มีบัญชีอื่นในกลุ่มที่พร้อมใช้งาน ลงชื่อเข้าใช้อีกครั้งหรือตรวจสอบบัญชีที่ การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ",
+  "error.provider.workflowChatClaudeKey":
+    "การลงชื่อเข้าใช้ Claude ของคุณหมดอายุ ลงชื่อเข้าใช้อีกครั้ง หรือใช้คีย์ API ของคุณ: ที่ การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ ให้เลือก ยกเลิกการเชื่อมต่อ สำหรับบัญชี Claude ที่ออกจากระบบแล้ว จากนั้นเอเจนต์ทั้งหมดในบัญชีนั้นจะใช้คีย์นี้",
   "error.provider.sessionSettingUnavailable": "การตั้งค่านี้ไม่มีในเซสชันผู้ให้บริการปัจจุบัน",
   "error.provider.sessionSettingInvalid": "ค่านี้ใช้กับการตั้งค่านี้ไม่ได้",
   "error.provider.sessionSettingsBusy": "รอให้รอบปัจจุบันเสร็จก่อนเปลี่ยนการตั้งค่าเซสชัน",

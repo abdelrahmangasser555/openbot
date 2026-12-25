@@ -2436,6 +2436,12 @@ while a refused hold of the account lasts. Pi, OpenCode and other providers that
 key for each model keep the hold on the one model. `TurnLifecycle` records the hold when the error comes, before the end of the turn picks a backup,
 so no backup model on the refused account runs, and a backup on another provider or account takes over.
 A completed turn on that account, or a new sign-in (`credentialChanged`), ends the hold (#19025).
+A Google account that Google disabled for a Terms of Service violation (`isGeminiAccountDisabled`) has the
+same account-wide hold, but with no end time, and the agent does not go back by itself
+(`isLastingGeminiRefusal`): a saved return to a model of that account is dropped. A new sign-in, a completed turn
+on the account, or a user who selects a model of it ends the hold or tries it again. The hold is in memory, so an
+app restart also ends it. The error keeps Google's appeal link. A second Google account runs only when the
+user put it in the backup order, because Google can suspend accounts that a tool switches (#39472).
 A message in the agent's own chat, in a task or from a routine that waits because the provider needs a
 sign-in (the `sign-in` hold) also moves to the first ready backup when the agent switches without
 asking (`DrainScheduler.waitsForMissingSignIn`, #37945). The return check for the agent's own model
@@ -3425,12 +3431,16 @@ the file stays under a single-use token with the SHA-256 of its central director
 500,000 files (`INSTANCE_TRANSFER_LIMITS`). `apply` first adds the custom providers that are missing. It never saves a custom ACP agent:
 a saved custom agent starts its command to list its models, so a warning names the agent and its command,
 and the user adds it again after checking it. The models of an added provider are not listed yet: a save does not wait for
-model discovery, and the provider has no key until the user enters it. So an agent on such a model starts
+model discovery, and the provider has no key until the user enters it. So when OpenCode or Pi is ready, an agent on such a model starts
 on the default model, and a warning asks the user to choose it again when the provider is ready. Then it creates each selected agent through
 `AgentService` and the local skill library. Files go to the workspace root, and a name that is already
 there is saved beside it. Like the export, the import never writes `.openbot/` or the skill folders. An agent whose step fails is deleted with the skill revisions it published,
-and the others continue. A model that this computer does not offer, or whose provider is off, leaves
-the agent on the default model with a warning. Last, it adds MCP servers whose name is new, turned off, because a file can name any command, creates
+and the others continue. When the provider of an agent is not ready here (`modelListPending`), its model list
+is not known. The agent then keeps the model and effort of the file (`keepUnlistedModel`), and a warning asks the
+user to connect the provider. When the provider starts later and does not list the model,
+`moveAgentsOffUnlistedModels` moves the agent as it does for a removed model. A model that a ready provider does
+not offer, a custom ACP agent that is not here, or a provider that is off leaves the agent on the default model
+with a warning. Last, it adds MCP servers whose name is new, turned off, because a file can name any command, creates
 missing sidebar sections by name and assigns the new agents, connects routine flows with the new
 routine ids, and copies Shared files that are not already there. The result lists the providers that
 were signed in on the other computer and are not signed in here, each with a sign-in button.

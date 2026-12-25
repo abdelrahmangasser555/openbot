@@ -475,7 +475,10 @@ agent, the review and the finish check use `checkModel` instead: Gemini 4 Hydrog
 costs less than that choice. The tests of 2026-12-23 covered only these two calls on Hydrogen
 (`scripts/finish-check-bench.ts --provider=antigravity`, 73 cases), so thread titles, routine report
 checks, the skill writer, channel summaries and Proactivity keep the choice above. Proactivity also
-stops until the user confirms again when its model changes. The review
+stops until the user confirms again when its model changes. The normal follow-up check of an agent on a
+Gemini Orchestrator model (`gemini-pro-orchestrator*`) uses Gemini 4 Neon instead (`followUpCheckModel`), when Neon is
+listed for the account and supports low effort: an Orchestrator has no effort setting and can pass the 120 s
+limit of the check. The check of the primary agent and the text of a due reminder keep the choice above. The review
 does not reuse the main chat's prompt cache: its prompt and tools are not the chat's, so its input
 is billed at the full rate. It reads the agent's profile, its memories, and the conversation since the last review and after
 the latest context reset, with the side-question transcript budget. The prompt holds every
@@ -686,6 +689,11 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   agent (`interrupt_agent`) ends the commands of the turn that it stopped, on that turn's own thread, and only after
   the stop is allowed (#33406). A task Stop and the welcome skip do not use it; closing a task is a separate path
   (#25650) (#32760).
+- Codex refuses a Stop when it runs a different turn from the one that the chat shows ("expected active turn id
+  … but found …"). `AgentService.interrupt` then sends `turn/interrupt` once more with the turn that Codex named, and ends
+  the shown turn too (`AgentService.stopReplacedTurn`), so waiting messages start. It does not stop the named turn
+  when OpenBot already runs it, or when the shown turn has ended: that work began later. `interrupt_agent` does
+  not do this (#39738).
 - The Codex app server keeps the tool list of each MCP server in memory for 30 minutes. With a valid
   list, a resumed thread does not wait for its MCP servers to start; without one, the first turn waits
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
@@ -1559,7 +1567,7 @@ OpenCode 2.2.5 sends the same error, with no reason, when OpenCode Go refuses a 
 expired one (#9095). OpenBot sends its saved key only to OpenCode Go, so with a saved key and an
 `opencode-go/` model the client's `savedKey` option makes the flavor show
 `error.provider.opencodeKeyRefused`. With no saved key, a refused key and a missing key look the
-same, and the text stays `error.provider.opencodeAuthRequired`.
+same in this error, so the flavor uses the stored refusal below to tell them apart.
 
 OpenCode 2.2.5 sends a 401 and a 403 as the same `-32000`, but it keeps the provider's status in the
 newest `session_message` row of the failed turn (`{"error":{"type":"provider.auth","status":403,…}}`).
@@ -1568,6 +1576,16 @@ plan is not active or the network is blocked. The client's `providerRefusal` opt
 row read-only (`readOpenCodeRefusal` in `opencode-usage.ts`), and with a saved key a 403 shows
 `error.provider.opencodeGoRequestRefused`, which does not ask for a new key (#12281). No row, another
 status, or a database that cannot be read keeps `error.provider.opencodeKeyRefused`.
+
+With no saved key and an `opencode-go/` model, a stored 401 or 403 shows
+`error.provider.opencodeGoRefusalReason`: OpenCode Go refused the request, and its reason (#39897). The
+reason goes through the client's redaction, and the whole text stays under the 300 characters of the
+chat in every language. When the reason is a web page, raw JSON or one word, a 403 shows
+`error.provider.opencodeGoRequestRefused` and a 401 shows `error.provider.opencodeKeyRefused`. With no
+stored 401 or 403, or a 401 that asks for a key when OpenCode has none, the text stays
+`error.provider.opencodeAuthRequired`. OpenCode 2.6.7 sends a 403 that names the workspace and the state
+of the plan as `-32603` with `errorName` `provider.go-access` and the reason in the message. It shows the
+same text, also with a saved key.
 
 OpenCode 2.2.5 sends an HTTP 400 of a provider as `-32603` `Internal error: Invalid request parameters`
 with `errorName` `provider.invalid-request`, and keeps the provider's reply only in the same row
@@ -1583,8 +1601,7 @@ OpenCode's own store (`hasOpenCodeProviderKey` in `opencode-usage.ts`): an activ
 of OpenCode 2, an `auth.json` entry, or `OPENCODE_AUTH_CONTENT`. With a key for the provider, the
 flavor shows `error.provider.opencodeProviderRefused`: the provider refused the request, and a VPN,
 a proxy or a blocked country can be the cause. A key in an environment variable or a config file is
-not found, so the text stays `error.provider.opencodeAuthRequired`. An `opencode-go/` model keeps
-that text too, because it names the fix in OpenBot's settings for an expired Go key.
+not found, so the text stays `error.provider.opencodeAuthRequired`.
 
 For a custom provider with a saved key or secret header, OpenBot also shows the provider's message from
 that row (`error.provider.customEndpointRefusalReason`, #9172), for example a rate limit or a blocked

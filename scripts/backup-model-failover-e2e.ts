@@ -118,6 +118,7 @@ const geminiExecutable = join(root, "agy", "1.5.4", "bin", "antigravity");
 const geminiLog = join(root, "gemini.jsonl");
 const geminiRefused = join(root, "gemini-refused");
 const geminiFails = join(root, "gemini-fails");
+const geminiDisabled = join(root, "gemini-account-disabled");
 const customExecutable = join(root, "bin", "custom-acp");
 const museExecutable = join(root, "muse");
 const customUnlisted = join(root, "custom-unlisted");
@@ -1027,6 +1028,7 @@ await installFakeAgent(geminiExecutable, "antigravity-expired-token", {
   FAKE_LOG: geminiLog,
   FAKE_NEW_PROCESS_REFUSED: geminiRefused,
   FAKE_PROMPT_FAILS: geminiFails,
+  FAKE_ACCOUNT_DISABLED: geminiDisabled,
   FAKE_CLOCK_OFFSET: clockOffsetFile,
 });
 await installFakeAgent(customExecutable, "custom-acp", {
@@ -1122,7 +1124,10 @@ function startService(
       if (provider === "grok")
         return requireProviderDriver("grok").createClient(cli, GROK_REQUEST_TIMEOUT_MS, NO_PROVIDER_CREDENTIALS);
       if (provider === "antigravity")
-        return requireProviderDriver("antigravity").createClient(cli, 30_000, NO_PROVIDER_CREDENTIALS);
+        return requireProviderDriver("antigravity").createClient(cli, 30_000, {
+          ...NO_PROVIDER_CREDENTIALS,
+          ...(accountEnvironment ? { accountEnvironment } : {}),
+        });
       if (provider === "acp") return requireProviderDriver("acp").createClient(cli, 30_000, customAgentCredentials);
       if (provider === "muse" && museStarted) {
         museSideClients++;
@@ -4061,6 +4066,220 @@ try {
     const waits = { status: "queued", held: true, provider: "grok", errors: 0 };
     assert.deepEqual(outcomes, [waits, waits, { status: "failed", held: false, provider: "grok", errors: 1 }]);
     return outcomes;
+  });
+
+  await check("a Google account that Google disabled is passed over until the user selects it again", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-gemini-accounts-v1.json"),
+      join(root, "provider-accounts-gemini"),
+    );
+    await runCauseEffect(accounts.load());
+    const second = await runCauseEffect(accounts.create("antigravity"));
+    assert.ok(second, "The second Google account exists.");
+    await restart(accounts);
+    await waitFor("the second Google account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "antigravity")
+        ?.accounts?.some((candidate) => candidate.id === second.id && candidate.state === "connected"),
+    );
+    const appeal = "https://antigravity.google.com/appeal";
+    const notice =
+      "This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.";
+    const shown = sourceText("error.provider.geminiAccountDisabled", { link: appeal });
+    const geminiPrompts = () =>
+      readLog<{ method: string; addedAccount?: boolean }>(geminiLog).filter(
+        ({ method }) => method === "session/prompt",
+      );
+    const onGemini = async (name: string, backupModels: AgentBackupModels) => {
+      const { id } = await createCodex(name);
+      await runCauseEffect(
+        service.updateAgent({ agentId: id, provider: "antigravity", model: GEMINI_MODEL, backupModels }),
+      );
+      return id;
+    };
+    const attempt = async (agentId: string, text: string) => {
+      const since = events.length;
+      const before = geminiPrompts().length;
+      const { status } = await send(agentId, text);
+      return {
+        status,
+        errors: errorsFor(agentId, since).map((event) => (event.type === "error" ? event.message : "")),
+        geminiRuns: geminiPrompts()
+          .slice(before)
+          .map(({ addedAccount }) => (addedAccount ? "second" : "disabled")),
+      };
+    };
+    try {
+      const forms = [
+        `\n\u26a0 ${notice}\n\nSubmit Appeal: ${appeal}\n`,
+        `${notice}\n\nSubmit Appeal: ${appeal}`,
+        `\n\u26a0 PERMISSION_DENIED (code 403): ${notice}\n`,
+        `\n\u26a0 Agent execution error: agent executor error: Error 403, Message: ${notice}, Status: PERMISSION_DENIED, Details: []`,
+        `rpc:PERMISSION_DENIED (code 403): ${notice}`,
+      ];
+      const alone = await onGemini("Gemini alone", { automatic: true, order: [] });
+      const follower = await onGemini("Gemini follower", automaticBackups);
+      for (const form of forms) {
+        writeFileSync(geminiDisabled, form);
+        assert.deepEqual(
+          await attempt(alone, "hello"),
+          { status: "failed", errors: [shown], geminiRuns: ["disabled"] },
+          `With no backup, the chat says that Google disabled the account: ${form}`,
+        );
+      }
+
+      const moved = await onGemini("Gemini to Claude", {
+        automatic: true,
+        order: [
+          { provider: "antigravity", model: "gemini-3-pro" },
+          { provider: "claude", model: BACKUP },
+        ],
+      });
+      assert.deepEqual(
+        await attempt(moved, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled"] },
+        "No other model of the disabled account runs, and the next provider answers.",
+      );
+      assert.equal(agentOf(moved).model, BACKUP, "The agent is on the backup of the other provider.");
+      assert.equal(agentOf(moved).usageLimitReturn ?? null, null, "The agent does not go back by itself.");
+      assert.deepEqual(
+        await markers(moved, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+        [
+          sourceText("status.agent.modelSwitchedForDisabledAccount", {
+            model: `Claude · ${modelName(BACKUP)}`,
+            link: appeal,
+          }),
+        ],
+        "The note says why the agent switched.",
+      );
+      assert.deepEqual(
+        await attempt(follower, "hello"),
+        { status: "completed", errors: [], geminiRuns: [] },
+        "Another agent on the disabled account moves before it sends the message to Google.",
+      );
+      assert.deepEqual(
+        await markers(follower, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+        [
+          sourceText("status.agent.modelSwitchedForDisabledAccount", {
+            model: `Claude · ${modelName(PRIMARY)}`,
+            link: appeal,
+          }),
+        ],
+        "The other agent gets the same note.",
+      );
+
+      const listed = await onGemini("Gemini to second account", {
+        automatic: true,
+        order: [
+          { provider: "antigravity", model: "gemini-3-pro" },
+          { provider: "antigravity", model: GEMINI_MODEL, providerAccountId: second.id },
+        ],
+      });
+      assert.deepEqual(
+        await attempt(listed, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled", "second"] },
+        "The second Google account answers when the user put it in the list.",
+      );
+
+      const member = await createCodex("Gemini channel member");
+      const author = { id: "local", name: "Alex" };
+      const channelId = randomUUID();
+      const operation = () => ({ channelId, operationId: randomUUID() });
+      const members = [{ agentId: alone }, { agentId: member.id }];
+      const draft = { name: "Disabled lead", title: "", instructions: "Answer.", leadAgentId: alone, members };
+      await runCauseEffect(service.channels.command({ ...operation(), type: "save", draft }, author));
+      const target = { recipientAgentId: null, replyToMessageId: null, attachmentDraftIds: [] };
+      await runCauseEffect(
+        service.channels.command({ ...operation(), type: "send", text: "Prepare the notes.", ...target }, author),
+      );
+      const routed = await waitFor("the routing of the disabled lead to end", () =>
+        service.channels.store.tasks(channelId).find((task) => ["completed", "failed", "paused"].includes(task.state)),
+      );
+      assert.equal(
+        routed.error,
+        sourceText("error.backend.channelLeadNotPermitted"),
+        "The channel does not ask the user to sign in again.",
+      );
+
+      for (const reply of [notice, `${notice} That is the text that Google showed in the browser.`]) {
+        writeFileSync(geminiDisabled, reply);
+        assert.deepEqual(
+          await attempt(alone, "hello"),
+          { status: "completed", errors: [], geminiRuns: ["disabled"] },
+          `A reply that quotes the notice is a reply: ${reply}`,
+        );
+      }
+
+      await rm(geminiDisabled);
+      await runCauseEffect(service.updateAgent({ agentId: moved, provider: "antigravity", model: GEMINI_MODEL }));
+      assert.deepEqual(
+        await attempt(moved, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled"] },
+        "The account works again after the user selects it.",
+      );
+
+      const returning = await onGemini("Gemini with a saved return", {
+        automatic: true,
+        order: [
+          { provider: "antigravity", model: "gemini-3-pro" },
+          { provider: "claude", model: BACKUP },
+        ],
+      });
+      const formAppeal = "https://forms.gle/appeal-form";
+      writeFileSync(
+        geminiDisabled,
+        JSON.stringify({
+          [GEMINI_MODEL]:
+            "\n\u26a0 Usage Limit Reached\n\nYou have reached your current quota for this period. Your limit will reset in 6 days, 22 hours.",
+          "gemini-3-pro": `\n\u26a0 ${notice}\n\nSubmit Appeal: ${formAppeal}\n`,
+        }),
+      );
+      assert.deepEqual(
+        await attempt(returning, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled", "disabled"] },
+        "A usage limit and then the disabled account pass the message to the next provider.",
+      );
+      assert.equal(agentOf(returning).model, BACKUP, "The agent is on the backup of the other provider.");
+      assert.equal(
+        agentOf(returning).usageLimitReturn ?? null,
+        null,
+        "The saved return to the disabled account is dropped, so a restart does not bring the agent back.",
+      );
+      assert.deepEqual(
+        await markers(returning, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+        [
+          sourceText("status.agent.modelSwitchedForDisabledAccount", {
+            model: `Claude · ${modelName(BACKUP)}`,
+            link: formAppeal,
+          }),
+        ],
+        "The note keeps the appeal link that Google gave.",
+      );
+
+      await rm(geminiDisabled);
+      await runCauseEffect(service.updateAgent({ agentId: returning, provider: "antigravity", model: GEMINI_MODEL }));
+      assert.equal((await attempt(returning, "hello")).status, "completed", "The account works again.");
+      writeFileSync(
+        geminiDisabled,
+        "\n\u26a0 Agent execution error: agent executor error: Error 403, Message: You do not have a valid license of this product., Status: PERMISSION_DENIED, Details: []",
+      );
+      assert.equal((await attempt(returning, "hello")).status, "completed", "A license refusal moves the message.");
+      await runCauseEffect(service.updateAgent({ agentId: returning, provider: "antigravity", model: GEMINI_MODEL }));
+      writeFileSync(geminiDisabled, "\n\u26a0 Verification Required\n\nVerify your account to continue.");
+      assert.equal((await attempt(returning, "hello")).status, "completed", "A verification moves the message.");
+      assert.equal(
+        (await markers(returning, MODEL_SWITCH_ITEM_TYPES["provider-error"])).filter((note) =>
+          note.includes("disabled"),
+        ).length,
+        1,
+        "A license refusal and then a verification do not say that Google disabled the account.",
+      );
+      return { forms: forms.length };
+    } finally {
+      await rm(geminiDisabled, { force: true });
+      await restart();
+    }
   });
 
   await check("a Grok usage limit moves the message to the automatic backup", async () => {
