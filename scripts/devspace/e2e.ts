@@ -261,6 +261,7 @@ writeFileSync(
           name: "harness",
           transport: "http",
           url: mcp.url,
+          internal: true,
         },
       ],
     },
@@ -305,6 +306,21 @@ try {
   const status = readStatus(paths.statusFile);
   if (status) report.firstStatus = status;
   if (status?.agentCount !== 1) throw new Error(`Expected one bot, got ${String(status?.agentCount)}.`);
+  const secondStart = spawn("bun", ["scripts/devspace/start.ts"], {
+    cwd: projectRoot,
+    env: {
+      ...process.env,
+      ...extra,
+      OPENBOT_DEVSPACE_DATA: paths.dataRoot,
+      OPENBOT_DEVSPACE_STATUS_FILE: paths.statusFile,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const secondStartCode = await new Promise<number>((resolve) => {
+    secondStart.on("exit", (code) => resolve(code ?? 1));
+  });
+  if (secondStartCode === 0) throw new Error("A second start did not refuse.");
+  if (readStatus(paths.statusFile)?.ready !== true) throw new Error("The first instance stopped after a second start.");
 
   const { browser, page } = await connectPage();
   await page.getByText("Assistant", { exact: false }).first().click();
@@ -351,6 +367,19 @@ try {
 
   await stopChild(first.child);
   await waitFor("idle stop", 30_000, () => first.child.exitCode !== null || first.child.killed);
+  const stoppedReady = spawn("bun", ["scripts/devspace/status.ts", "--ready"], {
+    cwd: projectRoot,
+    env: {
+      ...process.env,
+      OPENBOT_DEVSPACE_DATA: paths.dataRoot,
+      OPENBOT_DEVSPACE_STATUS_FILE: paths.statusFile,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const stoppedReadyCode = await new Promise<number>((resolve) => {
+    stoppedReady.on("exit", (code) => resolve(code ?? 1));
+  });
+  if (stoppedReadyCode === 0) throw new Error("status --ready succeeded after stop.");
 
   rmSync(paths.statusFile, { force: true });
   const second = await launch(paths, extra);
@@ -373,6 +402,19 @@ try {
   await captureDesktop("restart-desktop.png");
   await again.browser.close();
   await stopChild(second.child);
+  const stoppedAgain = spawn("bun", ["scripts/devspace/status.ts", "--ready"], {
+    cwd: projectRoot,
+    env: {
+      ...process.env,
+      OPENBOT_DEVSPACE_DATA: paths.dataRoot,
+      OPENBOT_DEVSPACE_STATUS_FILE: paths.statusFile,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const stoppedAgainCode = await new Promise<number>((resolve) => {
+    stoppedAgain.on("exit", (code) => resolve(code ?? 1));
+  });
+  if (stoppedAgainCode === 0) throw new Error("status --ready succeeded after the second stop.");
 
   const exhausted = await startStandInProxy({ token: TOKEN, exhausted: true });
   const exhaustedResponse = await fetch(`${exhausted.baseUrl}/anthropic/v1/messages`, {

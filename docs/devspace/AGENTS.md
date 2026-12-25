@@ -52,6 +52,8 @@ With DevSpace off, upstream tests and behaviour stay the same.
 
 With DevSpace on, a fresh start gives one bot, the bot answers through the proxy,
 and a tool call reaches the MCP server. A stop and start keeps that data.
+`bun run test:desktop -- src/main/devspace/overlay.test.ts` covers the flag-off
+path, URL checks, token scope, status, and start or stop.
 
 The first bot uses Claude Sonnet 5.5, because that is the model the bundled Claude
 CLI lists. Claude Sonnet 5.6 is kept at create time, then OpenBot switches it after

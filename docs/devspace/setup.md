@@ -29,14 +29,17 @@ MCP servers can also come from a generated file:
 export OPENBOT_DEVSPACE_MCP_CONFIG=/data/mcp.json
 ```
 
-The file is a list of servers, or `{ "servers": [ ... ] }`. An HTTP server with no
-`Authorization` header gets `Bearer` plus the DevSpace token.
+The file is a list of servers, or `{ "servers": [ ... ] }`. The DevSpace token is
+added only to the gateway origin, or to an HTTP server marked `"internal": true`.
+A third-party HTTP MCP URL does not get the token.
 
 ## Proxy
 
 Claude uses `ANTHROPIC_BASE_URL={base}/anthropic` and `ANTHROPIC_AUTH_TOKEN`.
 Codex uses `OPENAI_BASE_URL={base}/codex/v1` and `OPENAI_API_KEY`.
 The token is the DevSpace token. Real provider credentials stay outside the pod.
+`OPENBOT_DEVSPACE_PROXY_BASE` and `OPENBOT_DEVSPACE_MCP_GATEWAY` must be
+`http://` or `https://` URLs. A bad value stops startup.
 
 The proxy must accept:
 
@@ -61,9 +64,17 @@ bun scripts/devspace/stop.ts
 
 The status file is `devspace-status-v1.json` in the user data directory, or
 `OPENBOT_DEVSPACE_STATUS_FILE`. `ready` is true after agent start and DevSpace
-setup. `idle` is true when ready and no agent work is running.
+setup. `idle` is true when ready and no agent work is running. The file also
+records `running`, the owning `pid`, and `updatedAt`. `status.ts --ready` exits
+non-zero when that process is gone, does not belong to this data directory, or
+the timestamp is stale.
 
-Stop sends `SIGTERM`. OpenBot already quits cleanly on that signal.
+A second `start.ts` for the same data directory refuses and leaves `openbot.pid`
+unchanged. `stop.ts` kills a PID only when it belongs to this data directory, and
+falls back to the process whose `--user-data-dir` matches.
+
+Stop sends `SIGTERM`. OpenBot already quits cleanly on that signal. On a clean
+stop the status file is written with `ready: false` and `running: false`.
 
 ## Routines
 
