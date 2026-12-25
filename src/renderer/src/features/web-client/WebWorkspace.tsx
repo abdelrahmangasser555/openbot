@@ -5884,12 +5884,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     const page = workspace.conversation()?.page;
                     const turnId = page?.activeTurnId;
                     if (!page || !turnId) return false;
-                    let stopped = false;
-                    await workspace.run(async () => {
+                    try {
                       await workspace.runtime.stop(page.agentId, turnId);
-                      stopped = true;
-                    });
-                    return stopped;
+                      return true;
+                    } catch (error) {
+                      actionToast.error(text.errorMessage(error, t("app.errorStatus.stop")));
+                      return false;
+                    }
                   }}
                 />
                 <ProviderSignInDialogs api={providerSettings()?.connection} opener="composer" />

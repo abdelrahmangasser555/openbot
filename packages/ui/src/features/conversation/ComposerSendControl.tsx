@@ -7,9 +7,14 @@ export type ComposerSendVoice = "start" | "end";
 
 const STOP_RETRY_MS = 15_000;
 
+interface StopRequest {
+  turnId: string | null;
+  pending: boolean;
+}
+
 interface StoppableTurn {
   id: string | null;
-  stopping: boolean;
+  stop: StopRequest | null;
 }
 
 export interface ComposerSendControlProps {
@@ -55,21 +60,26 @@ export function ComposerVoiceCallButton(props: ComposerVoiceCallButtonProps) {
 export function ComposerSendControl(props: ComposerSendControlProps) {
   const { t } = useText();
   const sendType = () => (props.onSend ? "button" : "submit");
-  const [turn, setTurn] = createSignal<StoppableTurn>((current) =>
-    current?.id === props.turnId ? current : { id: props.turnId, stopping: false },
-  );
-  const stopping = () => turn().stopping;
+  const [turn, setTurn] = createSignal<StoppableTurn>((current) => {
+    const id = props.turnId;
+    if (current?.id === id) return current;
+    return { id, stop: id !== null && current?.stop?.pending ? current.stop : null };
+  });
+  const stopping = () => turn().stop !== null;
   let retryTimer: number | undefined;
   onCleanup(() => window.clearTimeout(retryTimer));
   async function requestStop() {
     const { id } = turn();
-    const allowRetry = () => {
-      setTurn((current) => (current.id === id ? { id, stopping: false } : current));
+    const stop: StopRequest = { turnId: id, pending: true };
+    const allowStop = () => {
+      setTurn((current) => (current.stop === stop ? { id: current.id, stop: null } : current));
     };
-    setTurn({ id, stopping: true });
+    setTurn({ id, stop });
     window.clearTimeout(retryTimer);
-    retryTimer = window.setTimeout(allowRetry, STOP_RETRY_MS);
-    if (!(await props.onStop())) allowRetry();
+    retryTimer = window.setTimeout(allowStop, STOP_RETRY_MS);
+    const accepted = await props.onStop();
+    stop.pending = false;
+    if (!accepted || turn().id !== stop.turnId) allowStop();
   }
   return (
     <Switch
