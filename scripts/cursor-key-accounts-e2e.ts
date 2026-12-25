@@ -148,7 +148,8 @@ interface Report {
   revoked?: { state: string; message: string | null };
   newKey?: { state: string };
   removed?: { accounts: number; key: string | null; rows: string[] | undefined };
-  unreadableFile?: { error: string | null; fileKept: boolean };
+  undecryptedEntry?: { statuses: Record<string, string>; names: string[]; fileKept: boolean };
+  refusedFile?: { errors: (string | null)[]; keys: boolean[] };
   oldCli?: { accounts: boolean; error: string | null; keyProcesses: number };
   exchanges?: string[];
   errors?: string[];
@@ -310,13 +311,41 @@ try {
     },
   });
   assert.ok(await Effect.runPromise(locked.load()), "the file must be unreadable for this case");
-  const lockedSave = await failureOf(locked.setAccountKey("cursor", account.id, GOOD_KEY));
+  await Effect.runPromise(locked.setAccountKey("cursor", account.id, GOOD_KEY));
+  await Effect.runPromise(locked.set("claude", GOOD_KEY));
+  const statuses = {
+    opencode: locked.status("opencode"),
+    claude: locked.status("claude"),
+    grok: locked.status("grok"),
+  };
+  const names = Object.keys(JSON.parse(await readFile(lockedPath, "utf8")).credentials).sort();
   await Effect.runPromise(locked.setAccountKey("cursor", account.id, null));
-  report.unreadableFile = { error: lockedSave, fileKept: (await readFile(lockedPath, "utf8")) === lockedFile };
-  assert.deepEqual(report.unreadableFile, {
-    error: sourceText("error.provider.credentialFileUnreadable"),
+  await Effect.runPromise(locked.clear("claude"));
+  report.undecryptedEntry = { statuses, names, fileKept: (await readFile(lockedPath, "utf8")) === lockedFile };
+  assert.deepEqual(report.undecryptedEntry, {
+    statuses: { opencode: "unreadable", claude: "saved", grok: "missing" },
+    names: ["claude", `cursor:${account.id}`, "opencode"],
     fileKept: true,
   });
+
+  await rm(lockedPath);
+  await mkdir(lockedPath);
+  const refusedStore = new ProviderCredentialStore(lockedPath, cipher);
+  assert.ok(await Effect.runPromise(refusedStore.load()), "the disk must refuse the file for this case");
+  const refusedErrors = [
+    await failureOf(refusedStore.set("claude", GOOD_KEY)),
+    await failureOf(refusedStore.setAccountKey("cursor", account.id, GOOD_KEY)),
+  ];
+  const keptFile = `${JSON.stringify({ version: 1, credentials: { opencode: cipher.encrypt(GOOD_KEY).toString("base64") } })}\n`;
+  await rm(lockedPath, { recursive: true });
+  await writeFile(lockedPath, keptFile);
+  await Effect.runPromise(refusedStore.set("claude", SECOND_GOOD_KEY));
+  report.refusedFile = {
+    errors: refusedErrors,
+    keys: [refusedStore.get("opencode") === GOOD_KEY, refusedStore.get("claude") === SECOND_GOOD_KEY],
+  };
+  const unreadable = sourceText("error.provider.credentialFileUnreadable");
+  assert.deepEqual(report.refusedFile, { errors: [unreadable, unreadable], keys: [true, true] });
 
   await stop(runtime);
   await installFakeAgent(executable, "cursor-key-accounts", {

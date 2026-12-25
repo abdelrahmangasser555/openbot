@@ -18696,8 +18696,12 @@ try {
       ...setup,
       json: { provider: "claude", variables: [{ name: "ANTHROPIC_AUTH_TOKEN", value: null, sensitive: true }] },
     });
+    const empty = await call("POST", PROVIDER_ENVIRONMENT_ROUTES.update, {
+      ...setup,
+      json: { provider: "claude", variables: [{ name: "ANTHROPIC_AUTH_TOKEN", value: "", sensitive: true }] },
+    });
     check(
-      "the host advertises provider-environment-v1 to protocol 9 only, starts with no variable, and refuses a reserved name, an invalid name and a kept value it does not have",
+      "the host advertises provider-environment-v1 to protocol 9 only, starts with no variable, and refuses a reserved name, an invalid name, a kept value it does not have and an empty sensitive value",
       list(field(compatibility.body, "capabilities")).includes(PROVIDER_ENVIRONMENT_CAPABILITY) &&
         !list(field(older.body, "capabilities")).includes(PROVIDER_ENVIRONMENT_CAPABILITY) &&
         isDeepStrictEqual(before.body, { provider: "claude", variables: [] }) &&
@@ -18708,8 +18712,13 @@ try {
           400,
           sourceText("error.provider.customAgentEnvValueMissing", { name: "ANTHROPIC_AUTH_TOKEN" }),
         ) &&
+        errorIs(
+          empty,
+          400,
+          sourceText("error.provider.customAgentEnvValueMissing", { name: "ANTHROPIC_AUTH_TOKEN" }),
+        ) &&
         callsOf("providerEnvironmentChanged").length === 0,
-      [summary(before), summary(reserved), summary(badName), summary(missing)],
+      [summary(before), summary(reserved), summary(badName), summary(missing), summary(empty)],
     );
     const set = await call("POST", PROVIDER_ENVIRONMENT_ROUTES.update, {
       ...setup,

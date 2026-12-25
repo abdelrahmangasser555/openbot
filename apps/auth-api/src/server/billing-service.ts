@@ -968,12 +968,17 @@ export class BillingService {
       if (rows.results.length !== 1 || !rows.results[0])
         return yield* new BillingError(409, "billing_plan_unavailable", sourceText("error.billing.lifecycleFailed"));
       const subscriptionId = rows.results[0].stripe_subscription_id;
+      const before = yield* this.#stripeCall(() => dependencies.stripe.getSubscription(subscriptionId));
       if (expectedPeriodEnd !== undefined) {
-        const before = yield* this.#stripeCall(() => dependencies.stripe.getSubscription(subscriptionId));
         const end = subscriptionServerItem(before)?.current_period_end ?? before.current_period_end;
         if (!end || end * 1000 !== expectedPeriodEnd) {
           return yield* new BillingError(409, "billing_plan_unavailable", sourceText("error.billing.lifecycleFailed"));
         }
+      }
+      const scheduleId = subscriptionScheduleId(before);
+      if (cancel && scheduleId) {
+        yield* this.#stripeCall(() => dependencies.stripe.releaseSchedule(scheduleId));
+        yield* this.#setScheduledPlan(subscriptionId, null);
       }
       const subscription = yield* this.#stripeCall(() =>
         dependencies.stripe.setRenewal(subscriptionId, cancel, feedback),
@@ -1211,6 +1216,8 @@ export class BillingService {
         ),
       );
       yield* this.#syncSubscription(current.id);
+      const scheduled = subscriptionScheduleId(current) ? yield* this.#scheduledPlan(current.id) : null;
+      if (scheduled) return yield* this.changePlan(userId, { subscriptionId: current.id, plan: scheduled });
       return yield* this.getState(userId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1437,6 +1444,19 @@ export class BillingService {
             : null,
       periodEnd: subscriptionPeriodEnd(subscription),
     };
+  });
+
+  readonly #scheduledPlan = Effect.fn("BillingService.scheduledPlan")(function* (
+    subscriptionId: string,
+  ): Effect.fn.Return<BillingPlanId | null, BillingError | BillingOperationError, BillingDependencies> {
+    const dependencies = yield* BillingDependencies;
+    const row = yield* billingCall(() =>
+      dependencies.database
+        .prepare("SELECT scheduled_plan FROM billing_subscriptions WHERE stripe_subscription_id = ?")
+        .bind(subscriptionId)
+        .first<{ scheduled_plan: string | null }>(),
+    );
+    return isOneOf(BILLING_PLAN_IDS, row?.scheduled_plan) ? row.scheduled_plan : null;
   });
 
   readonly #setScheduledPlan = Effect.fn("BillingService.setScheduledPlan")(function* (

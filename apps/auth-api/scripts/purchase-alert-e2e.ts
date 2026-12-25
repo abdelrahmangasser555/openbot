@@ -105,6 +105,7 @@ async function run(alertUrl: string | undefined, analytics = false) {
   const alerts: string[] = [];
   const tracked: TrackedAction[] = [];
   const forms: Record<string, string>[] = [];
+  const paths: string[] = [];
   const work: Promise<void>[] = [];
   const gate: { reads: number; waiting: (() => void)[] } = { reads: 0, waiting: [] };
   const report: { hold: boolean; held: PromiseWithResolvers<void>; resume: PromiseWithResolvers<void> } = {
@@ -144,6 +145,13 @@ async function run(alertUrl: string | undefined, analytics = false) {
           return new Response(null, { status: 202 });
         }
         const url = new URL(input);
+        if (init.method === "POST") paths.push(url.pathname);
+        const release = /^\/v1\/subscription_schedules\/([^/]+)\/release$/u.exec(url.pathname);
+        if (init.method === "POST" && release) {
+          for (const item of stored.values())
+            if (item.schedule === release[1]) stored.set(item.id, { ...item, schedule: null });
+          return Response.json({ id: release[1], phases: [] });
+        }
         const subscription = stored.get(decodeURIComponent(url.pathname.replace("/v1/subscriptions/", "")));
         if ((init.method ?? "GET") === "GET" && subscription) {
           if (gate.reads > 0) {
@@ -160,6 +168,8 @@ async function run(alertUrl: string | undefined, analytics = false) {
         if (init.method === "POST" && subscription) {
           const form = Object.fromEntries(new URLSearchParams(String(init.body)));
           forms.push(form);
+          if (form.cancel_at_period_end !== undefined && subscription.schedule)
+            return Response.json({ error: { type: "invalid_request_error" } }, { status: 400 });
           const cancel = form.cancel_at_period_end === "true";
           const updated = {
             ...subscription,
@@ -194,6 +204,7 @@ async function run(alertUrl: string | undefined, analytics = false) {
       cancel_at?: number;
       canceled_at?: number;
       status?: string;
+      schedule?: string;
       cancellation_details?: { feedback: string | null; comment: string | null };
     },
   ) => stored.set(id, { ...stored.get(id), ...patch, id });
@@ -206,7 +217,7 @@ async function run(alertUrl: string | undefined, analytics = false) {
     await Promise.all(work.splice(0));
     return result;
   };
-  return { database, billing, clock, report, alerts, tracked, forms, settle, deliver, deliverTogether, change };
+  return { database, billing, clock, report, alerts, tracked, forms, paths, settle, deliver, deliverTogether, change };
 }
 
 const FIRST_CANCEL = 1_790_000_000;
@@ -468,6 +479,29 @@ async function appCancelWithoutReason() {
   );
 }
 
+async function cancelWhileADowngradeWaits() {
+  const { billing, database, paths, settle, deliver, change } = await run(undefined);
+  await deliver("customer.subscription.created", { id: "sub_server" });
+  change("sub_server", { schedule: "sub_sched_1" });
+  database
+    .prepare("UPDATE billing_subscriptions SET scheduled_plan = 'starter' WHERE stripe_subscription_id = 'sub_server'")
+    .run();
+  const renewal = await settle(Effect.runPromise(billing.setServerRenewal(SERVER_BUYER.id, SERVER_ID, true)));
+  const row = database
+    .prepare(
+      "SELECT scheduled_plan, cancel_at_period_end FROM billing_subscriptions WHERE stripe_subscription_id = 'sub_server'",
+    )
+    .get();
+  check(
+    "a cancel while a downgrade waits releases the Stripe schedule first and then stops the renewal",
+    renewal.subscriptionId === "sub_server" &&
+      paths.join() === "/v1/subscription_schedules/sub_sched_1/release,/v1/subscriptions/sub_server" &&
+      row?.scheduled_plan === null &&
+      row.cancel_at_period_end === 1,
+    { paths, row },
+  );
+}
+
 async function portalReasonArrivesLater(id: "sub_server" | "sub_license") {
   const { alerts, tracked, clock, deliver, deliverTogether, change } = await run(ALERT_URL, true);
   const product = id === "sub_server" ? "server" : "license";
@@ -567,6 +601,7 @@ try {
   await noWebhookUrlSendsNothing();
   await appCancelSendsTheReason();
   await appCancelWithoutReason();
+  await cancelWhileADowngradeWaits();
   await portalReasonArrivesLater("sub_server");
   await portalReasonArrivesLater("sub_license");
   await webhookOvertakesTheAppCancel("sub_server");

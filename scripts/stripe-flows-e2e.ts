@@ -330,6 +330,7 @@ type BrowserApiBody =
   | (LicenseCheckoutRequest & { promotionCode: string })
   | { promotionCode: string }
   | { confirmName: string }
+  | { action: "cancel" | "keep" }
   | BillingPortalRequest
   | BillingStorageRequest
   | BillingPlanChangeRequest
@@ -578,6 +579,10 @@ class Account {
       code: response.code,
       preview: planChangePreviewSchema.safeParse(response.body).data,
     };
+  }
+
+  renewal(serverId: string, cancel: boolean) {
+    return this.request("POST", `v2/hosting/servers/${serverId}/lifecycle`, { action: cancel ? "cancel" : "keep" });
   }
 
   changePlan(subscriptionId: string, plan: BillingPlanId, prorationDate?: number) {
@@ -1744,6 +1749,20 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
       { keptState, schedule: released.schedule ?? null },
     );
     await account.changePlan(sub, "standard");
+    const ended = await account.renewal(server.serverId, true);
+    const endedState = await account.changePlanState(sub);
+    const endedSubscription = await subscription(sub);
+    record(
+      "plan-change-self-serve",
+      "a cancel while a downgrade waits stops the renewal and removes the scheduled plan",
+      ended.status === 204 &&
+        endedState?.scheduledPlan === undefined &&
+        !endedSubscription.schedule &&
+        endedSubscription.cancel_at_period_end,
+      { status: ended.status, endedState, schedule: endedSubscription.schedule ?? null },
+    );
+    await account.renewal(server.serverId, false);
+    await account.changePlan(sub, "standard");
     await account.advance(35);
     const downgraded = await rowWhere(account, server.serverId, "standard", (row) => row.plan === "standard", 120_000);
     const after = await account.changePlanState(sub);
@@ -1829,6 +1848,7 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
 
       const working = await account.useCard("pm_card_visa");
       await stripe("POST", `/v1/subscriptions/${sub}`, idSchema, { default_payment_method: working });
+      await account.changePlan(sub, "starter");
       const second = await account.buyStorage(sub, 2);
       const tier2 = second.status === 200 ? await account.storagePlan(sub, second.body) : null;
       const itemsAfter = (await subscription(sub)).items.data.length;
@@ -1841,6 +1861,15 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
           account.storageTier(server.serverId) === 2 &&
           itemsAfter === 2,
         { status: second.status, code: second.code, plan: tier2, items: itemsAfter, invoices: await invoices(sub) },
+      );
+
+      const waiting = await account.changePlanState(sub);
+      const kept = await account.changePlan(sub, "standard");
+      record(
+        "storage-tier",
+        "storage that is bought while a downgrade waits stays, and the downgrade still waits",
+        second.status === 200 && waiting?.scheduledPlan === "starter" && kept.status === 200,
+        { status: second.status, code: second.code, waiting, kept: kept.status },
       );
 
       await account.advance(32);

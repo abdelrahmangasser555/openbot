@@ -2339,6 +2339,8 @@ function EnvironmentSection(props: {
   );
   const busy = () => Boolean(props.disabled || props.control.pending || props.control.value === null);
   const keptNames = () => kept().map((row) => row.name.trim());
+  const hasSavedSecret = (name: string) =>
+    (props.control.value?.variables ?? []).some((variable) => variable.stored && variable.name === name.trim());
   const problem = (row: EnvironmentRow): string | null => {
     if (!isProviderEnvironmentProvider(props.provider)) return null;
     const name = row.name.trim();
@@ -2347,6 +2349,8 @@ function EnvironmentSection(props: {
     if (found === "name") return t("error.provider.environmentNameInvalid", { name: name || "…" });
     if (found === "reserved") return t("error.provider.environmentNameReserved", { name });
     if (found === "duplicate") return t("error.provider.environmentNameDuplicate", { name });
+    if (row.sensitive && !row.stored && row.value === "")
+      return t("error.provider.customAgentEnvValueMissing", { name });
     return null;
   };
   const invalid = () => kept().some((row) => problem(row) !== null);
@@ -2457,7 +2461,9 @@ function EnvironmentSection(props: {
                     aria-label={t("provider.settings.environmentNameLabel", { index: index() + 1 })}
                     disabled={busy()}
                     value={row().name}
-                    onValueChange={(value) => update(row().id, { name: value, stored: false })}
+                    onValueChange={(value) =>
+                      update(row().id, { name: value, stored: row().sensitive && hasSavedSecret(value) })
+                    }
                   />
                   <Input
                     size="sm"
@@ -2486,7 +2492,9 @@ function EnvironmentSection(props: {
                       checked={row().sensitive}
                       disabled={busy()}
                       aria-label={t("provider.settings.environmentSensitiveLabel", { name: label(row(), index()) })}
-                      onChange={(on: boolean) => update(row().id, { sensitive: on, stored: on && row().stored })}
+                      onChange={(on: boolean) =>
+                        update(row().id, { sensitive: on, stored: on && hasSavedSecret(row().name) })
+                      }
                     />
                     <span aria-hidden="true">{t("provider.settings.environmentSensitive")}</span>
                   </div>
