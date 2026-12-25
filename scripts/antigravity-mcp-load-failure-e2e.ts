@@ -620,7 +620,19 @@ try {
     "The fake listed OpenBot's tools over the bridge.",
   );
 
+  const opens = async (log: string) =>
+    (await readJsonl<{ opens?: boolean }>(log)).filter((entry) => entry.opens === true).length;
+  assert.equal(await opens(onTime.log), 1, "A session that lists the tools opens once.");
+
+  const reopened = await listAgent("second", { FAKE_OPEN_LIST: "second" });
+  assert.equal(await opens(reopened.log), 2, "A session without the tools opens again before the first prompt.");
+  const reopenedTurn = await runTurn(reopened.listClient, reopened.threadId, plain);
+  report.turns.toolsListedAtSecondOpen = reopenedTurn;
+  assert.equal(reopenedTurn.status, "completed", "The turn runs in the session that has the tools.");
+  assert.equal(reopenedTurn.error, null, "The turn in the second session has no error.");
+
   const never = await listAgent("never", { FAKE_OPEN_LIST: "never" });
+  assert.equal(await opens(never.log), 2, "A session opens again only once.");
   const missed = await runTurn(never.listClient, never.threadId, plain);
   report.turns.toolsNotListed = missed;
   assert.equal(missed.status, "failed", "A turn without OpenBot's tools fails.");
@@ -636,13 +648,15 @@ try {
   const resumes = async () =>
     (await readJsonl<{ method: string }>(never.log)).filter((entry) => entry.method === "session/resume").length;
   const resumesBefore = await resumes();
-  const listedTurn = await runTurn(never.listClient, never.threadId, { ...plain, text: "list the tools" });
-  report.turns.toolsListedAtPrompt = listedTurn;
-  assert.equal(listedTurn.status, "completed", "A prompt that lists the tools in time completes.");
+  const tooLateTurn = await runTurn(never.listClient, never.threadId, { ...plain, text: "list the tools" });
+  report.turns.toolsListedAfterPrompt = tooLateTurn;
+  assert.equal(tooLateTurn.status, "failed", "A list that comes after the prompt is too late for that prompt.");
+  assert.match(tooLateTurn.error ?? "", /without OpenBot's tools/u, "The late list shows the same error.");
   assert.equal(await resumes(), resumesBefore + 1, "The turn after the failure opens the session again.");
   const keptTurn = await runTurn(never.listClient, never.threadId, plain);
   report.turns.toolsKept = keptTurn;
-  assert.equal(keptTurn.status, "completed", "The session keeps the tools for the next prompt.");
+  assert.equal(keptTurn.status, "completed", "The next prompt has the tools of the late list.");
+  assert.equal(await resumes(), resumesBefore + 1, "A session with a late list stays open.");
 
   const called = await listAgent("called", { FAKE_OPEN_LIST: "never" });
   const calledTurn = await runTurn(called.listClient, called.threadId, { ...plain, text: "call the tool" });

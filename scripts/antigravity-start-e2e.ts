@@ -27,6 +27,10 @@ const FIRST_INSTALL_START_TIMEOUT_MS = 4_000;
 const FIRST_INSTALL_UNPACK_MS = 6_000;
 const KEY_AUTH_START_TIMEOUT_MS = 2_000;
 const FAKE_VERSION = "1.5.4";
+const NETWORK_FAILURE =
+  'failed to get load code assist response: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist": net/http: TLS handshake timeout';
+const ACCOUNT_REFUSED = "failed to get load code assist response: PERMISSION_DENIED (code 403): not eligible";
+const START_RETRIES_MS = 5_000 + 10_000 + 20_000;
 
 const FAKE_AGY = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -66,6 +70,16 @@ function handle(message) {
   }
   if (message.method === "session/new" && process.env.FAKE_AGY_AUTH_REQUIRED && fs.existsSync(process.env.FAKE_AGY_AUTH_REQUIRED)) {
     write({ id: message.id, error: { code: -32000, message: "Authentication required" } });
+    return;
+  }
+  const outage = path.resolve(temp, "../..") + ".outage";
+  if (message.method === "session/new" && fs.existsSync(outage)) {
+    const flag = (name) => process.argv.find((arg) => arg.startsWith(name)).slice(name.length);
+    const logs = path.join(flag("--gemini-dir="), flag("--app-data-dir="), "log");
+    fs.mkdirSync(logs, { recursive: true });
+    fs.appendFileSync(path.join(logs, "acp-server-20261221_225446-" + process.pid + ".log"),
+      "E1221 22:54:46.801046 132 server.go:947] failed to get model config: " + fs.readFileSync(outage, "utf8") + NL);
+    write({ id: message.id, result: { sessionId: "s-" + message.id } });
     return;
   }
   if (message.method === "session/new") {
@@ -114,8 +128,22 @@ interface StartEntry {
   unpacked: string;
 }
 
+interface OutageView {
+  spawns: number;
+  state: string | undefined;
+  message: string | null | undefined;
+  connectionState?: string | undefined;
+  signInPending?: boolean | undefined;
+}
+
 interface Report {
   passed: boolean;
+  outages?: {
+    short: { first: OutageView; after: OutageView };
+    long: { after: OutageView; nextRequest: OutageView };
+    refusedAccount: { first: OutageView; after: OutageView };
+    signInDuringOutage: { afterRetryTime: OutageView; afterCancel: OutageView };
+  };
   stoppedProcess?: { tempRoot: string; envInRoot: boolean; unpackedWhileRunning: boolean; leftAfterStop: string[] };
   startCap?: { attempts: number; spawns: number; state: string | undefined; message: string | null | undefined };
   automaticRefresh?: { spawns: number };
@@ -276,6 +304,26 @@ async function installFakeAgy(installRoot: string): Promise<string> {
   return path;
 }
 
+async function startInOutage(name: string, cause: string) {
+  const tempRoot = join(root, `temp-outage-${name}`);
+  const outage = `${tempRoot}.outage`;
+  await writeFile(outage, cause);
+  const { providers } = runtime(tempRoot, () => Number.MAX_SAFE_INTEGER);
+  const view = async (): Promise<OutageView> => {
+    const row = antigravityRow(providers);
+    const spawns = (await starts()).filter((entry) => entry.TMP.startsWith(`${tempRoot}${sep}`)).length;
+    return {
+      spawns,
+      state: row?.state,
+      message: row?.message,
+      connectionState: row?.connectionState,
+      signInPending: row?.signInPending,
+    };
+  };
+  await runCauseEffect(providers.ensureProvider("antigravity").pipe(Effect.ignore));
+  return { providers, view, first: await view(), end: () => rm(outage) };
+}
+
 const executable = join(root, "agy", FAKE_VERSION, "bin", "antigravity");
 const firstInstallExecutable = join(root, "agy-first-install", FAKE_VERSION, "bin", "antigravity");
 try {
@@ -416,6 +464,60 @@ try {
   assert.ok(
     diagnostics.some((line) => line.includes("A provider did not start.") && line.includes('"stage":"initialize"')),
   );
+
+  process.env.FAKE_AGY_UNPACK_MS = "0";
+  await rm(log, { force: true });
+  const [short, long, refusedAccount, signIn] = await Promise.all([
+    startInOutage("short", NETWORK_FAILURE),
+    startInOutage("long", NETWORK_FAILURE),
+    startInOutage("refused", ACCOUNT_REFUSED),
+    startInOutage("sign-in", NETWORK_FAILURE),
+  ]);
+  process.env.FAKE_AGY_SIGN_IN = "wait";
+  let outagePageOpened = false;
+  await runCauseEffect(
+    signIn.providers.connectProvider("antigravity", async () => {
+      outagePageOpened = true;
+    }),
+  );
+  await waitFor("the Google page to open during the outage", async () => outagePageOpened);
+  delete process.env.FAKE_AGY_SIGN_IN;
+  await short.end();
+  await waitFor("Gemini to start by itself", async () => (await short.view()).state === "available", 5_000 + WAIT_MS);
+  const afterShort = await short.view();
+  const lastText = sourceText("error.provider.serviceUnreachableRefresh", { provider: "Gemini" });
+  await waitFor(
+    "the last start retry to fail",
+    async () => (await long.view()).message === lastText,
+    START_RETRIES_MS + WAIT_MS,
+  );
+  const afterLong = await long.view();
+  await long.end();
+  await runCauseEffect(long.providers.ensureProvider("antigravity"));
+  const afterRetryTime = await signIn.view();
+  assert.equal(afterRetryTime.connectionState, "connecting", "a start retry does not end an open sign-in");
+  assert.equal(afterRetryTime.signInPending, true, "the open sign-in keeps its Cancel");
+  assert.equal(afterRetryTime.spawns, 2, "one start without a network and one sign-in");
+  await signIn.end();
+  await runCauseEffect(signIn.providers.cancelProviderSignIn("antigravity"));
+  await waitFor("Gemini to start after the cancelled sign-in", async () => {
+    const { state, signInPending } = await signIn.view();
+    return signInPending !== true && state === "available";
+  });
+  report.outages = {
+    short: { first: short.first, after: afterShort },
+    long: { after: afterLong, nextRequest: await long.view() },
+    refusedAccount: { first: refusedAccount.first, after: await refusedAccount.view() },
+    signInDuringOutage: { afterRetryTime, afterCancel: await signIn.view() },
+  };
+  for (const outage of [short, long, refusedAccount, signIn]) await stopAll(outage.providers);
+  assert.equal(short.first.state, "error");
+  assert.equal(short.first.message, sourceText("error.provider.serviceUnreachable", { provider: "Gemini" }));
+  assert.equal(afterShort.spawns, 2, "one start without a network, then one retry that connected");
+  assert.equal(afterLong.spawns, 4, "one start and 3 retries without a network");
+  assert.equal(report.outages.long.nextRequest.state, "available", "the next request starts Gemini");
+  assert.equal(refusedAccount.first.message, sourceText("error.provider.geminiModelsAccountRefused"));
+  assert.deepEqual(report.outages.refusedAccount.after, refusedAccount.first, "a refused account gets no retry");
 
   process.env.FAKE_AGY_UNPACK_MS = "2000";
   await rm(log, { force: true });

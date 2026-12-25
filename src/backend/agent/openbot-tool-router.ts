@@ -101,6 +101,7 @@ import {
   dashboardPageEventItemType,
   isMessageReaction,
   isPasswordManagerId,
+  isQueuedAgentReply,
   isSettingLinkId,
   isWorkflowBuilderAgentId,
   type MacPermissionId,
@@ -241,7 +242,7 @@ import type { AgentMemories } from "./agent-memories";
 import { AgentSettingsRefused } from "./agent-settings-refused";
 import { type ApprovalAutomationPolicy, NO_APPROVAL_AUTOMATION } from "./approval-automation";
 import type { AttachmentGateway } from "./attachment-gateway";
-import type { AttentionRegistry, CodexSubagentLookup, SurfacedUiBlock } from "./attention-registry";
+import type { AgentPersonWait, AttentionRegistry, CodexSubagentLookup, SurfacedUiBlock } from "./attention-registry";
 import { type AvatarImageDecoder, loadAvatarFile } from "./avatar-file";
 import {
   type AgentBrowserProfiles,
@@ -800,6 +801,7 @@ export interface OpenBotToolRouterHooks {
   startNewChatFor(agentId: string, requesterId: string): Effect.Effect<NewChatStart>;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
   providerWait(agentId: string, deliveryId: string): ProviderWait | null;
+  personWaits(agentId: string, deliveryId: string): AgentPersonWait[];
   searchWeb(agentId: string, query: string): Effect.Effect<string, ToolOperationFailed>;
   providerVersion(provider: AgentProvider): string | null;
   mcpSignInRequested(agentId: string, threadId: string, server: string): void;
@@ -6063,6 +6065,16 @@ export class OpenBotToolRouter {
     return null;
   }
 
+  #providerUnsupportedNote({ id, recipientAgentId }: QueuedMessageReceipt["deliveries"][number]): string {
+    const waits = this.#hooks.personWaits(recipientAgentId, id).map((wait) => PERSON_WAITS[wait]);
+    if (waits.length > 0)
+      return `${PROVIDER_UNSUPPORTED_NOTE} The recipient waits for ${waits.join(" and ")}: tell the user now.`;
+    const queued = this.#mailbox.getDelivery(id)?.delivery;
+    return queued && !isQueuedAgentReply(queued)
+      ? `${PROVIDER_UNSUPPORTED_NOTE} If it is urgent, the user can click Send now on it in the recipient's chat, which stops the current turn.`
+      : PROVIDER_UNSUPPORTED_NOTE;
+  }
+
   #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"]) {
     return Effect.forEach(
       deliveries,
@@ -6075,6 +6087,7 @@ export class OpenBotToolRouter {
               delivery,
               steer,
               steer === null ? this.#hooks.providerWait(delivery.recipientAgentId, delivery.id) : null,
+              steer === "provider-unsupported" ? this.#providerUnsupportedNote(delivery) : null,
             );
           }),
         ),
@@ -6363,15 +6376,27 @@ function providerWaitNote({ reason, provider }: ProviderWait): string {
     : `The recipient's provider, ${name}, restarts when its running tasks end. The message starts by itself after the restart, so do not send it again.`;
 }
 
+const PERSON_WAITS = {
+  approval: "a person's approval",
+  answer: "a person's answer",
+  browser: "a person in the browser",
+} as const satisfies Record<AgentPersonWait, string>;
+
+const PROVIDER_UNSUPPORTED_NOTE =
+  "The recipient works on a turn, and its provider cannot take a message during a turn. Your message is saved and starts by itself after that turn, so do not send it again.";
+
 function sentDelivery(
   delivery: QueuedMessageReceipt["deliveries"][number],
   steer: AgentMessageSteer,
   providerWait: ProviderWait | null,
+  providerUnsupportedNote: string | null,
 ): SentDelivery {
   if (steer === "steered") return { ...delivery, status: "running", position: null, outcome: "steered" };
   if (delivery.status !== "queued") return delivery;
   if (steer === "recipient-queues")
     return { ...delivery, outcome: "queued", queuedBecause: steer, note: RECIPIENT_QUEUES_NOTE };
+  if (steer === "provider-unsupported" && providerUnsupportedNote)
+    return { ...delivery, outcome: "queued", queuedBecause: steer, note: providerUnsupportedNote };
   if (isOwnTurnReason(steer))
     return { ...delivery, outcome: "queued", queuedBecause: steer, note: OWN_TURN_NOTES[steer] };
   if (providerWait)

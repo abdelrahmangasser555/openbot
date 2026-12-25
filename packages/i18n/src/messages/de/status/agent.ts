@@ -228,6 +228,10 @@ export const messages = {
   "status.agent.agentCoordinating": "Ich stimme mich mit einem anderen Agenten ab…",
   "status.agent.agentResponseReviewing": "Ich prüfe die Antwort des anderen Agenten…",
   "status.agent.commandRunningUnnamed": "Befehl wird ausgeführt…",
+  "status.agent.stepsRunning": {
+    one: "{count} Schritt wird ausgeführt…",
+    other: "{count} Schritte werden ausgeführt…",
+  },
   "status.agent.toolStepWorking": "Ich arbeite den nächsten Tool-Schritt ab…",
   "status.agent.toolsFinding": "Passendes Tool wird gesucht…",
   "status.agent.toolsReading": "Anleitung der Tools wird gelesen…",

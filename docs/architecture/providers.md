@@ -1973,6 +1973,12 @@ No log text or link reaches the user. `authenticate` accepts a saved sign-in wit
 out first when Google refuses the account. The user can then choose a different one. An account that needs
 verification keeps its sign-in. Both texts stay after the start limit (`keepsStartReason`).
 
+With the network text, the start fails with `ProviderUnreachableError`, and OpenBot starts Gemini again after
+5, 10 and 20 s, as it does for ChatGPT. The text then says that OpenBot tries again. These failures do not count
+toward the limit of 3 failed starts. After the last retry, the next message or a refresh starts Gemini (#35704).
+A start retry waits while a sign-in of that provider is open, so it does not end the sign-in.
+`scripts/antigravity-start-e2e.ts` checks this, and that a refused account gets no retry.
+
 All these texts except the network text mean that the account has no models
 (`geminiAccountWithoutModels`), not that the CLI is bad (#19964). When Gemini has an added account, the
 shared process then runs without the own sign-in, as after a Disconnect: the own account row is signed out

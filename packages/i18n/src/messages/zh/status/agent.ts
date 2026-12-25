@@ -196,6 +196,7 @@ export const messages = {
   "status.agent.agentCoordinating": "正在与另一个智能体协调…",
   "status.agent.agentResponseReviewing": "正在查看另一个智能体的回复…",
   "status.agent.commandRunningUnnamed": "正在运行命令…",
+  "status.agent.stepsRunning": { other: "正在运行 {count} 个步骤…" },
   "status.agent.toolStepWorking": "正在处理下一个借助工具的步骤…",
   "status.agent.toolsFinding": "正在查找合适的工具…",
   "status.agent.toolsReading": "正在阅读工具的用法…",

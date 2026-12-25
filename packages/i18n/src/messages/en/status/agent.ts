@@ -308,6 +308,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.agentCoordinating": "Coordinating with another agent…",
   "status.agent.agentResponseReviewing": "Reviewing the other agent’s response…",
   "status.agent.commandRunningUnnamed": "Running a command…",
+  "status.agent.stepsRunning": { one: "Running {count} step…", other: "Running {count} steps…" },
   "status.agent.toolStepWorking": "Working through the next tool-assisted step…",
   "status.agent.toolsFinding": "Looking for the right tool…",
   "status.agent.toolsReading": "Reading how to use the tools…",

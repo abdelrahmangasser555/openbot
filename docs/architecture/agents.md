@@ -2925,6 +2925,8 @@ in the person's turn would make them refuse the person's own request (#11165).
 For each of these waits in a chat or a thread, the `send_message` result gives `queuedBecause`
 (`OwnTurnReason`) and a `note` that says why the message waits and what the sender can do (#35995).
 A setting, a provider or a routine run that stops every steer to the recipient is named first.
+When the recipient's provider cannot steer, `queuedBecause` is `provider-unsupported`. Its `note` says that the
+message is saved and starts by itself, and names the approval, answer or browser step that the blocking turn waits for (#39519).
 When no turn runs and the message waits for the recipient's provider, `queuedBecause` is `sign-in` or
 `provider-restart` (`ProviderWait`), with a `note` (#37945). There is no reason when a backup model takes
 the message at once.

@@ -215,6 +215,7 @@ export const messages = {
   "status.agent.agentCoordinating": "別のエージェントと連携しています…",
   "status.agent.agentResponseReviewing": "もう一方のエージェントの応答を確認しています…",
   "status.agent.commandRunningUnnamed": "コマンドを実行しています…",
+  "status.agent.stepsRunning": { other: "{count} ステップを実行しています…" },
   "status.agent.toolStepWorking": "ツールを使う次の手順に取り組んでいます…",
   "status.agent.toolsFinding": "適切なツールを探しています…",
   "status.agent.toolsReading": "ツールの使い方を読んでいます…",

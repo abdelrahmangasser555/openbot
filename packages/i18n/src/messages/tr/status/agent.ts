@@ -217,6 +217,7 @@ export const messages = {
   "status.agent.agentCoordinating": "Başka bir ajanla eşgüdüm sağlanıyor…",
   "status.agent.agentResponseReviewing": "Diğer ajanın yanıtını inceliyorum…",
   "status.agent.commandRunningUnnamed": "Bir komut çalıştırılıyor…",
+  "status.agent.stepsRunning": { one: "{count} adım çalıştırılıyor…", other: "{count} adım çalıştırılıyor…" },
   "status.agent.toolStepWorking": "Araç destekli sonraki adım yürütülüyor…",
   "status.agent.toolsFinding": "Uygun araç aranıyor…",
   "status.agent.toolsReading": "Araçların kullanımı okunuyor…",

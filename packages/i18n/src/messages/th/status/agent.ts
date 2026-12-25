@@ -211,6 +211,7 @@ export const messages = {
   "status.agent.agentCoordinating": "กำลังประสานงานกับเอเจนต์อื่น…",
   "status.agent.agentResponseReviewing": "กำลังตรวจสอบคำตอบของเอเจนต์อื่น…",
   "status.agent.commandRunningUnnamed": "กำลังรันคำสั่ง…",
+  "status.agent.stepsRunning": { other: "กำลังดำเนินการ {count} ขั้นตอน…" },
   "status.agent.toolStepWorking": "กำลังดำเนินการขั้นตอนถัดไปด้วยเครื่องมือ…",
   "status.agent.toolsFinding": "กำลังหาเครื่องมือที่เหมาะสม…",
   "status.agent.toolsReading": "กำลังอ่านวิธีใช้เครื่องมือ…",

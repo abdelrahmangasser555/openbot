@@ -61,7 +61,15 @@ const Turns = createSimpleContext({
     const [turnProgressStore, setTurnProgress] = createStore<
       Record<
         string,
-        { turnId: string; detail: string; running?: boolean; activity?: string; retry?: TurnRetryWait } | undefined
+        | {
+            turnId: string;
+            detail: string;
+            running?: boolean;
+            activity?: string;
+            retry?: TurnRetryWait;
+            openCount?: number;
+          }
+        | undefined
       >
     >({ ...seed?.turnProgress });
     const turnProgress = () => turnProgressStore;

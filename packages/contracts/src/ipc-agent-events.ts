@@ -69,6 +69,24 @@ export function agentStepActivity(value: string | undefined): AgentStepActivity 
   return AGENT_STEP_ACTIVITIES.find((activity) => activity === value) ?? null;
 }
 
+export interface TurnOpenCalls {
+  count: number;
+  detail: string;
+  activity: string;
+}
+
+function isTurnOpenCalls(value: unknown): value is TurnOpenCalls {
+  return (
+    isDynamicRecord(value) &&
+    isNumber(value.count) &&
+    Number.isSafeInteger(value.count) &&
+    value.count >= 1 &&
+    isBoundedString(value.detail, INPUT_LIMITS.promptQuestion) &&
+    value.detail.length > 0 &&
+    isBoundedString(value.activity, INPUT_LIMITS.identifier)
+  );
+}
+
 export interface RoutineReportTarget {
   threadId: string;
   taskId: string | null;
@@ -196,6 +214,8 @@ export type AgentEvent =
       activity?: string;
       error?: string;
       retry?: TurnRetryWait;
+      callId?: string;
+      openCalls?: TurnOpenCalls;
     }
   | { type: "turn-started"; agentId: string; threadId: string; turnId: string; origin?: AgentTurnOrigin }
   | AgentTurnCompletedEvent
@@ -422,7 +442,9 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         (value.running === undefined || typeof value.running === "boolean") &&
         (value.activity === undefined || isBoundedString(value.activity, INPUT_LIMITS.identifier)) &&
         (value.error === undefined || isBoundedString(value.error, CONVERSATION_TRACE_TEXT_LIMIT)) &&
-        (value.retry === undefined || isTurnRetryWait(value.retry))
+        (value.retry === undefined || isTurnRetryWait(value.retry)) &&
+        (value.callId === undefined || isIdentifier(value.callId)) &&
+        (value.openCalls === undefined || isTurnOpenCalls(value.openCalls))
       );
     case "thread-turn-completed":
       return (

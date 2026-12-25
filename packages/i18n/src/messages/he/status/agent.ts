@@ -203,6 +203,7 @@ export const messages = {
   "status.agent.agentCoordinating": "מתאם עם סוכן אחר…",
   "status.agent.agentResponseReviewing": "בודק את התשובה של הסוכן האחר…",
   "status.agent.commandRunningUnnamed": "מריץ פקודה…",
+  "status.agent.stepsRunning": { one: "מריץ שלב אחד…", two: "מריץ שני שלבים…", other: "מריץ {count} שלבים…" },
   "status.agent.toolStepWorking": "עובד על השלב הבא בעזרת כלים…",
   "status.agent.toolsFinding": "מחפש את הכלי המתאים…",
   "status.agent.toolsReading": "קורא איך להשתמש בכלים…",

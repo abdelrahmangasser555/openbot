@@ -271,6 +271,10 @@ const decide = (text, model) => {
     if (mode === "chat-late-quiet-answer") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: true, before: "Beta found a second leak in the east wing.", reply: "" };
     if (mode === "late-steer") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: false, hold: RELEASE + "-late-steer-answer", reply: "Gamma found a gas leak in the north wing." };
     if (mode === "chat-late-quiet-text") return { kind: "result", mode, calls: [{ tool: "routine_no_update", arguments: {} }], empty: false, reply: "Turn ended without posting anything." };
+    if (mode === "channel-return-own") {
+      const quietHint = text.includes("your instructions say to keep channel results in the channel") && text.includes("call the routine_no_update tool");
+      return { kind: "result", mode, calls: quietHint ? [{ tool: "routine_no_update", arguments: {} }] : [], empty: quietHint, reply: quietHint ? "" : "Team done.", quietHint };
+    }
     const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || mode === "channel-return-empty" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || ((mode === "empty-on-primary" || mode === "channel-retry-backup") && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
@@ -1071,6 +1075,14 @@ async function askChannelFromChat(leadId: string, memberId: string, mode: string
     status: results.map((delivery) => delivery.status),
     turns: fakeTurns().filter((turn) => turn.kind === "result" && turn.mode === mode),
     errors: errorsFor(leadId, since),
+    senders: results.map((delivery) => (delivery.sender.kind === "agent" ? delivery.sender.agentId : null)),
+    channelResults: agents.channels.store
+      .messages(channelId)
+      .filter((message) => message.author.kind === "agent" && message.message.text.includes(`TEAM-RESULT mode:${mode}`))
+      .length,
+    answers: (await runCauseEffect(agents.readConversation(leadId))).messages.filter(
+      (message) => message.text === "Team done." && results.some((delivery) => delivery.turnId === message.turnId),
+    ).length,
   };
 }
 
@@ -1648,6 +1660,20 @@ try {
     );
     assert.deepEqual(outcome.status, ["completed"]);
     assert.deepEqual(outcome.errors, []);
+    return outcome;
+  });
+
+  await check("the result of an agent's own channel work can stay in the channel (#39570)", async () => {
+    const outcome = await askChannelFromChat(lead.id, lead.id, "channel-return-own");
+    assert.deepEqual(outcome.senders, [lead.id]);
+    assert.equal(outcome.answers, 0, `The main chat does not repeat the result: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(
+      outcome.turns.map((turn) => turn.quietHint),
+      [true],
+    );
+    assert.deepEqual(outcome.status, ["completed"]);
+    assert.deepEqual(outcome.errors, []);
+    assert.equal(outcome.channelResults, 1);
     return outcome;
   });
 

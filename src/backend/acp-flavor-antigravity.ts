@@ -369,6 +369,8 @@ function geminiModelLoadUnreachable(failure: string): boolean {
   );
 }
 
+const GEMINI_UNREACHABLE = sourceText("error.provider.serviceUnreachableRefresh", { provider: "Gemini" });
+
 function antigravityNoModels(argv: readonly string[], process: { pid: number | null; startedAt: number }): string {
   const logs = process.pid === null ? [] : [...antigravityRecentLogs(argv, process.startedAt, `-${process.pid}.log`)];
   const failures = logs.flatMap((log) => log.match(GEMINI_MODEL_LOAD_FAILURE) ?? []);
@@ -376,8 +378,7 @@ function antigravityNoModels(argv: readonly string[], process: { pid: number | n
     return sourceText("error.provider.geminiModelsVerifyAccount");
   if (failures.some((failure) => GEMINI_MODEL_LOAD_REFUSED.test(failure)))
     return sourceText("error.provider.geminiModelsAccountRefused");
-  if (failures.length > 0 && failures.every(geminiModelLoadUnreachable))
-    return sourceText("error.provider.serviceUnreachableRefresh", { provider: "Gemini" });
+  if (failures.length > 0 && failures.every(geminiModelLoadUnreachable)) return GEMINI_UNREACHABLE;
   return sourceText("error.provider.geminiNoModels");
 }
 
@@ -629,6 +630,7 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   interruptToolsOnStop: true,
   streamAnswerBeforePromptReturns: true,
   usageUpdatePerResponse: true,
+  backgroundCallsStayOpen: true,
   commandBackgroundWaitMs: antigravityCommandWaitMs,
   resumesAnswerAfterThought: {
     report:
@@ -655,4 +657,5 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   inventedPrompt: matchAntigravityPrompt,
   noModelsAfterRetry: antigravityNoModels,
   accountWithoutModels: geminiAccountWithoutModels,
+  unreachableWithoutModels: (reason) => reason === GEMINI_UNREACHABLE,
 };
