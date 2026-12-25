@@ -135,6 +135,13 @@ an app that does not declare it. Version 2.2.1 reads Contacts through AppleScrip
 access in OpenBot's name the first time. Without that access, the server reads
 Calendar.app through AppleScript, which can take minutes with many calendars.
 
+The server has no time limit for its reads. On a Mac, OpenBot puts
+`resources/agent-runtime/apple-apps/osascript` first on the PATH of this server.
+It stops a Calendar or Reminders read after 90 seconds and gives the agent a
+plain message. It never stops a write. It finds a read by the text of its
+script, so check that text when you move the pin: a Calendar or Reminders write
+in a JavaScript script must not match.
+
 The listing uses local mode only: the server controls the apps on this Mac
 through AppleScript and needs no key. Its cloud mode needs
 `USE_LOCAL_MODE=false`, and a listing cannot set a fixed environment value.
@@ -153,8 +160,10 @@ Troubleshooting:
   the Automation prompt. Turn OpenBot on for the app in System Settings ›
   Privacy & Security › Automation, or run `tccutil reset AppleEvents` to get
   the prompts again.
-- `list-events` does not finish: turn OpenBot on, with full access, in System
-  Settings › Privacy & Security › Calendars.
+- `list-events` stops after 90 seconds: turn OpenBot on, with full access, in
+  System Settings › Privacy & Security › Calendars.
+- `list-reminders` stops after 90 seconds: the server reads each reminder of the
+  list separately, completed ones too, so a long list takes too long.
 - Mail tools time out: AppleScript is slow on large mailboxes. Ask for one
   folder and a smaller count.
 

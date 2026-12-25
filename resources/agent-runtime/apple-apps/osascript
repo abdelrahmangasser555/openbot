@@ -1,0 +1,50 @@
+#!/bin/sh
+
+osascript=/usr/bin/osascript
+limit_seconds=90
+
+if [ "$*" != "-l JavaScript -" ]; then
+  exec "$osascript" "$@"
+fi
+
+script=$(cat)
+
+case $script in
+  *removeEvent* | *saveEvent*) stuck_message= ;;
+  *"ObjC.import('EventKit')"* | *"Application('Calendar')"*)
+    stuck_message="Calendar did not answer in $limit_seconds seconds, so OpenBot stopped this read. Do not repeat the same read. Tell the user: unlock the Mac, open System Settings › Privacy & Security › Calendars, and check that OpenBot has full access. Without it, reading events is very slow."
+    ;;
+  *"Application('Reminders')"*)
+    stuck_message="Reminders did not answer in $limit_seconds seconds, so OpenBot stopped this read. Do not repeat the same read. Tell the user: a list with many reminders, also completed ones, can take too long to read, and the Mac must be unlocked."
+    ;;
+  *) stuck_message= ;;
+esac
+
+if [ -z "$stuck_message" ]; then
+  exec "$osascript" "$@" <<EOF
+$script
+EOF
+fi
+
+"$osascript" "$@" <<EOF &
+$script
+EOF
+reader=$!
+
+(
+  sleep "$limit_seconds" &
+  pause=$!
+  trap 'kill "$pause"' TERM
+  wait "$pause" && kill -9 "$reader"
+) > /dev/null 2>&1 &
+timer=$!
+
+wait "$reader" 2> /dev/null
+code=$?
+kill "$timer" 2> /dev/null
+
+if [ "$code" -eq 137 ]; then
+  echo "$stuck_message" >&2
+  exit 1
+fi
+exit "$code"

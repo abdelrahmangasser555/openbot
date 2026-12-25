@@ -34,6 +34,7 @@ interface McpCatalogCommand {
   command: string;
   args: readonly string[];
   environment?: Readonly<Record<string, string>>;
+  firstPathDirectory?: string;
 }
 
 export const NO_MCP_TOOL_RUNTIMES: McpToolRuntimes = { binDirectories: [], commandAliases: {} };
@@ -200,7 +201,7 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       command: catalog.command,
       args: [...catalog.args, ...config.args],
       workingDirectory: expandHomePath(config.workingDirectory),
-      path,
+      path: catalog.firstPathDirectory ? prependToPath(path, catalog.firstPathDirectory) : path,
       ...(catalog.environment ? { runtimeEnvironment: catalog.environment } : {}),
       url: "",
       authorization: null,
@@ -244,6 +245,10 @@ function appendToolRuntimes(path: string | null, binDirectories: readonly string
   const entries = (path ?? process.env.PATH ?? "").split(delimiter).filter((entry) => entry.length > 0);
   for (const directory of binDirectories) if (!entries.includes(directory)) entries.push(directory);
   return entries.join(delimiter);
+}
+
+function prependToPath(path: string | null, directory: string): string {
+  return [directory, path ?? process.env.PATH ?? ""].filter((entry) => entry.length > 0).join(delimiter);
 }
 
 function expandHomePath(value: string): string {

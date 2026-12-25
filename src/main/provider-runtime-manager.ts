@@ -199,6 +199,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   readonly #downloads: string;
   readonly #target: RuntimeTarget | null;
   #isCatalogNpxApp: (config: McpServerConfig) => boolean = () => false;
+  #catalogAppPathDirectory: (config: McpServerConfig) => string | null = () => null;
   readonly #fetch: Fetch;
   readonly #lock: AgentRuntimeLock;
   readonly #availableDiskBytes: () => Promise<number>;
@@ -879,13 +880,20 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     const executable = this.#statuses.bun.phase === "ready" ? this.executablePath("bun") : null;
     const bunx = executable ? join(dirname(executable), bunxExecutableName(target)) : null;
     const isCatalogNpxApp = this.#isCatalogNpxApp;
+    const catalogAppPathDirectory = this.#catalogAppPathDirectory;
     const bunVersion = this.#statuses.bun.version ?? runtimeSpec("bun", target, this.#lock).version;
     const packages = executable && target === "win32-x64" ? this.#bunxPackagesPath(bunVersion) : null;
     const environment = packages ? { TEMP: packages, TMP: packages, TMPDIR: packages } : null;
     const catalogCommand: McpToolRuntimes["catalogCommand"] = (config) => {
       if (!isCatalogNpxApp(config)) return null;
       if (!bunx) return "pending";
-      return environment ? { command: bunx, args: ["--bun"], environment } : { command: bunx, args: ["--bun"] };
+      const firstPathDirectory = catalogAppPathDirectory(config);
+      return {
+        command: bunx,
+        args: ["--bun"],
+        ...(environment ? { environment } : {}),
+        ...(firstPathDirectory ? { firstPathDirectory } : {}),
+      };
     };
     const managedCommand = managedBunCommand(join(this.#runtimeRoot("bun"), target), {
       [runtimeSpec("bun", target, this.#lock).executableName]: executable,
@@ -898,6 +906,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   setCatalogNpxApps(isCatalogNpxApp: (config: McpServerConfig) => boolean): void {
     this.#isCatalogNpxApp = isCatalogNpxApp;
   }
+
+  setCatalogAppPathDirectory(catalogAppPathDirectory: (config: McpServerConfig) => string | null): void {
+    this.#catalogAppPathDirectory = catalogAppPathDirectory;
+  }
+
   download(
     runtime: ManagedRuntimeId | InstallerProviderId,
   ): Effect.Effect<ProviderRuntimeSnapshot, ProviderRuntimeFailure> {
