@@ -10,6 +10,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { createMockMessaging } from "../src/preview/mock-messaging";
 import { STORY_AGENT_SUMMARIES } from "./fixtures";
 import { SettledArgs } from "./settled-args";
+import { whatsAppHandlers } from "./whatsapp-handlers";
 
 const meta = {
   title: "Settings/WhatsAppIntegrationPanel",
@@ -20,15 +21,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const AGENTS: ChannelAgent[] = STORY_AGENT_SUMMARIES.map((agent) => ({
-  id: agent.id,
-  name: agent.name,
-  title: agent.title,
-  avatarSeed: agent.avatarSeed,
-  avatarHue: agent.avatarHue,
-  avatarUrl: null,
-}));
 
 const ORCHESTRATOR: ChannelAgent = {
   id: "agent-whatsapp-orchestrator",
@@ -85,32 +77,17 @@ const DEDICATED: WhatsAppAccount = {
 };
 
 const args = (connections: MessagingConnection[], accounts: WhatsAppAccount[], link = WHATSAPP_LINK_IDLE) => ({
-  agents: [ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   connections,
   accounts,
   busy: false,
   statusMessages: createMockMessaging(() => ORCHESTRATOR.id).statusMessages,
   link,
-  onStartLink: fn(),
-  onEndLink: fn(),
-  onDisconnectNumber: fn(),
-  onDisconnectAll: fn(),
-  onReconnect: fn(),
-  onSetEnabled: fn(),
-  onSetOwnNumber: fn(),
-  onSetWorkingMessage: fn(),
-  onSetStatusReactions: fn(),
-  onSetFailureNotices: fn(),
-  onAddOrchestrator: fn(),
+  ...whatsAppHandlers(),
   loadGroups: fn(async () => [
     { id: "120363000000000001@g.us", name: "Family" },
     { id: "120363000000000002@g.us", name: "Book club" },
   ]),
-  onAddSender: fn(),
-  onRemoveSender: fn(),
-  onSetSenderReadOnly: fn(),
-  onSetGroupEveryMessage: fn(),
-  onAnswerRequest: fn(),
 });
 
 export const NotSetUp: Story = { args: args([], []) };
@@ -145,7 +122,7 @@ const dialogArgs = (
   open: true,
   start,
   connections,
-  agents: [ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   busy: false,
   link,
   onStartLink: fn(),

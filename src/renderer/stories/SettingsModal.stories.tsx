@@ -17,7 +17,6 @@ import type { CodexLiveAccess } from "../src/features/speech/codex-live-access";
 import { LayoutProvider } from "../src/layout";
 import { PlatformProvider } from "../src/platform";
 import { STORY_AGENTS, STORY_SERVERS } from "../src/preview/fixtures";
-import { createMockBilling } from "../src/preview/mock-billing";
 import { createMockOpenBot } from "../src/preview/mock-openbot";
 import type { MockVoiceOptions } from "../src/preview/mock-voice";
 import { SettingsPageStory } from "./settings-page-story";
@@ -101,7 +100,6 @@ function SettingsModalStory(props: {
   telemetryOff?: boolean;
 }) {
   const previousApi = window.openbot;
-  const billingApi = createMockBilling();
   const mock = createMockOpenBot(props.voice);
   window.openbot = mock.api;
   onCleanup(() => {
@@ -259,7 +257,7 @@ function SettingsModalStory(props: {
               onGetRemoteNetworkRoute={mock.api.getRemoteNetworkRoute}
               onSetRemoteNetworkRoute={(route) => mock.api.setRemoteNetworkRoute({ route })}
               onUpdateAction={runUpdateAction}
-              billingApi={billingApi}
+              billingApi={mock.api.billing}
               referralApi={mock.api.referral}
               hostedServersApi={props.hostedServers ? hostedServersApi : undefined}
               onAddHostedServer={props.hostedServers ? fn() : undefined}

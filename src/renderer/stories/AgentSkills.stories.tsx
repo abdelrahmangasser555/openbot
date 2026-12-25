@@ -1,9 +1,7 @@
 import type { InstalledSkill } from "@openbot/contracts/ipc";
-import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import AgentSettingsPanel from "../src/features/conversation/AgentSettingsPanel";
-import { createMockOpenBot } from "../src/preview/mock-openbot";
 import {
   STORY_AGENT,
   STORY_AGENT_STATUS,
@@ -11,20 +9,14 @@ import {
   STORY_MODELS,
   storyRuntimeSettings,
 } from "./fixtures";
+import { useMockOpenBot } from "./use-mock-openbot";
 
 function AgentSkillsStory(props: {
   skills: InstalledSkill[];
   skillsMode?: "mutable" | "readonly" | "hidden";
   onAddFromMarketplace?: (agentId: string) => void;
 }) {
-  const previousApi = window.openbot;
-  const mock = createMockOpenBot({ installedSkills: { chief: props.skills } });
-  window.openbot = mock.api;
-
-  onCleanup(() => {
-    mock.dispose();
-    window.openbot = previousApi;
-  });
+  const mock = useMockOpenBot({ installedSkills: { chief: props.skills } });
 
   return (
     <main class="agent-memories-story-stage">

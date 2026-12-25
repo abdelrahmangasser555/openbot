@@ -19,15 +19,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const AGENTS: ChannelAgent[] = STORY_AGENT_SUMMARIES.map((agent) => ({
-  id: agent.id,
-  name: agent.name,
-  title: agent.title,
-  avatarSeed: agent.avatarSeed,
-  avatarHue: agent.avatarHue,
-  avatarUrl: null,
-}));
-
 const ORCHESTRATOR: ChannelAgent = {
   id: "agent-telegram-orchestrator",
   name: "Telegram Orchestrator",
@@ -56,7 +47,7 @@ function chat(update: Partial<MessagingConnection> = {}): MessagingConnection {
 const DIRECT = chat({ workspaceId: "123456789", workspaceName: "Ada Lovelace" });
 
 const args = (connections: MessagingConnection[]) => ({
-  agents: [ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   connections,
   busy: false,
   onConnectChat: fn(async () => ({ link: "https://t.me/meetOpenBot?start=preview" })),
@@ -91,7 +82,7 @@ const dialogArgs = (connections: MessagingConnection[], start: "chat" | "agent")
   open: true,
   start,
   connections,
-  agents: [ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   busy: false,
   onConnectChat: fn(async () => ({ link: "https://t.me/meetOpenBot?start=preview" })),
   onAddOrchestrator: fn(),

@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { TrendChart } from "../src/TrendChart";
 import { ChartFrame } from "./ChartFrame";
-import { dailyUsage, quarterlyMargin, weeklyRevenue } from "./sample-data";
+import { dailyUsage, quarterlyMargin, usd, weeklyRevenue } from "./sample-data";
 import { forecastFrom, tokenForecast, weeklyNet } from "./trend-data";
-
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 const meta = {
   title: "Charts/Area",
@@ -61,20 +59,7 @@ export const NegativeValues: Story = {
 
 export const Tall: Story = { args: { height: 420 } };
 
-export const Brush: Story = {
-  args: {
-    title: "Tokens per day by provider",
-    data: dailyUsage,
-    x: "day",
-    xLabel: "Day",
-    series: [
-      { key: "claude", label: "Claude" },
-      { key: "codex", label: "Codex" },
-    ],
-    formatValue: (value: number) => value.toLocaleString("en-US"),
-    brush: true,
-  },
-};
+export const Brush: Story = { args: { ...MultipleSeries.args, brush: true } };
 
 export const Loading: Story = { args: { loading: true } };
 

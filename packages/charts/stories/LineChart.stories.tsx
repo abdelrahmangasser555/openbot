@@ -2,7 +2,16 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { TrendChart } from "../src/TrendChart";
 import { ChartFrame } from "./ChartFrame";
 import { createCyclingData, scaleRows } from "./live-data";
-import { dailyUsage, monthlyRuns, paletteRows, paletteSeries, sparseLatency, weeklyRevenue } from "./sample-data";
+import {
+  credits,
+  dailyUsage,
+  monthlyRuns,
+  paletteRows,
+  paletteSeries,
+  sparseLatency,
+  usd,
+  weeklyRevenue,
+} from "./sample-data";
 import {
   agentTokens,
   dailyCredits,
@@ -13,8 +22,6 @@ import {
   releaseMarkers,
   tokenForecast,
 } from "./trend-data";
-
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 const meta = {
   title: "Charts/Line",
@@ -116,18 +123,7 @@ export const EndMarker: Story = {
   },
 };
 
-export const ValueAxisHidden: Story = {
-  args: {
-    title: "Weekly revenue",
-    data: weeklyRevenue,
-    x: "week",
-    xLabel: "Week",
-    series: [{ key: "revenue", label: "Revenue" }],
-    formatValue: (value: number) => usd.format(value),
-    valueAxis: false,
-    endMarker: "value",
-  },
-};
+export const ValueAxisHidden: Story = { args: { ...SingleSeries.args, valueAxis: false, endMarker: "value" } };
 
 export const Brush: Story = { args: { brush: true } };
 
@@ -172,8 +168,6 @@ export const Synced: Story = {
     </div>
   ),
 };
-
-const credits = (value: number) => `${value.toLocaleString("en-US")} credits`;
 
 export const ReferenceLines: Story = {
   args: {

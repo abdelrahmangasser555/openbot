@@ -20,15 +20,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const AGENTS: ChannelAgent[] = STORY_AGENT_SUMMARIES.map((agent) => ({
-  id: agent.id,
-  name: agent.name,
-  title: agent.title,
-  avatarSeed: agent.avatarSeed,
-  avatarHue: agent.avatarHue,
-  avatarUrl: null,
-}));
-
 const ORCHESTRATOR: ChannelAgent = {
   id: "agent-discord-orchestrator",
   name: "Discord Orchestrator",
@@ -74,7 +65,7 @@ const SECOND_GUILD: Partial<MessagingConnection> = {
 
 const args = (connections: MessagingConnection[]) => ({
   platform: "discord" as const,
-  agents: [ORCHESTRATOR, SECOND_ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, SECOND_ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   connections,
   busy: false,
   onConnectWorkspace: fn(async () => "connected" as const),
@@ -142,7 +133,7 @@ const dialogArgs = (connection: MessagingConnection | null) => ({
   platform: "discord" as const,
   open: true,
   connection,
-  agents: [ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   busy: false,
   onConnectWorkspace: fn(async () => "connected" as const),
   onAddOrchestrator: fn(),

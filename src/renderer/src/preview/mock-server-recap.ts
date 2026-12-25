@@ -44,7 +44,7 @@ export interface ServerRecapPlan {
 const START = SERVER_RECAP_EDITION.start;
 const END = SERVER_RECAP_EDITION.end;
 
-function random(seed: number) {
+export function random(seed: number) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

@@ -30,7 +30,7 @@ import { keptPicture, type WorkflowHost } from "../src/features/workflows/workfl
 import { createMockGitHubConnector } from "../src/preview/mock-github-connector";
 import { mockWorkflows } from "../src/preview/mock-workflows";
 import { STORY_AGENTS } from "./fixtures";
-import { STORY_CATALOGS, type StoryWorkflow } from "./workflow-story-data";
+import { newestFirst, STORY_CATALOGS, type StoryWorkflow } from "./workflow-story-data";
 
 export const STORY_ALL_FEATURES: WorkflowFeatures = {
   kinds: WORKFLOW_NODE_KINDS,
@@ -40,8 +40,6 @@ export const STORY_ALL_FEATURES: WorkflowFeatures = {
   presence: false,
   format: WORKFLOW_FORMAT,
 };
-
-const newestFirst = (left: string | null, right: string | null) => (right ?? "").localeCompare(left ?? "");
 
 function mergeRuns(fixture: WorkflowRunView | undefined, live: WorkflowRunPage): WorkflowRunPage {
   if (!fixture) return live;

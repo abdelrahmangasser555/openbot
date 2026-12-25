@@ -215,17 +215,6 @@ export const Disabled: Story = {
   args: { disabled: true, placeholder: "Complete agent setup to start" },
 };
 
-export const MentionPicker: Story = {
-  render: (storyArgs) => composerFrame(storyArgs, { width: "480px" }),
-};
-
-export const SkillPicker: Story = {
-  args: {
-    skills: installedSkills,
-  },
-  render: (storyArgs) => composerFrame(storyArgs, { width: "480px" }),
-};
-
 export const McpServerPicker: Story = {
   args: {
     skills: installedSkills,

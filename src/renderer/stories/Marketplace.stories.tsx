@@ -76,13 +76,9 @@ export const PluginAppleAppsConnected = at(plugin("apple-apps"), {
   held: { "apple-apps": "connected" },
 });
 
-export const OnePassword = at((nav) => {
-  nav.go({ kind: "app", id: "onepassword" });
-});
+export const OnePassword = at(plugin("onepassword"));
 
-export const GitHub = at((nav) => {
-  nav.go({ kind: "app", id: "github" });
-});
+export const GitHub = at(plugin("github"));
 
 export const CustomServer = at((nav) => {
   nav.go({ kind: "app", id: `custom:${STORY_MCP_SERVERS[0]?.id ?? ""}` });

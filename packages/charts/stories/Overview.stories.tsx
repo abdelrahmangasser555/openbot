@@ -21,10 +21,9 @@ import { onboardingFunnel, tokenFlow } from "./flow-data";
 import { projectGroups, projectPlan } from "./gantt-data";
 import { agentRuns, agentScores, agentSeries, recentRuns, scoreSeries } from "./matrix-data";
 import { creditBudgets, runsByHour, tokensByAgent } from "./radial-data";
-import { dailyUsage, monthlyRuns, toolCalls, weeklyRevenue } from "./sample-data";
+import { dailyUsage, monthlyRuns, toolCalls, usd, weeklyRevenue } from "./sample-data";
 import { routineRunsAverage } from "./trend-data";
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const nearUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 3 });
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 

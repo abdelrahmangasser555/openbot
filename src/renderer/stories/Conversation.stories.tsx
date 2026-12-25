@@ -1516,10 +1516,6 @@ export const SeveralPeople: Story = {
   },
 };
 
-export const CitationsInChat: Story = {
-  name: "Citations in chat",
-};
-
 export const ImageGenerationInChat: Story = {
   name: "Image generation in chat",
   args: {

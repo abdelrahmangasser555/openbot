@@ -15,6 +15,7 @@ import { type JSX, Portal } from "@solidjs/web";
 import { createSignal, createStore, For, onSettled, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { MockOpenBotControls } from "../src/preview/mock-openbot";
+import { USAGE_RESETS_AT } from "./fixtures";
 import { openChat, PrototypeApp } from "./prototype-support";
 
 const meta = {
@@ -53,7 +54,6 @@ const QUEUE: QueueDelivery[] = [
   queued("send", 3, "Then send the plan to Sales Outbound."),
 ];
 
-const USAGE_RESETS_AT = Date.UTC(2026, 8, 21, 9, 0) / 1_000;
 const WAITS: OpenWaitItem[] = [
   {
     id: "wait-release",

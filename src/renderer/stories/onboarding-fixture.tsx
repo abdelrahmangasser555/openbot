@@ -30,6 +30,12 @@ export const lazyProviders: AgentProviderStatus[] = [
   { id: "kimi", state: "not-installed", version: null, message: null },
 ];
 export const lazyProviderAgentStatus: AgentStatus = { ...noProvidersConnectedAgentStatus, providers: lazyProviders };
+export const openCodeInstalledAgentStatus: AgentStatus = {
+  ...lazyProviderAgentStatus,
+  providers: lazyProviders.map((option) =>
+    option.id === "opencode" ? { ...option, state: "sign-in-required", version: "1.18.27" } : option,
+  ),
+};
 
 const initialRuntimeStatuses = (): Record<ManagedProviderId, ProviderRuntimeStatus> => ({
   codex: { phase: "not-downloaded", progress: null, message: null, version: null },

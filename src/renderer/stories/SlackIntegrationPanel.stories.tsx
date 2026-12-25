@@ -17,15 +17,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const AGENTS: ChannelAgent[] = STORY_AGENT_SUMMARIES.map((agent) => ({
-  id: agent.id,
-  name: agent.name,
-  title: agent.title,
-  avatarSeed: agent.avatarSeed,
-  avatarHue: agent.avatarHue,
-  avatarUrl: null,
-}));
-
 const ORCHESTRATOR: ChannelAgent = {
   id: "agent-slack-orchestrator",
   name: "Slack Orchestrator",
@@ -64,7 +55,7 @@ const SECOND_WORKSPACE: Partial<MessagingConnection> = {
 };
 
 const args = (connections: MessagingConnection[]) => ({
-  agents: [ORCHESTRATOR, SECOND_ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, SECOND_ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   connections,
   busy: false,
   statusMessages: createMockMessaging(() => ORCHESTRATOR.id).statusMessages,
@@ -115,7 +106,7 @@ type DialogStory = StoryObj<typeof SlackConnectDialog>;
 const dialogArgs = (connection: MessagingConnection | null) => ({
   open: true,
   connection,
-  agents: [ORCHESTRATOR, ...AGENTS],
+  agents: [ORCHESTRATOR, ...STORY_AGENT_SUMMARIES],
   busy: false,
   onConnectWorkspace: fn(async () => "connected" as const),
   onAddOrchestrator: fn(),

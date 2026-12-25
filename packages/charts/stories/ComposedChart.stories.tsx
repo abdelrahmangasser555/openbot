@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { ComposedChart } from "../src/ComposedChart";
 import { ChartFrame } from "./ChartFrame";
+import { credits } from "./sample-data";
 import { creditsWithBudget, routineRunsAverage } from "./trend-data";
-
-const credits = (value: number) => `${value.toLocaleString("en-US")} credits`;
 
 const meta = {
   title: "Charts/Composed",

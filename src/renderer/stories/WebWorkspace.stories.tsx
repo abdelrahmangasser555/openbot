@@ -661,20 +661,11 @@ const readOnlyRoutineThreads =
 
 export const Threads: Story = {
   args: { createRuntime: regularThreads },
-  render: (args) => {
+  beforeEach: () =>
     localStorage.setItem(
       TABS_KEY,
       JSON.stringify({ "preview-host": { [AGENT_ID]: { open: ["pricing", "competitors"], active: "pricing" } } }),
-    );
-    return (
-      <div class="web-app">
-        <Toaster />
-        <ChatChartProvider>
-          <WebWorkspace {...args} />
-        </ChatChartProvider>
-      </div>
-    );
-  },
+    ),
 };
 
 export const RoutineThreads: Story = {

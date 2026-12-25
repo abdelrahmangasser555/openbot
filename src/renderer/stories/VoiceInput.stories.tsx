@@ -16,9 +16,9 @@ import {
   createConversationViewScope,
 } from "../src/features/conversation/conversation-scope";
 import type { ConversationProps } from "../src/features/conversation/conversation-types";
-import { createMockOpenBot } from "../src/preview/mock-openbot";
 import { CONVERSATION_STORY_ARGS, StoryAppProviders } from "./conversation-story-support";
 import { STORY_AGENT_STATUS } from "./fixtures";
+import { useMockOpenBot } from "./use-mock-openbot";
 
 const SPEECH_LEVELS = Array.from({ length: VOICE_LEVEL_COUNT }, (_, index) =>
   Math.max(0, Math.sin(index * 0.9) * 0.5 + Math.sin(index * 2.3) * 0.3),
@@ -108,16 +108,6 @@ function VoiceInputComposer(props: { state: VoiceInputState }) {
       <ConversationComposer />
     </ConversationViewScopeContext>
   );
-}
-
-function useMockOpenBot() {
-  const previousApi = window.openbot;
-  const mock = createMockOpenBot();
-  window.openbot = mock.api;
-  onCleanup(() => {
-    mock.dispose();
-    window.openbot = previousApi;
-  });
 }
 
 function VoiceInputStates() {
