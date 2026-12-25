@@ -197,9 +197,7 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       open
         ? tabs.send(agentId, open.id, text, attachmentDraftIds, replyToMessageId)
         : tabs.sendDraft(agentId, text, attachmentDraftIds),
-    onStop: () => {
-      if (open) tasks.stopTask(agentId, open.id);
-    },
+    onStop: async () => (open ? tasks.stopTask(agentId, open.id) : false),
     onRead: open ? tasks.taskReadHandler(agentId, open.id) : undefined,
     onRespondApproval: (decision, options) =>
       approval ? input.onRespondApproval(approval, decision, options) : Promise.resolve(false),

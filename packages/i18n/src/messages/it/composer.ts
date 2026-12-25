@@ -136,6 +136,7 @@ export const messages = {
   "composer.send.nextQuestion": "Domanda successiva",
   "composer.send.answers": "Invia risposte",
   "composer.send.stop": "Ferma l’agente",
+  "composer.send.stopping": "Arresto dell’agente",
   "composer.send.hint.enter": "Invia (Invio). Maiusc+Invio per andare a capo.",
   "composer.send.hint.modEnterMac": "Invia (⌘Invio). Invio per andare a capo.",
   "composer.send.hint.modEnterWin": "Invia (Ctrl+Invio). Invio per andare a capo.",

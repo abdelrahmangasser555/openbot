@@ -122,6 +122,7 @@ export const messages = {
   "composer.send.nextQuestion": "下一个问题",
   "composer.send.answers": "发送回答",
   "composer.send.stop": "让助手停下",
+  "composer.send.stopping": "正在让助手停下",
   "composer.send.hint.enter": "按 Enter 发送，Shift+Enter 换行。",
   "composer.send.hint.modEnterMac": "按 ⌘Enter 发送，Enter 换行。",
   "composer.send.hint.modEnterWin": "按 Ctrl+Enter 发送，Enter 换行。",

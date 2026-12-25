@@ -128,6 +128,7 @@ export const messages = defineMessages("composer", {
   "composer.send.nextQuestion": "Next question",
   "composer.send.answers": "Send answers",
   "composer.send.stop": "Stop agent",
+  "composer.send.stopping": "Stopping agent",
   "composer.send.hint.enter": "Send (Enter). Shift+Enter adds a new line.",
   "composer.send.hint.modEnterMac": "Send (⌘Enter). Enter adds a new line.",
   "composer.send.hint.modEnterWin": "Send (Ctrl+Enter). Enter adds a new line.",

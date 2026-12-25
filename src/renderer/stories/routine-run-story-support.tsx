@@ -384,8 +384,9 @@ export function RoutineConversation(props: { phase: RoutinePhase; showLaterMessa
         await send(text);
         return true;
       },
-      onStop: () => {
+      onStop: async () => {
         if (current) stop(current);
+        return true;
       },
       onRead: undefined,
       onRespondApproval: async () => true,

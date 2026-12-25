@@ -134,6 +134,7 @@ export const messages = {
   "composer.send.nextQuestion": "Pertanyaan berikutnya",
   "composer.send.answers": "Kirim jawaban",
   "composer.send.stop": "Hentikan agen",
+  "composer.send.stopping": "Menghentikan agen",
   "composer.send.hint.enter": "Kirim (Enter). Shift+Enter menambah baris baru.",
   "composer.send.hint.modEnterMac": "Kirim (⌘Enter). Enter menambah baris baru.",
   "composer.send.hint.modEnterWin": "Kirim (Ctrl+Enter). Enter menambah baris baru.",

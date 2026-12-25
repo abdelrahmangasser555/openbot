@@ -135,6 +135,7 @@ export const messages = {
   "composer.send.nextQuestion": "Volgende vraag",
   "composer.send.answers": "Antwoorden sturen",
   "composer.send.stop": "Agent stoppen",
+  "composer.send.stopping": "Agent wordt gestopt",
   "composer.send.hint.enter": "Sturen (Enter). Shift+Enter voegt een nieuwe regel toe.",
   "composer.send.hint.modEnterMac": "Sturen (⌘Enter). Enter voegt een nieuwe regel toe.",
   "composer.send.hint.modEnterWin": "Sturen (Ctrl+Enter). Enter voegt een nieuwe regel toe.",

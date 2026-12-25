@@ -913,8 +913,8 @@ export function createAgentTasks(options: AgentTasksOptions) {
     void runAction(() => port().stopRoutineRun({ agentId, routineId, runId }), "conversation.threads.error.stop");
   }
 
-  function stopTask(agentId: string, taskId: string): void {
-    void runAction(() => port().stopTask({ agentId, taskId }), "conversation.threads.error.stop");
+  async function stopTask(agentId: string, taskId: string): Promise<boolean> {
+    return (await runAction(() => port().stopTask({ agentId, taskId }), "conversation.threads.error.stop")) !== null;
   }
 
   async function closeTask(agentId: string, taskId: string, serverId?: string): Promise<boolean> {

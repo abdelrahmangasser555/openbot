@@ -127,6 +127,7 @@ export const messages = {
   "composer.send.nextQuestion": "السؤال التالي",
   "composer.send.answers": "إرسال الإجابات",
   "composer.send.stop": "إيقاف الوكيل",
+  "composer.send.stopping": "جارٍ إيقاف الوكيل",
   "composer.send.hint.enter": "إرسال (Enter). يضيف Shift+Enter سطرًا جديدًا.",
   "composer.send.hint.modEnterMac": "إرسال (⌘Enter). يضيف Enter سطرًا جديدًا.",
   "composer.send.hint.modEnterWin": "إرسال (Ctrl+Enter). يضيف Enter سطرًا جديدًا.",

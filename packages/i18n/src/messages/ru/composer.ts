@@ -133,6 +133,7 @@ export const messages = {
   "composer.send.nextQuestion": "Следующий вопрос",
   "composer.send.answers": "Отправить ответы",
   "composer.send.stop": "Прервать агента",
+  "composer.send.stopping": "Остановка агента",
   "composer.send.hint.enter": "Отправка — Enter, перенос строки — Shift+Enter.",
   "composer.send.hint.modEnterMac": "Отправка — ⌘Enter, перенос строки — Enter.",
   "composer.send.hint.modEnterWin": "Отправка — Ctrl+Enter, перенос строки — Enter.",

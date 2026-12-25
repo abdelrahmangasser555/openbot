@@ -134,6 +134,7 @@ export const messages = {
   "composer.send.nextQuestion": "次の質問",
   "composer.send.answers": "すべての回答を送信",
   "composer.send.stop": "エージェントを停止",
+  "composer.send.stopping": "エージェントを停止中",
   "composer.send.hint.enter": "送信（Enter）。Shift+Enter で改行します。",
   "composer.send.hint.modEnterMac": "送信（⌘Enter）。Enter で改行します。",
   "composer.send.hint.modEnterWin": "送信（Ctrl+Enter）。Enter で改行します。",

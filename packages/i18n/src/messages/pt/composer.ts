@@ -134,6 +134,7 @@ export const messages = {
   "composer.send.nextQuestion": "Próxima pergunta",
   "composer.send.answers": "Enviar respostas",
   "composer.send.stop": "Interromper agente",
+  "composer.send.stopping": "Interrompendo agente",
   "composer.send.hint.enter": "Enviar (Enter). Shift+Enter adiciona uma nova linha.",
   "composer.send.hint.modEnterMac": "Enviar (⌘Enter). Enter adiciona uma nova linha.",
   "composer.send.hint.modEnterWin": "Enviar (Ctrl+Enter). Enter adiciona uma nova linha.",

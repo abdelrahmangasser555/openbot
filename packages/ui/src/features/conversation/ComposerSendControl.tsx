@@ -1,13 +1,21 @@
 import { ArrowUp, AudioLines, Button, LoaderCircle, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { Match, Show, Switch } from "solid-js";
+import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { StopIcon } from "./ConversationIcons";
 
 export type ComposerSendVoice = "start" | "end";
 
+const STOP_RETRY_MS = 15_000;
+
+interface StoppableTurn {
+  id: string | null;
+  stopping: boolean;
+}
+
 export interface ComposerSendControlProps {
   stop: boolean;
-  onStop: () => void;
+  turnId: string | null;
+  onStop: () => Promise<boolean>;
   label: string;
   keyShortcuts?: string | undefined;
   title?: string | undefined;
@@ -47,6 +55,22 @@ export function ComposerVoiceCallButton(props: ComposerVoiceCallButtonProps) {
 export function ComposerSendControl(props: ComposerSendControlProps) {
   const { t } = useText();
   const sendType = () => (props.onSend ? "button" : "submit");
+  const [turn, setTurn] = createSignal<StoppableTurn>((current) =>
+    current?.id === props.turnId ? current : { id: props.turnId, stopping: false },
+  );
+  const stopping = () => turn().stopping;
+  let retryTimer: number | undefined;
+  onCleanup(() => window.clearTimeout(retryTimer));
+  async function requestStop() {
+    const { id } = turn();
+    const allowRetry = () => {
+      setTurn((current) => (current.id === id ? { id, stopping: false } : current));
+    };
+    setTurn({ id, stopping: true });
+    window.clearTimeout(retryTimer);
+    retryTimer = window.setTimeout(allowRetry, STOP_RETRY_MS);
+    if (!(await props.onStop())) allowRetry();
+  }
   return (
     <Switch
       fallback={
@@ -72,11 +96,14 @@ export function ComposerSendControl(props: ComposerSendControlProps) {
           variant="ghost"
           type="button"
           class="voice-button voice-button-active"
-          aria-label={t("composer.send.stop")}
+          aria-label={stopping() ? t("composer.send.stopping") : t("composer.send.stop")}
           data-cuelume-tap="close"
-          onClick={() => props.onStop()}
+          disabled={stopping()}
+          onClick={() => void requestStop()}
         >
-          <StopIcon />
+          <Show when={stopping()} fallback={<StopIcon />}>
+            <LoaderCircle class="composer-spinner" aria-hidden="true" />
+          </Show>
         </Button>
       </Match>
     </Switch>

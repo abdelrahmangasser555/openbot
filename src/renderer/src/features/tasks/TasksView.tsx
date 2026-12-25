@@ -921,10 +921,10 @@ export function TasksView(props: TasksViewProps) {
               onSend={(text) => sendToTask(taskId, text)}
               voice={hosted() ? panelVoice : undefined}
               focusRequest={focusRequest()}
-              onStop={() => {
+              onStop={async () => {
                 const target = input();
-                if (target)
-                  void runAction(() => props.source.stop(target, props.serverId), "conversation.tasks.error.stop");
+                if (!target) return false;
+                return runAction(() => props.source.stop(target, props.serverId), "conversation.tasks.error.stop");
               }}
               onOpenLink={props.onOpenLink}
               onPreview={(attachment) => props.onAttachmentAction(attachment, "open")}

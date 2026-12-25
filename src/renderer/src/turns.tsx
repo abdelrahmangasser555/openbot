@@ -631,23 +631,25 @@ const Turns = createSimpleContext({
       return agent?.provider === "codex" ? (subagentTurns()[agent.id] ?? null) : null;
     }
 
-    function stopActiveTurn() {
+    async function stopActiveTurn(): Promise<boolean> {
       const agent = activeAgent();
       const turnId = agent ? (activeTurns()[agent.id] ?? stoppableSubagentTurn(agent)) : null;
-      if (!agent || !turnId) return;
+      if (!agent || !turnId) return false;
       const serverId = activeServerId();
       const analytics = desktopAnalytics.scope();
-      void turnsPort()
-        .agent.interrupt({ agentId: agent.id, turnId })
-        .then(() => analytics.track("queue_action", { action: "interrupt", result: "succeeded" }))
-        .catch((error) => {
-          analytics.track("queue_action", {
-            action: "interrupt",
-            result: "failed",
-            failure_code: "interrupt_failed",
-          });
-          appendUiError(agent.id, error, currentText().t("app.errorStatus.stop"), serverId);
+      try {
+        await turnsPort().agent.interrupt({ agentId: agent.id, turnId });
+        analytics.track("queue_action", { action: "interrupt", result: "succeeded" });
+        return true;
+      } catch (error) {
+        analytics.track("queue_action", {
+          action: "interrupt",
+          result: "failed",
+          failure_code: "interrupt_failed",
         });
+        appendUiError(agent.id, error, currentText().t("app.errorStatus.stop"), serverId);
+        return false;
+      }
     }
 
     function stopBackgroundWork() {

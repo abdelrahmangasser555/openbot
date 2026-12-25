@@ -127,6 +127,7 @@ export const messages = {
   "composer.send.nextQuestion": "השאלה הבאה",
   "composer.send.answers": "שליחת תשובות",
   "composer.send.stop": "עצירת הסוכן",
+  "composer.send.stopping": "הסוכן נעצר",
   "composer.send.hint.enter": "שליחה (Enter). Shift+Enter מוסיף שורה חדשה.",
   "composer.send.hint.modEnterMac": "שליחה (⌘Enter). Enter מוסיף שורה חדשה.",
   "composer.send.hint.modEnterWin": "שליחה (Ctrl+Enter). Enter מוסיף שורה חדשה.",

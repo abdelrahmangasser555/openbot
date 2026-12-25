@@ -203,7 +203,7 @@ export function channelConversationThreads(
     acceptsFiles: true,
     acceptsReplies: true,
     onSend: () => Promise.resolve(false),
-    onStop: () => undefined,
+    onStop: async () => false,
     onRead: undefined,
     onRespondApproval: () => Promise.resolve(false),
     contextState: undefined,

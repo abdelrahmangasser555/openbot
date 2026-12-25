@@ -687,10 +687,18 @@ export function createWorkflowBuilderSession(options: {
     }
   };
 
-  const stop = () => {
+  const workingTurnId = () => (state.task && working() ? (state.task.activeTurnId ?? state.task.id) : null);
+
+  const stop = async (): Promise<boolean> => {
     const task = untrack(() => state.task);
-    if (!task) return;
-    void host.builder.stop({ agentId: task.agentId, taskId: task.id }).catch(errorToast);
+    if (!task) return false;
+    try {
+      await host.builder.stop({ agentId: task.agentId, taskId: task.id });
+      return true;
+    } catch (error) {
+      errorToast(error);
+      return false;
+    }
   };
 
   const cardIndex = (id: string) => state.cards.findIndex((card) => card.id === id);
@@ -781,6 +789,7 @@ export function createWorkflowBuilderSession(options: {
     status,
     failure,
     working,
+    workingTurnId,
     runtime: () => state.runtime,
     setRuntime,
     draft: () => state.draft,

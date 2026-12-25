@@ -689,6 +689,7 @@ export function ConversationComposer() {
           !composerHasContent() &&
           voicePhase() !== "recording",
       )}
+      turnId={props.activeTurnId ?? props.subagentTurnId ?? null}
       onStop={props.onStop}
       label={sendLabel()}
       keyShortcuts={sendKeyShortcuts()}

@@ -1806,7 +1806,7 @@ function liveCallThreads(open: boolean, onOpen: (open: boolean) => void): Conver
     acceptsFiles: false,
     acceptsReplies: false,
     onSend: async () => true,
-    onStop: none,
+    onStop: async () => true,
     onRead: undefined,
     onRespondApproval: async () => true,
     contextState: undefined,

@@ -123,6 +123,7 @@ export const messages = {
   "composer.send.nextQuestion": "下一個問題",
   "composer.send.answers": "傳送回答",
   "composer.send.stop": "讓助手停下",
+  "composer.send.stopping": "正在讓助手停下",
   "composer.send.hint.enter": "按 Enter 傳送，Shift+Enter 換行。",
   "composer.send.hint.modEnterMac": "按 ⌘Enter 傳送，Enter 換行。",
   "composer.send.hint.modEnterWin": "按 Ctrl+Enter 傳送，Enter 換行。",

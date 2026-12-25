@@ -137,6 +137,7 @@ export const messages = {
   "composer.send.nextQuestion": "Nächste Frage",
   "composer.send.answers": "Antworten senden",
   "composer.send.stop": "Agenten stoppen",
+  "composer.send.stopping": "Agent wird gestoppt",
   "composer.send.hint.enter": "Senden (Enter). Shift+Enter fügt eine neue Zeile ein.",
   "composer.send.hint.modEnterMac": "Senden (⌘Enter). Enter fügt eine neue Zeile ein.",
   "composer.send.hint.modEnterWin": "Senden (Strg+Enter). Enter fügt eine neue Zeile ein.",
