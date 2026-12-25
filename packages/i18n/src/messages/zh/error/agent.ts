@@ -162,6 +162,7 @@ export const messages = {
     "另一个程序（例如助手启动的程序）仍在使用此助手的文件夹。请关闭该程序或重启运行此助手的电脑，然后再次删除此助手。",
   "error.agent.deleteFolderNoPermission":
     "OpenBot 没有权限删除此助手文件夹中的部分文件。请让运行此助手的电脑的管理员删除这些文件，然后再次删除此助手。",
+  "error.agent.deletedFolderHeld": "另一个程序仍在使用已删除助手的文件夹。请关闭该程序，OpenBot 会自动删除该文件夹。",
   "error.agent.deleteWhenFolderFree":
     "OpenBot 中的其他工作仍在使用此助手的文件夹。该工作结束后，OpenBot 会删除此助手。如果 OpenBot 在此之前关闭或重启，请再次删除此助手。",
   "error.agent.duplicationBusy": "该智能体正在复制中。",

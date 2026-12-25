@@ -40,6 +40,16 @@ const DISABLED_VALUE_LEAD = `${DISABLED_CONTROL_FACTS} If it looks usable, do no
 
 const DISABLED_HINT = "Do what the message says before the driver message.";
 
+const UNSENT_CLICK_TOOLS: ReadonlySet<string> = new Set([CLICK_TOOL, RUN_STEPS_TOOL]);
+const UNSENT_CLICK =
+  /AT-SPI element click failed: X11 error X11Error \{ error_kind: Window, error_code: 3, sequence: 1,[^\n]*request_name: Some\("GetWindowAttributes"\) \}/u;
+
+const UNSENT_CLICK_LEAD =
+  "The driver sent no pointer click to this element: the element has no action that this click can use, or its window is closed. In run_steps, the steps before this click did run. Do not click this element again by its element_token, role or name, in any delivery mode. Call get_window_state for a new picture first. A GNOME menu button shows as two elements with the same name: a button with no actions, and in it a toggle button with the action click. If you wanted to press such a button and the window shows that toggle button, click the toggle button once, then read the window before another click. If there is no such toggle button, for example for a row of a list, call click once with the x,y of the control in that picture, the same pid and window_id, delivery_mode foreground and no element_token, then read the window. If that click is refused or changes nothing, do not click again: ask the user in one plain sentence to click the control.";
+
+const UNSENT_CLICK_STEP_LEAD =
+  "The driver sent no pointer click in this step. Do what the message of this answer says.";
+
 const INCOMPLETE_TYPING_CODE = "type_text_incomplete";
 const NO_TYPING_PROGRESS =
   /type_text incomplete: delivered 0 of (\d+) character\(s\)([^;\n]*); retry only the remaining suffix/u;
@@ -66,6 +76,7 @@ export function rewriteCallAnswer(parsed: DynamicRecord, tool?: string): string 
     withUnconfirmedPress(parsed.result, tool) ??
     withBrowserSetupHint(parsed.result) ??
     withDisabledControlLead(parsed.result, tool) ??
+    withUnsentClickLead(parsed.result, tool) ??
     withUnconfirmedTyping(parsed.result) ??
     withClickSentLead(parsed.result) ??
     withCoveredWindowLead(parsed.result);
@@ -189,6 +200,20 @@ function withDisabledHint<T>(value: T): T | DynamicRecord {
   if (!isDynamicRecord(value) || value.code !== DISABLED_CODE) return value;
   const { next_call: _driverCall, ...rest } = value;
   return { ...rest, hint: DISABLED_HINT };
+}
+
+function withUnsentClickLead(result: unknown, tool: string | undefined): DynamicRecord | null {
+  if (tool === undefined || !UNSENT_CLICK_TOOLS.has(tool)) return null;
+  const led = withDriverText(result, (text) => (UNSENT_CLICK.test(text) ? afterLead(UNSENT_CLICK_LEAD, text) : null));
+  if (!led || !isDynamicRecord(led.structuredContent)) return led;
+  const { structuredContent: structured } = led;
+  if (!Array.isArray(structured.steps)) return led;
+  return { ...led, structuredContent: { ...structured, steps: structured.steps.map(withUnsentClickStep) } };
+}
+
+function withUnsentClickStep<T>(step: T): T | DynamicRecord {
+  if (!isDynamicRecord(step) || typeof step.message !== "string" || !UNSENT_CLICK.test(step.message)) return step;
+  return { ...step, message: afterLead(UNSENT_CLICK_STEP_LEAD, step.message) };
 }
 
 function withUnconfirmedTyping(result: unknown): DynamicRecord | null {

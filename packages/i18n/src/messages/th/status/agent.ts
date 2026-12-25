@@ -52,6 +52,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous} จบรอบโดยไม่มีคำตอบ สลับไปใช้ {model}",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ไม่มีเครดิตเหลือ สลับไปใช้ {model} หากต้องการใช้อีกครั้ง ให้เติมเครดิตแล้วเลือกโมเดลนั้น",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google ปิดใช้งาน Gemini สำหรับบัญชี Google นี้ สลับไปใช้ {model} หากต้องการขอให้ Google เปิดใช้งานบัญชีอีกครั้ง: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google แจ้งว่าบัญชีของคุณใช้ {previous} ไม่ได้ สลับไปใช้ {model} หากต้องการลองอีกครั้ง ให้เลือกโมเดลนั้น",
   "status.agent.modelReturnedAfterError": "สลับกลับไปใช้ {model} หลังจากผู้ให้บริการเกิดข้อผิดพลาด",
@@ -191,6 +193,7 @@ export const messages = {
   "status.agent.agentCoordinating": "กำลังประสานงานกับเอเจนต์อื่น…",
   "status.agent.agentResponseReviewing": "กำลังตรวจสอบคำตอบของเอเจนต์อื่น…",
   "status.agent.commandRunningUnnamed": "กำลังรันคำสั่ง…",
+  "status.agent.stepsRunning": { other: "กำลังดำเนินการ {count} ขั้นตอน…" },
   "status.agent.toolStepWorking": "กำลังดำเนินการขั้นตอนถัดไปด้วยเครื่องมือ…",
   "status.agent.toolsFinding": "กำลังหาเครื่องมือที่เหมาะสม…",
   "status.agent.toolsReading": "กำลังอ่านวิธีใช้เครื่องมือ…",

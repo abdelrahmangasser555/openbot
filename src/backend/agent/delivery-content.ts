@@ -30,6 +30,7 @@ import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext, WorkflowRunReport } from "../mailbox-store";
 import { type ExternalChatReader, QUIET_ANSWER } from "../messaging/messaging-prompt";
 import { isCompactCommand, isSlashCommand } from "../slash-command";
+import { OPEN_CHROME_PANEL } from "./client-browser-tools";
 import { userComputerTurnNote } from "./client-computer-tools";
 import { deliveryObservations } from "./feedback-observations";
 import type { LiveVoiceRelayed } from "./live-voice";
@@ -747,8 +748,7 @@ function endedRunLines({ status, error, answer }: EndedRoutineRun): string[] {
   ];
 }
 
-const APP_CHROME_NOTE =
-  'The person\'s own Chrome is connected through the OpenBot extension. Use it only when this message asks for their own Chrome, or continues work in a Chrome tab that you opened: openbot_browser open with browser "chrome" opens a page there with their sign-ins, and they approve each new site in Chrome. For all other web work, use the OpenBot browser: call open without browser.';
+const APP_CHROME_NOTE = `The person's own Chrome is connected through the OpenBot extension. Use it only when this message asks for their own Chrome, or continues work in a Chrome tab that you opened: openbot_browser open with browser "chrome" opens a page there with their sign-ins, and they approve each new site on a card in the OpenBot side panel only. Before your first open there in this chat, tell them to ${OPEN_CHROME_PANEL}. For all other web work, use the OpenBot browser: call open without browser.`;
 
 export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryPromptSources): DeliveryInputItem[] {
   const { delivery, managedAttachments } = context;

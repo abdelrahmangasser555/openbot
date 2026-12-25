@@ -346,6 +346,7 @@ interface ThreadProgress {
   waitingAgentMessages?: number;
   outcome?: string | null;
   previousOutcome?: string | null;
+  openWork?: string;
 }
 
 function isUnfinished({ state }: ThreadWork): boolean {
@@ -354,12 +355,13 @@ function isUnfinished({ state }: ThreadWork): boolean {
 
 function threadProgress(work: ThreadWork | null): ThreadProgress {
   if (!work) return {};
-  const { state, outcome, waitingAgentMessages } = work;
+  const { state, outcome, waitingAgentMessages, openWork } = work;
   const result = isUnfinished(work) ? { previousOutcome: outcome } : { outcome };
   return {
     ...(state === "running" ? { running: true as const } : {}),
     ...(waitingAgentMessages ? { waitingAgentMessages } : {}),
     ...(outcome ? result : {}),
+    ...(openWork && !isUnfinished(work) ? { openWork } : {}),
   };
 }
 
@@ -487,7 +489,7 @@ export class HistoryTools {
           ...(kind ? { kind } : {}),
           ...(record?.closedAt ? { archived: true as const } : {}),
           ...(threadId === currentThreadId ? { current: true as const } : {}),
-          ...(record ? threadProgress(this.#options.threadWork?.(threadId) ?? null) : {}),
+          ...(record ? threadProgress(this.#threadWork(threadId)) : {}),
           lastActivityAt: activity.sort().at(-1) ?? null,
           ...(lastRequest && lastRequest !== title ? { lastRequest } : {}),
           ...(reply ? { lastReply: excerptText(redact(reply.text), REPLY_EXCERPT) } : {}),
@@ -551,9 +553,15 @@ export class HistoryTools {
       ),
     ).pipe(Effect.map(openBotToolResult));
 
+  #threadWork(threadId: string): ThreadWork | null {
+    const work = this.#options.threadWork?.(threadId) ?? null;
+    return work?.openWork ? { ...work, openWork: this.#options.redact(redactSecrets(work.openWork)) } : work;
+  }
+
   #unfinishedWork(threadId: string, currentThreadId: string | null): UnfinishedWork {
-    const work = threadId === currentThreadId ? null : (this.#options.threadWork?.(threadId) ?? null);
-    if (!work || !isUnfinished(work)) return {};
+    const work = threadId === currentThreadId ? null : this.#threadWork(threadId);
+    if (!work) return {};
+    if (!isUnfinished(work)) return work.openWork ? { openWork: work.openWork } : {};
     return { ...threadProgress(work), stateNote: stateNote(work) };
   }
 

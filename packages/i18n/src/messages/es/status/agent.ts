@@ -48,6 +48,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous} terminó el turno sin respuesta. Se cambió a {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} no tiene créditos. Se cambió a {model}. Para volver a usarlo, añade créditos y luego selecciónalo.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google ha inhabilitado esta cuenta de Google para Gemini. Se cambió a {model}. Para pedir a Google que vuelva a habilitar la cuenta: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google dice que tu cuenta no puede usar {previous}. Se cambió a {model}. Para volver a intentarlo, selecciónalo.",
   "status.agent.modelReturnedAfterError": "Se volvió a {model} tras el error del proveedor.",
@@ -197,6 +199,7 @@ export const messages = {
   "status.agent.agentCoordinating": "Coordino con otro agente…",
   "status.agent.agentResponseReviewing": "Reviso la respuesta del otro agente…",
   "status.agent.commandRunningUnnamed": "Ejecutando un comando…",
+  "status.agent.stepsRunning": { one: "Ejecutando {count} paso…", other: "Ejecutando {count} pasos…" },
   "status.agent.toolStepWorking": "Avanzo con el siguiente paso con ayuda de herramientas…",
   "status.agent.toolsFinding": "Buscando la herramienta adecuada…",
   "status.agent.toolsReading": "Leyendo cómo usar las herramientas…",

@@ -14,6 +14,7 @@ import {
   AgentProcessExitError,
   type AgentProvider,
   type CommandWaitTarget,
+  type ModelResponseSignal,
   ProviderSessionBusyError,
   ProviderStoppedError,
   RequestTimeoutError,
@@ -1522,6 +1523,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     else if (method === "thread/revert") this.#turnContext.resend(params.threadId);
   }
 
+  modelResponseSignal(): ModelResponseSignal {
+    return { method: "thread/tokenUsage/updated", precedesCalls: false };
+  }
+
   autoCompactTokenLimit(externalThreadId: string): number | null | undefined {
     return this.#autoCompactLimits.get(externalThreadId)?.tokens;
   }
@@ -1828,6 +1833,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     const watch = this.#stopWatches.get(key);
     if (watch) clearTimeout(watch.timer);
     this.#stopWatches.delete(key);
+  }
+
+  endReplacedTurn(threadId: string, turnId: string): void {
+    const continuation = this.#continuations.get(threadId);
+    const activeId = continuation?.turnId === turnId ? continuation.activeId : turnId;
+    this.#handleMessage({
+      method: "turn/completed",
+      params: { threadId, turn: { id: activeId, status: "interrupted" } },
+    });
   }
 
   #abandonStoppedTurn(
