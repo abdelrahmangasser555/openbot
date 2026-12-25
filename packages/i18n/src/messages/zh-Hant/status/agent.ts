@@ -42,6 +42,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous} 結束本輪對話時沒有給出回答。已切換到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的額度已用完。已切換到 {model}。要再次使用它，請新增額度，然後選擇它。",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google 已停用此 Google 帳戶的 Gemini 使用權限。已切換到 {model}。要請 Google 重新啟用該帳戶：{link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google 表示你的帳戶無法使用 {previous}。已切換到 {model}。要再次嘗試，請選擇它。",
   "status.agent.modelReturnedAfterError": "供應商出錯後，已切換回 {model}。",
@@ -177,6 +179,7 @@ export const messages = {
   "status.agent.agentCoordinating": "正在與另一個智慧體協調…",
   "status.agent.agentResponseReviewing": "正在檢視另一個智慧體的回覆…",
   "status.agent.commandRunningUnnamed": "正在執行命令…",
+  "status.agent.stepsRunning": { other: "正在執行 {count} 個步驟…" },
   "status.agent.toolStepWorking": "正在處理下一個藉助工具的步驟…",
   "status.agent.toolsFinding": "正在查詢合適的工具…",
   "status.agent.toolsReading": "正在閱讀工具的用法…",

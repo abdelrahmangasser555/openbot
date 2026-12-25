@@ -530,13 +530,20 @@ attachment. It does not sign the user out.
 
 To turn remote debugging on, the driver opens a setup tab and must recognize the tab strip and the
 address field. It refuses with `browser_wrong_target_refused` when it cannot, for example with side
-tabs on Windows (trycua/cua#8860) or a large side panel on macOS (#36100). The driver's own hint then
+tabs on Windows (trycua/cua#8860), a large side panel on macOS (#36100), or the Chrome address bar that
+has its text input in the "Omnibox Popup" page (`WebUIOmniboxFullPopup`, #39813). The driver's own hint then
 points to another window, which does not help. `withBrowserSetupHint`
 (`src/main/cua-driver-browser-setup.ts`) replaces that hint in the answer: the agent asks the person
 to turn on remote debugging at `chrome://inspect/#remote-debugging`, then tries one more time. The
 driver opens no setup tab when remote debugging is already on, so the tab layout has no effect. The
 driver also does not turn it off at the end, so the hint says how the person can. The tap runs on the
 computer that has the browser, so an agent on a joined server gets the same hint.
+
+The same refusal after the person turned remote debugging on means that the driver found no connection to
+that browser. For example, the option is off there, or the driver looked in a different profile folder: it
+knows only the folder of the normal edition, not Chrome Beta, Dev or Canary. The tap keeps no record of the first
+try, so the hint covers both cases: after a failed retry, the agent asks the person to check "Server
+running at:" and the edition, and does not try again by itself (#39813).
 
 Chrome shows "Allow remote debugging?" on its last active window, not on the window that the agent
 uses. It keeps the prompt open after the connection closes, so each try can add one more. The driver on
@@ -774,6 +781,21 @@ background. Windows and Linux answers have other text and do not change. The cli
 Logic Pro. Remove the text when the pinned driver presses such controls.
 `bun scripts/computer-use-locked-screen-e2e.ts` checks the answers.
 
+On GNOME Wayland, a GTK 4 menu button shows as two elements with the same name: a `button` with no
+action, and in it a `toggle button` with the action `click`. Driver 0.78.0 has no action to run on the
+outer one, so it tries an X11 click with the window number of GNOME as an X11 window ID, and answers
+`AT-SPI element click failed: X11 error` for `GetWindowAttributes` (#40208). `withUnsentClickLead`
+(`src/main/cua-driver-structured-text.ts`) puts text before the driver message of a `click` or a
+`run_steps` answer: no pointer click was sent, and the agent can click the toggle button once when the
+window shows one. It matches only `sequence: 1`: the driver asks for the window before it sends the
+click, so a later request can fail after a click. The same error can come from another element with no
+action or from a closed window, so the text does not say that a toggle button is always there. A row
+of a GTK 4 list has no action and no toggle button. For it, the text names one click by `x,y` with
+`delivery_mode: "foreground"`, which the driver sends through the desktop portal. Drivers
+from 0.83.0 refuse the click with `background_unavailable`, or with `foreground_unavailable` in the
+foreground, and do not name the toggle button. When a pinned driver is 0.83.0 or newer, check if the
+text must match these answers. `bun scripts/computer-use-locked-screen-e2e.ts` checks the answers.
+
 On macOS, the driver reads a native field back after `type_text`. When the field shows no change for
 500 ms, it answers `type_text_incomplete` with `delivered 0`, `retry_from_character: 0` and "retry only the
 remaining suffix". The count is not a fact: a window that is hidden or on another Space can show the
@@ -918,6 +940,27 @@ the computer that has the apps, so an agent on a joined server gets the same ans
 `bun scripts/computer-use-locked-screen-e2e.ts`. A newer driver can add a tool that returns a window
 picture: add it to `WINDOW_PICTURE_TOOLS` when you pin that driver. When a driver release refuses these pictures, the
 rule can go.
+
+### Windows with no controls on Linux
+
+The native Save and Open windows of an Electron app have an X11 window, but the app does not give them to
+the accessibility service. On X11, drivers 0.73.7 to 0.86.0 then take the only accessible window of the
+app for each window ID. So `get_window_state` of the "Save As" window returned the controls of the main
+window, marked complete (#39548, upstream trycua/cua#6936).
+
+On Linux, `WindowControls` (`src/main/cua-driver-window-controls.ts`) keeps the titles of the windows that
+the driver answers name. When every top row of a window tree has the title of a different known window of
+the same process, it removes the tree, the elements and the snapshot ID. It marks the read as incomplete
+and tells the agent to act from a picture of the window. A later read that has only changes gets the same
+answer, because it has no top row.
+
+Two different titles alone prove nothing: Chromium can add a browser or profile name. The driver can also
+return the trees of all windows of the process, with the right one among them. So the rule keeps a tree with
+a top row that it does not know, a tree that has the window as a dialog inside it, a title that the window
+had just before, and an open menu (`popup`). It does not find a dialog that has the same title as the main
+window, or a first read whose `query` matches nothing, because that answer has no top row. Check it with
+`bun scripts/computer-use-locked-screen-e2e.ts`. When a pinned driver includes trycua/cua#8374, the rule can
+go.
 
 ### Agents of a joined server
 

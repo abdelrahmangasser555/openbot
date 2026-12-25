@@ -57,6 +57,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.modelSwitchedForNoAnswer": "{previous} ended the turn with no answer. Switched to {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google disabled this Google account for Gemini. Switched to {model}. To ask Google to enable the account again: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Google says that your account cannot use {previous}. Switched to {model}. To try it again, select it.",
   "status.agent.modelReturnedAfterError": "Switched back to {model} after the provider error.",
@@ -288,6 +290,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.agentCoordinating": "Coordinating with another agent…",
   "status.agent.agentResponseReviewing": "Reviewing the other agent’s response…",
   "status.agent.commandRunningUnnamed": "Running a command…",
+  "status.agent.stepsRunning": { one: "Running {count} step…", other: "Running {count} steps…" },
   "status.agent.toolStepWorking": "Working through the next tool-assisted step…",
   "status.agent.toolsFinding": "Looking for the right tool…",
   "status.agent.toolsReading": "Reading how to use the tools…",

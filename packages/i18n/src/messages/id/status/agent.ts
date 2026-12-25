@@ -60,6 +60,8 @@ export const messages = {
   "status.agent.modelSwitchedForNoAnswer": "{previous} mengakhiri giliran tanpa jawaban. Beralih ke {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "Kredit {previous} habis. Beralih ke {model}. Untuk menggunakannya lagi, tambahkan kredit lalu pilih kembali.",
+  "status.agent.modelSwitchedForDisabledAccount":
+    "Google menonaktifkan akun Google ini untuk Gemini. Beralih ke {model}. Untuk meminta Google mengaktifkan kembali akun ini: {link}",
   "status.agent.modelSwitchedForNoLicense":
     "Menurut Google, akun Anda tidak dapat menggunakan {previous}. Beralih ke {model}. Untuk mencobanya lagi, pilih kembali.",
   "status.agent.modelReturnedAfterError": "Beralih kembali ke {model} setelah kesalahan penyedia.",
@@ -297,6 +299,7 @@ export const messages = {
   "status.agent.agentCoordinating": "Berkoordinasi dengan agen lain…",
   "status.agent.agentResponseReviewing": "Meninjau respons agen lain…",
   "status.agent.commandRunningUnnamed": "Menjalankan perintah…",
+  "status.agent.stepsRunning": { other: "Menjalankan {count} langkah…" },
   "status.agent.toolStepWorking": "Melanjutkan ke langkah berikutnya dengan bantuan alat…",
   "status.agent.toolsFinding": "Mencari alat yang tepat…",
   "status.agent.toolsReading": "Membaca cara menggunakan alat…",

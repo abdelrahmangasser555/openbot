@@ -98,6 +98,7 @@ export function emptyTransferAgents(exported: readonly AgentSummary[]): Transfer
     restoreMemorySelection: forbidden("restoreMemorySelection"),
     resolveAvatar: forExported("resolveAvatar", null),
     listModels: forbidden("listModels"),
+    modelListPending: forbidden("modelListPending"),
     setMarketplaceSource: forbidden("setMarketplaceSource"),
     createRoutine: forbidden("createRoutine"),
     createMemory: forbidden("createMemory"),

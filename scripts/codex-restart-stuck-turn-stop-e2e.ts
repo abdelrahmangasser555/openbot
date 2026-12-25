@@ -38,6 +38,8 @@ const control = () => JSON.parse(fs.readFileSync(process.env.OPENBOT_FAKE_CODEX_
 const prefix = "p" + process.pid + "-";
 const running = new Map();
 const loaded = new Set();
+const replaced = new Map();
+const announced = new Set();
 const endTurn = (turnId, status) => {
   const turn = running.get(turnId);
   if (!turn) return;
@@ -61,9 +63,25 @@ const endTurn = (turnId, status) => {
       startTurn(message, turnId);
       const timer = holdTurns ? undefined : setTimeout(() => endTurn(turnId, "completed"), 100);
       running.set(turnId, { threadId: params.threadId, timer });
+      const text = JSON.stringify(params.input);
+      if (text.includes("Replace this turn")) {
+        const newerId = prefix + "turn-" + (++turns);
+        running.delete(turnId);
+        running.set(newerId, { threadId: params.threadId });
+        replaced.set(turnId, newerId);
+        if (text.includes("report it late")) announced.add(turnId);
+      }
       return;
     }
     case "turn/interrupt": {
+      const active = [...running].find(([, turn]) => turn.threadId === params.threadId)?.[0];
+      if (active && replaced.get(params.turnId) === active) {
+        if (announced.has(params.turnId)) {
+          write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: params.turnId, status: "completed" } } });
+          write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: active } } });
+        }
+        return write({ id: message.id, error: { code: -32600, message: "expected active turn id " + params.turnId + " but found " + active } });
+      }
       if (!loaded.has(params.threadId)) return write({ id: message.id, error: { code: -32600, message: "thread not found: " + params.threadId } });
       if (!running.has(params.turnId)) return write({ id: message.id, error: { code: -32600, message: "no active turn to interrupt" } });
       reply(message, {});
@@ -122,6 +140,56 @@ agents.on("event", (event) => {
 });
 const status = (deliveryId: string) => mailbox.getDelivery(deliveryId)?.delivery.status ?? "missing";
 
+async function stopReplacedTurn(name: string, initialMessage: string) {
+  await writeFile(controlPath, JSON.stringify({ holdTurns: true }));
+  const agent = await runCauseEffect(
+    agents.createAgent({
+      name,
+      description: "Checks Stop.",
+      avatarSeed: "codex-restart",
+      avatarHue: null,
+      initialMessage,
+    }),
+  );
+  const chat = () => runCauseEffect(agents.readConversation(agent.id));
+  const shown = await need(`the turn of ${name}`, () => {
+    const delivery = agents.listQueue(agent.id).deliveries[0];
+    return delivery?.status === "running" && delivery.turnId;
+  });
+  const running = shown.replace(/\d+$/, (index) => String(Number(index) + 1));
+  const waitingId = (await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Waiting message." })))
+    .deliveries[0]?.id;
+  if (!waitingId) throw new Error("The waiting message has no delivery.");
+  await writeFile(controlPath, JSON.stringify({ holdTurns: false }));
+  const stop = await runCauseEffect(agents.interrupt(agent.id, shown)).then(() => "sent", String);
+  const active = (await chat()).activeTurnId;
+  await waitFor(() => status(waitingId) === "completed", STUCK_MS);
+  const ended = protocolLog().filter((entry) => getString(entry, "turnEnded") === running).length;
+  return {
+    stop,
+    shownAfterStop: active === shown ? "stopped turn" : active === running ? "newer turn" : "other",
+    runningTurnEnds: ended,
+    waiting: status(waitingId),
+    stopNotices: (await chat()).messages.filter((message) => message.text === "The agent stopped.").length,
+  };
+}
+
+type ReplacedTurnReport = Awaited<ReturnType<typeof stopReplacedTurn>>;
+
+function stoppedUnseenTurn(result: ReplacedTurnReport): boolean {
+  return (
+    result.stop === "sent" &&
+    result.shownAfterStop !== "stopped turn" &&
+    result.runningTurnEnds === 1 &&
+    result.waiting === "completed" &&
+    result.stopNotices === 1
+  );
+}
+
+function keptNewerTurn(result: ReplacedTurnReport): boolean {
+  return result.stop === "sent" && result.shownAfterStop === "newer turn" && result.runningTurnEnds === 0;
+}
+
 try {
   await runCauseEffect(agents.initialize());
   const agent = await runCauseEffect(
@@ -176,8 +244,14 @@ try {
     getString(getRecord(entry, "params"), "threadId") === session.externalSessionId ? "old thread" : "other thread",
   );
   report.details.errorEvents = errors;
+  const unseenTurn = await stopReplacedTurn("Unseen turn", "Replace this turn.");
+  const newerTurn = await stopReplacedTurn("Newer turn", "Replace this turn and report it late.");
+  report.details.unseenTurn = unseenTurn;
+  report.details.newerTurn = newerTurn;
   if (report.details.stop !== "sent") report.failure = "Stop failed.";
   else if (status(secondId) !== "completed") report.failure = "The queued message did not run after Stop.";
+  else if (!stoppedUnseenTurn(unseenTurn)) report.failure = "Stop left a turn that the chat does not show.";
+  else if (!keptNewerTurn(newerTurn)) report.failure = "Stop did not keep the newer turn.";
   report.passed = report.failure === null;
 } catch (error) {
   report.failure = error instanceof Error ? (error.stack ?? error.message) : String(error);

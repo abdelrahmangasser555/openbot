@@ -224,6 +224,7 @@ try {
     ...emptyTransferAgents(agents),
     restoreMemorySelection: () => undefined,
     listModels: () => [{ provider: "codex", id: "gpt-5" }],
+    modelListPending: () => false,
     createAgentProfile: (input) =>
       Effect.promise(async () => {
         const created = packAgent(`agent-imported-${agents.length}`, input.name);

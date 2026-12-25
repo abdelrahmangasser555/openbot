@@ -54,6 +54,7 @@ const workLog = join(root, "work.jsonl");
 const codexStartLog = join(root, "codex-starts.jsonl");
 const codexStartFailsFile = join(root, "codex-start-fails");
 const CODEX_MODEL = defaultProviderModel("codex");
+const OTHER_CODEX_MODEL = "gpt-6-terra";
 const GROK_MODEL = "grok-4.6";
 const GROK_REQUEST_TIMEOUT_MS = 4_000;
 const CODEX_REQUEST_TIMEOUT_MS = 30_000;
@@ -94,6 +95,7 @@ const SPENDING_LIMIT_ERROR = "API error (status 402 Payment Required): personal-
 const SPEND_CAP_AT_PLAN_LIMIT =
   "You've hit your individual spend limit \u00b7 run /usage-credits to raise it, or visit https://claude.ai/admin-settings/usage \u00b7 your Fable limit resets 9am (UTC) \u00b7 Switch to another model to continue.";
 const SPEND_CAP_WITH_RESET_FRAME = "You've hit your individual spend limit \u00b7 run /usage-credits to raise it";
+const API_USAGE_CAP = "API Error: 429 You have reached your specified API usage limits. Contact your admin.";
 const MEMBER_SPEND_CAP =
   "You've hit your individual spend limit \u00b7 run /usage-credits to ask your admin for a higher limit";
 const ADMIN_SPEND_CAP =
@@ -119,6 +121,7 @@ const geminiExecutable = join(root, "agy", "1.5.4", "bin", "antigravity");
 const geminiLog = join(root, "gemini.jsonl");
 const geminiRefused = join(root, "gemini-refused");
 const geminiFails = join(root, "gemini-fails");
+const geminiDisabled = join(root, "gemini-account-disabled");
 const customExecutable = join(root, "bin", "custom-acp");
 const museExecutable = join(root, "muse");
 const customUnlisted = join(root, "custom-unlisted");
@@ -352,6 +355,7 @@ const turn = (message) => {
   if (input.includes("capped-") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
     const event = input.includes("capped-event");
     const said = input.includes("capped-credits-out") ? ${JSON.stringify(CREDITS_OUT)}
+      : input.includes("capped-text-api") ? ${JSON.stringify(API_USAGE_CAP)}
       : input.includes("capped-text-member") ? ${JSON.stringify(MEMBER_SPEND_CAP)}
       : input.includes("capped-text-admin") ? ${JSON.stringify(ADMIN_SPEND_CAP)}
       : input.includes("capped-text-own") ? ${JSON.stringify(OWN_SPEND_CAP)}
@@ -544,6 +548,29 @@ function execute(thread, params, reply) {
       }
     }
     if (current.includes("usage-wait")) return;
+    if (current.includes("followed-limit")) {
+      const to = current.includes("unlisted") ? "gpt-6-unlisted" : ${JSON.stringify(OTHER_CODEX_MODEL)};
+      notify("openbot/model-followed", { from: params.model, to });
+      const refuse = () => {
+        if (!current.includes("at-once") && !fs.existsSync(${JSON.stringify(heldTurnFile)})) return setTimeout(refuse, 25);
+        notify("error", { turnId, willRetry: false, causeCode: "usage_limit", error: { message: "The free model is out of requests for today." } });
+        finish("failed");
+      };
+      return refuse();
+    }
+    if (current.includes("own-turn-limit")) {
+      item({ type: "agentMessage", id: randomUUID(), phase: "final_answer", text: "Done." });
+      finish("completed");
+      const own = { id: randomUUID() };
+      notify("turn/started", { turn: own, unprompted: true });
+      const refuse = () => {
+        if (!fs.existsSync(${JSON.stringify(heldTurnFile)})) return setTimeout(refuse, 25);
+        const error = { message: "The free model is out of requests for today." };
+        notify("error", { turnId: own.id, willRetry: false, causeCode: "usage_limit", error });
+        notify("turn/completed", { turn: { ...own, status: "failed", error } });
+      };
+      return refuse();
+    }
     const namedFailure = /named-failure-(\\d+)/.exec(current);
     if (namedFailure) {
       const message = ${JSON.stringify(NAMED_FAILURES.map(([failure]) => failure))}[Number(namedFailure[1])];
@@ -603,7 +630,7 @@ const responses = new Map([
   ["config/batchWrite", {}],
   ["thread/unsubscribe", { status: "Unsubscribed" }],
   ["plugin/list", { marketplaces: [] }],
-  ["model/list", { data: [{ displayName: "Codex", model: ${JSON.stringify(CODEX_MODEL)} }] }]
+  ["model/list", { data: [{ displayName: "Codex", model: ${JSON.stringify(CODEX_MODEL)} }, { displayName: "Codex 2", model: ${JSON.stringify(OTHER_CODEX_MODEL)} }] }]
 ]);
 
 function receive(request) {
@@ -927,6 +954,7 @@ await installFakeAgent(geminiExecutable, "antigravity-expired-token", {
   FAKE_LOG: geminiLog,
   FAKE_NEW_PROCESS_REFUSED: geminiRefused,
   FAKE_PROMPT_FAILS: geminiFails,
+  FAKE_ACCOUNT_DISABLED: geminiDisabled,
   FAKE_CLOCK_OFFSET: clockOffsetFile,
 });
 await installFakeAgent(customExecutable, "custom-acp", {
@@ -1022,7 +1050,10 @@ function startService(
       if (provider === "grok")
         return requireProviderDriver("grok").createClient(cli, GROK_REQUEST_TIMEOUT_MS, NO_PROVIDER_CREDENTIALS);
       if (provider === "antigravity")
-        return requireProviderDriver("antigravity").createClient(cli, 30_000, NO_PROVIDER_CREDENTIALS);
+        return requireProviderDriver("antigravity").createClient(cli, 30_000, {
+          ...NO_PROVIDER_CREDENTIALS,
+          ...(accountEnvironment ? { accountEnvironment } : {}),
+        });
       if (provider === "acp") return requireProviderDriver("acp").createClient(cli, 30_000, customAgentCredentials);
       if (provider === "muse" && museStarted) {
         museSideClients++;
@@ -2376,6 +2407,97 @@ try {
     return { shown };
   });
 
+  await check("leaving a model at a usage limit clears the failed mark, another failure keeps it", async () => {
+    await restart();
+    const failedTurn = (agentId: string) =>
+      service.getRuntimeSnapshot().failedTurns.find((turn) => turn.agentId === agentId)?.turnId;
+    const marks = [];
+    for (const [provider, text, clears] of [
+      ["codex", "usage-spent case:left-limit", true],
+      ["codex", "plain-stall", false],
+      ["claude", "capped-text-api", true],
+      ["claude", "capped-text-member", true],
+      ["claude", "capped-credits-out", true],
+    ] as const) {
+      const { id } = await (provider === "codex" ? createCodex(`Leaves after ${text}`) : create("Leaver"));
+      await waitFor("the greeting to end", () =>
+        service.listQueue(id).deliveries.every((delivery) => delivery.status === "completed"),
+      );
+      const outcome = await send(id, text);
+      assert.equal(outcome.status, "failed", "The message fails.");
+      const turnId = await waitFor("the failed mark", () => failedTurn(id));
+      await runCauseEffect(service.updateAgent({ agentId: id, reasoningEffort: "high" }));
+      assert.equal(failedTurn(id), turnId, "A change that keeps the model keeps the mark.");
+      const next =
+        provider === "codex"
+          ? ({ provider: "claude", model: PRIMARY } as const)
+          : ({ provider: "codex", model: CODEX_MODEL } as const);
+      await runCauseEffect(service.updateAgent({ agentId: id, ...next }));
+      assert.equal(agentOf(id).provider, next.provider, "The switch takes effect at once.");
+      const left = failedTurn(id);
+      assert.equal(left, clears ? undefined : turnId, `The mark after "${text}" and a switch.`);
+      marks.push({ text, turnId, left: left ?? null });
+      await runCauseEffect(service.deleteAgent(id));
+    }
+    return { marks };
+  });
+
+  await check("a switch during a turn that the provider started leaves no failed mark", async () => {
+    await restart();
+    await rm(heldTurnFile, { force: true });
+    const agent = await createCodex("Reporter");
+    const since = events.length;
+    const outcome = await send(agent.id, "own-turn-limit");
+    assert.equal(outcome.status, "completed", "The request before the provider's own turn completes.");
+    const completed = () =>
+      events.slice(since).filter((event) => event.type === "turn-completed" && event.agentId === agent.id);
+    await waitFor("the provider's own turn to start", () => {
+      const { activeTurns } = service.getRuntimeSnapshot();
+      return completed().length === 1 && activeTurns.some((turn) => turn.agentId === agent.id);
+    });
+    await runCauseEffect(service.updateAgent({ agentId: agent.id, model: OTHER_CODEX_MODEL }));
+    assert.equal(agentOf(agent.id).model, OTHER_CODEX_MODEL, "The switch takes effect during the turn.");
+    writeFileSync(heldTurnFile, "release");
+    const ended = await waitFor("the provider's own turn to end", () => completed()[1]);
+    assert.ok(ended.type === "turn-completed" && ended.status === "failed", "The turn fails at the limit.");
+    const last = await waitFor("a snapshot after the turn", () =>
+      events.slice(events.indexOf(ended)).findLast((event) => event.type === "runtime-snapshot"),
+    );
+    assert.ok(
+      last.type === "runtime-snapshot" && !last.snapshot.failedTurns.some((turn) => turn.agentId === agent.id),
+      "The snapshot after the turn has no failed mark for the agent.",
+    );
+    await runCauseEffect(service.deleteAgent(agent.id));
+    return { status: ended.status };
+  });
+
+  await check("a limit on the model that the provider chose keeps the failed mark", async () => {
+    await restart();
+    const failedTurn = (agentId: string) =>
+      service.getRuntimeSnapshot().failedTurns.find((turn) => turn.agentId === agentId);
+    const ended = [];
+    for (const [text, model] of [
+      ["followed-limit", OTHER_CODEX_MODEL],
+      ["followed-limit at-once", OTHER_CODEX_MODEL],
+      ["followed-limit unlisted at-once", CODEX_MODEL],
+    ] as const) {
+      await rm(heldTurnFile, { force: true });
+      const { id } = await createCodex("Follower");
+      const deliveryId = await submit(id, text);
+      if (!text.includes("at-once"))
+        await waitFor("the agent to follow its provider", () => agentOf(id).model === OTHER_CODEX_MODEL);
+      writeFileSync(heldTurnFile, "release");
+      await waitFor("the message to fail", () => mailbox.getDelivery(deliveryId)?.delivery.status === "failed");
+      await waitFor("the model after the turn", () => agentOf(id).model === model);
+      assert.ok(failedTurn(id), `Nobody moved the agent off the limited model, so the mark stays after "${text}".`);
+      await runCauseEffect(service.updateAgent({ agentId: id, provider: "claude", model: PRIMARY }));
+      assert.equal(failedTurn(id), undefined, "Leaving the limited model clears the mark.");
+      ended.push({ text, model });
+      await runCauseEffect(service.deleteAgent(id));
+    }
+    return { ended };
+  });
+
   await check("without a backup, partial work waits and continues when the limit ends", async () => {
     await restart();
     const agent = await createCodex("No fallback", { automatic: true, order: [] });
@@ -3642,6 +3764,220 @@ try {
     const waits = { status: "queued", held: true, provider: "grok", errors: 0 };
     assert.deepEqual(outcomes, [waits, waits, { status: "failed", held: false, provider: "grok", errors: 1 }]);
     return outcomes;
+  });
+
+  await check("a Google account that Google disabled is passed over until the user selects it again", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-gemini-accounts-v1.json"),
+      join(root, "provider-accounts-gemini"),
+    );
+    await runCauseEffect(accounts.load());
+    const second = await runCauseEffect(accounts.create("antigravity"));
+    assert.ok(second, "The second Google account exists.");
+    await restart(accounts);
+    await waitFor("the second Google account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "antigravity")
+        ?.accounts?.some((candidate) => candidate.id === second.id && candidate.state === "connected"),
+    );
+    const appeal = "https://antigravity.google.com/appeal";
+    const notice =
+      "This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.";
+    const shown = sourceText("error.provider.geminiAccountDisabled", { link: appeal });
+    const geminiPrompts = () =>
+      readJsonLines<{ method: string; addedAccount?: boolean }>(geminiLog).filter(
+        ({ method }) => method === "session/prompt",
+      );
+    const onGemini = async (name: string, backupModels: AgentBackupModels) => {
+      const { id } = await createCodex(name);
+      await runCauseEffect(
+        service.updateAgent({ agentId: id, provider: "antigravity", model: GEMINI_MODEL, backupModels }),
+      );
+      return id;
+    };
+    const attempt = async (agentId: string, text: string) => {
+      const since = events.length;
+      const before = geminiPrompts().length;
+      const { status } = await send(agentId, text);
+      return {
+        status,
+        errors: errorsFor(agentId, since).map((event) => (event.type === "error" ? event.message : "")),
+        geminiRuns: geminiPrompts()
+          .slice(before)
+          .map(({ addedAccount }) => (addedAccount ? "second" : "disabled")),
+      };
+    };
+    try {
+      const forms = [
+        `\n\u26a0 ${notice}\n\nSubmit Appeal: ${appeal}\n`,
+        `${notice}\n\nSubmit Appeal: ${appeal}`,
+        `\n\u26a0 PERMISSION_DENIED (code 403): ${notice}\n`,
+        `\n\u26a0 Agent execution error: agent executor error: Error 403, Message: ${notice}, Status: PERMISSION_DENIED, Details: []`,
+        `rpc:PERMISSION_DENIED (code 403): ${notice}`,
+      ];
+      const alone = await onGemini("Gemini alone", { automatic: true, order: [] });
+      const follower = await onGemini("Gemini follower", automaticBackups);
+      for (const form of forms) {
+        writeFileSync(geminiDisabled, form);
+        assert.deepEqual(
+          await attempt(alone, "hello"),
+          { status: "failed", errors: [shown], geminiRuns: ["disabled"] },
+          `With no backup, the chat says that Google disabled the account: ${form}`,
+        );
+      }
+
+      const moved = await onGemini("Gemini to Claude", {
+        automatic: true,
+        order: [
+          { provider: "antigravity", model: "gemini-3-pro" },
+          { provider: "claude", model: BACKUP },
+        ],
+      });
+      assert.deepEqual(
+        await attempt(moved, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled"] },
+        "No other model of the disabled account runs, and the next provider answers.",
+      );
+      assert.equal(agentOf(moved).model, BACKUP, "The agent is on the backup of the other provider.");
+      assert.equal(agentOf(moved).usageLimitReturn ?? null, null, "The agent does not go back by itself.");
+      assert.deepEqual(
+        await markers(moved, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+        [
+          sourceText("status.agent.modelSwitchedForDisabledAccount", {
+            model: `Claude · ${modelName(BACKUP)}`,
+            link: appeal,
+          }),
+        ],
+        "The note says why the agent switched.",
+      );
+      assert.deepEqual(
+        await attempt(follower, "hello"),
+        { status: "completed", errors: [], geminiRuns: [] },
+        "Another agent on the disabled account moves before it sends the message to Google.",
+      );
+      assert.deepEqual(
+        await markers(follower, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+        [
+          sourceText("status.agent.modelSwitchedForDisabledAccount", {
+            model: `Claude · ${modelName(PRIMARY)}`,
+            link: appeal,
+          }),
+        ],
+        "The other agent gets the same note.",
+      );
+
+      const listed = await onGemini("Gemini to second account", {
+        automatic: true,
+        order: [
+          { provider: "antigravity", model: "gemini-3-pro" },
+          { provider: "antigravity", model: GEMINI_MODEL, providerAccountId: second.id },
+        ],
+      });
+      assert.deepEqual(
+        await attempt(listed, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled", "second"] },
+        "The second Google account answers when the user put it in the list.",
+      );
+
+      const member = await createCodex("Gemini channel member");
+      const author = { id: "local", name: "Alex" };
+      const channelId = randomUUID();
+      const operation = () => ({ channelId, operationId: randomUUID() });
+      const members = [{ agentId: alone }, { agentId: member.id }];
+      const draft = { name: "Disabled lead", title: "", instructions: "Answer.", leadAgentId: alone, members };
+      await runCauseEffect(service.channels.command({ ...operation(), type: "save", draft }, author));
+      const target = { recipientAgentId: null, replyToMessageId: null, attachmentDraftIds: [] };
+      await runCauseEffect(
+        service.channels.command({ ...operation(), type: "send", text: "Prepare the notes.", ...target }, author),
+      );
+      const routed = await waitFor("the routing of the disabled lead to end", () =>
+        service.channels.store.tasks(channelId).find((task) => ["completed", "failed", "paused"].includes(task.state)),
+      );
+      assert.equal(
+        routed.error,
+        sourceText("error.backend.channelLeadNotPermitted"),
+        "The channel does not ask the user to sign in again.",
+      );
+
+      for (const reply of [notice, `${notice} That is the text that Google showed in the browser.`]) {
+        writeFileSync(geminiDisabled, reply);
+        assert.deepEqual(
+          await attempt(alone, "hello"),
+          { status: "completed", errors: [], geminiRuns: ["disabled"] },
+          `A reply that quotes the notice is a reply: ${reply}`,
+        );
+      }
+
+      await rm(geminiDisabled);
+      await runCauseEffect(service.updateAgent({ agentId: moved, provider: "antigravity", model: GEMINI_MODEL }));
+      assert.deepEqual(
+        await attempt(moved, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled"] },
+        "The account works again after the user selects it.",
+      );
+
+      const returning = await onGemini("Gemini with a saved return", {
+        automatic: true,
+        order: [
+          { provider: "antigravity", model: "gemini-3-pro" },
+          { provider: "claude", model: BACKUP },
+        ],
+      });
+      const formAppeal = "https://forms.gle/appeal-form";
+      writeFileSync(
+        geminiDisabled,
+        JSON.stringify({
+          [GEMINI_MODEL]:
+            "\n\u26a0 Usage Limit Reached\n\nYou have reached your current quota for this period. Your limit will reset in 6 days, 22 hours.",
+          "gemini-3-pro": `\n\u26a0 ${notice}\n\nSubmit Appeal: ${formAppeal}\n`,
+        }),
+      );
+      assert.deepEqual(
+        await attempt(returning, "hello"),
+        { status: "completed", errors: [], geminiRuns: ["disabled", "disabled"] },
+        "A usage limit and then the disabled account pass the message to the next provider.",
+      );
+      assert.equal(agentOf(returning).model, BACKUP, "The agent is on the backup of the other provider.");
+      assert.equal(
+        agentOf(returning).usageLimitReturn ?? null,
+        null,
+        "The saved return to the disabled account is dropped, so a restart does not bring the agent back.",
+      );
+      assert.deepEqual(
+        await markers(returning, MODEL_SWITCH_ITEM_TYPES["provider-error"]),
+        [
+          sourceText("status.agent.modelSwitchedForDisabledAccount", {
+            model: `Claude · ${modelName(BACKUP)}`,
+            link: formAppeal,
+          }),
+        ],
+        "The note keeps the appeal link that Google gave.",
+      );
+
+      await rm(geminiDisabled);
+      await runCauseEffect(service.updateAgent({ agentId: returning, provider: "antigravity", model: GEMINI_MODEL }));
+      assert.equal((await attempt(returning, "hello")).status, "completed", "The account works again.");
+      writeFileSync(
+        geminiDisabled,
+        "\n\u26a0 Agent execution error: agent executor error: Error 403, Message: You do not have a valid license of this product., Status: PERMISSION_DENIED, Details: []",
+      );
+      assert.equal((await attempt(returning, "hello")).status, "completed", "A license refusal moves the message.");
+      await runCauseEffect(service.updateAgent({ agentId: returning, provider: "antigravity", model: GEMINI_MODEL }));
+      writeFileSync(geminiDisabled, "\n\u26a0 Verification Required\n\nVerify your account to continue.");
+      assert.equal((await attempt(returning, "hello")).status, "completed", "A verification moves the message.");
+      assert.equal(
+        (await markers(returning, MODEL_SWITCH_ITEM_TYPES["provider-error"])).filter((note) =>
+          note.includes("disabled"),
+        ).length,
+        1,
+        "A license refusal and then a verification do not say that Google disabled the account.",
+      );
+      return { forms: forms.length };
+    } finally {
+      await rm(geminiDisabled, { force: true });
+      await restart();
+    }
   });
 
   await check("a Grok usage limit moves the message to the automatic backup", async () => {

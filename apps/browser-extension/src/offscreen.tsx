@@ -59,6 +59,7 @@ interface Target {
   saved: string | null;
   host: RemoteTeamHost;
   hostId: string;
+  userId: string;
   connection: HostConnection;
   capabilities: string[];
   link: ClientBrowserLink;
@@ -94,7 +95,12 @@ const reconnects = createReconnectLoop({
     if (!sameCapabilities(granted, current.capabilities)) {
       current.link.dispose();
       current.capabilities = granted;
-      current.link = createClientBrowserLink({ request: current.connection.request, capabilities: granted });
+      current.link = createClientBrowserLink({
+        request: current.connection.request,
+        hostId: current.hostId,
+        userId: current.userId,
+        capabilities: granted,
+      });
     }
     connected();
   },
@@ -175,8 +181,10 @@ async function currentTarget(maxWaitMs = OFFSCREEN_TARGET_RETRY_MAX_MS): Promise
     const host = hosts.find((entry) => entry.hostId === saved) ?? hosts[0];
     if (!host) throw new Error(currentText().t("extension.connection.noServers"));
     const capabilities = await connection.connect(host);
-    const link = createClientBrowserLink({ request: connection.request, capabilities });
-    target = { saved, host, hostId: host.hostId, connection, capabilities, link };
+    const { hostId } = host;
+    const userId = session.user.id;
+    const link = createClientBrowserLink({ request: connection.request, hostId, userId, capabilities });
+    target = { saved, host, hostId, userId, connection, capabilities, link };
     failed = null;
     return target;
   } catch (error) {

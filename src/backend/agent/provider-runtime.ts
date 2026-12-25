@@ -218,6 +218,7 @@ const PROVIDER_IDLE_CHECK_MS = 60_000;
 export interface ProviderIdleRelease {
   afterMs: number;
   checkMs: number;
+  unassignedAfterMs?: number;
 }
 
 function assignedProviderIdleReleaseMs(provider: AgentProvider, idleRelease: ProviderIdleRelease | null): number {
@@ -436,6 +437,8 @@ interface RefusedCredential extends CredentialRefusal {
   readonly account: AccountReadResult["account"] | undefined;
 }
 
+const PLAN_ACCOUNT_TYPES = { claude: "claude", codex: "chatgpt" } as const;
+
 export interface ProviderHooks {
   bindClient(client: AgentClient): void;
   onProvidersReady(): Effect.Effect<void, ProviderOperationFailed>;
@@ -465,7 +468,7 @@ export interface ProviderHooks {
   onAccountModelsListed?(provider: AgentProvider, accountId: string): Effect.Effect<void>;
   onAccountSignedIn?(provider: AgentProvider, accountId: string): Effect.Effect<void>;
   onAccountsChanged?(): void;
-  poolSignInText?(agent: AgentSummary): string | null;
+  signedOutText?(agent: AgentSummary): string | null;
   onProvidersUnready?(): void;
   captureConfigRevision(): number;
   endpointsPending?(harness: CustomProviderHarness): boolean;
@@ -568,6 +571,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #releasedUsage = new PacedUsageReads();
   readonly #customAgentUsage = new Map<string, { prompt: string; text: string | null; readAt: number }>();
   readonly #customAgentUsageLock = Semaphore.makeUnsafe(1);
+  #readingCustomAgentUsage = false;
   #idleCheck: NodeJS.Timeout | null = null;
   readonly #signInFiles = new Map<AgentProvider, { paths: readonly string[]; seen: string }>();
   #signInCheck: NodeJS.Timeout | null = null;
@@ -1170,8 +1174,9 @@ export class ProviderRuntime implements ProviderPort {
       }
       const limit = assigned
         ? assignedProviderIdleReleaseMs(provider, this.#idleRelease)
-        : PROVIDER_UNASSIGNED_RELEASE_MS;
+        : this.#unassignedProviderIdleReleaseMs();
       if (now - lastUsed < limit) continue;
+      if (provider === "acp" && this.#readingCustomAgentUsage) continue;
       logger.info("Stopped an idle provider CLI.", { provider });
       yield* this.#releaseClient(provider, client, true);
     }
@@ -1188,6 +1193,10 @@ export class ProviderRuntime implements ProviderPort {
     }
   }, Effect.uninterruptible);
 
+  #unassignedProviderIdleReleaseMs(): number {
+    return this.#idleRelease?.unassignedAfterMs ?? PROVIDER_UNASSIGNED_RELEASE_MS;
+  }
+
   #unusedSinceLaunch(provider: AgentProvider): number | undefined {
     if (this.#launchStartsPending || this.#catalogRefreshes > 0 || this.#relisting.has(provider)) return undefined;
     const someProviderAssigned = BUILT_IN_PROVIDER_DRIVERS.some((driver) => this.#hooks.isProviderAssigned(driver.id));
@@ -1195,7 +1204,7 @@ export class ProviderRuntime implements ProviderPort {
   }
 
   #releaseUnusedAfterLaunch(): Effect.Effect<void> {
-    return Effect.sleep(PROVIDER_UNASSIGNED_RELEASE_MS).pipe(
+    return Effect.sleep(this.#unassignedProviderIdleReleaseMs()).pipe(
       Effect.andThen(Effect.exit(this.#releaseIdleProviders())),
       Effect.asVoid,
     );
@@ -1808,6 +1817,7 @@ export class ProviderRuntime implements ProviderPort {
     const client = this.#clients.get("acp");
     const readUsageText = client?.readUsageText?.bind(client);
     if (!readUsageText) return kept();
+    this.#readingCustomAgentUsage = true;
     yield* Effect.forEach(
       agents,
       ({ id, prompt }) =>
@@ -1835,6 +1845,12 @@ export class ProviderRuntime implements ProviderPort {
           ),
         ),
       { concurrency: "unbounded", discard: true },
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          this.#readingCustomAgentUsage = false;
+        }),
+      ),
     );
     return kept();
   });
@@ -2638,6 +2654,11 @@ export class ProviderRuntime implements ProviderPort {
     };
   }
 
+  poolsAccount(provider: AgentProvider, accountId: string | undefined): boolean {
+    if (!this.#providerAccounts?.pool(provider)) return false;
+    return !accountId || !this.#providerAccounts.planless(provider, accountId);
+  }
+
   remainingForBackground(provider: AgentProvider, accountId: string | undefined, model: string): number | null {
     if (!accountUsageCoversModel(provider, model)) return null;
     const account = this.#providerAccounts?.account(provider, accountId);
@@ -2724,6 +2745,13 @@ export class ProviderRuntime implements ProviderPort {
     if ((this.#poolInUse.get(provider) ?? null) === accountId) return;
     this.#poolInUse.set(provider, accountId);
     this.#setStatus({});
+  }
+
+  readyPlanAccounts(provider: AgentProvider): string[] {
+    return [
+      ...(this.#ownSignInIsPlan(provider) ? [DEFAULT_PROVIDER_ACCOUNT_ID] : []),
+      ...(this.#providerAccounts?.planAccounts(provider) ?? []),
+    ].filter((accountId) => this.accountReady(provider, accountId) && !this.accountRemoving(provider, accountId));
   }
 
   accountRemoving(provider: AgentProvider, accountId: string): boolean {
@@ -2827,6 +2855,12 @@ export class ProviderRuntime implements ProviderPort {
 
   hasProviderKey(provider: AgentProvider): boolean {
     return this.#credentials.apiKey(provider) !== null;
+  }
+
+  #ownSignInIsPlan(provider: AgentProvider): boolean {
+    if (provider === "claude" || provider === "codex")
+      return this.#accounts.get(provider)?.type === PLAN_ACCOUNT_TYPES[provider];
+    return !this.hasProviderKey(provider);
   }
 
   ownSignInUsesKey(provider: AgentProvider): boolean {
@@ -3694,7 +3728,7 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#ownSignedOut.has(provider) && this.#usesOwnSignIn(agent))
       return yield* new ProviderOperationFailed({
         cause: new ProviderSignInError({
-          message: this.#hooks.poolSignInText?.(agent) ?? this.#ownSignedOutMessage(provider),
+          message: this.#hooks.signedOutText?.(agent) ?? this.#ownSignedOutMessage(provider),
         }),
       });
     for (;;) {

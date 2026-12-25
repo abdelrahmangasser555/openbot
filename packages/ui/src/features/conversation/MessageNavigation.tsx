@@ -14,6 +14,23 @@ export function scrollToLatestMessage(scrollElement: HTMLElement): void {
   });
 }
 
+export interface FollowedChat {
+  element: HTMLElement | undefined;
+  followsLatest: boolean;
+  leaveLatest: () => void;
+}
+
+export function revealInChat(target: HTMLElement, chat: FollowedChat): void {
+  const { element } = chat;
+  if (!element) return;
+  const view = element.getBoundingClientRect();
+  const { top, bottom } = target.getBoundingClientRect();
+  const stillToFollow = chat.followsLatest ? element.scrollHeight - element.clientHeight - element.scrollTop : 0;
+  if (top - stillToFollow >= view.top && bottom - stillToFollow <= view.bottom) return;
+  chat.leaveLatest();
+  target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+}
+
 export function ScrollToLatestButton(props: { onClick: () => void; newMessageCount?: number; onDismiss?: () => void }) {
   const { t } = useText();
   const count = () => props.newMessageCount ?? 0;

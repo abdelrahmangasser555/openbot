@@ -86,6 +86,7 @@ import type { ImageCopies } from "@openbot/ui/features/conversation/ImageLightbo
 import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import {
   preferredMessageScrollBehavior,
+  revealInChat,
   ScrollToLatestButton,
 } from "@openbot/ui/features/conversation/MessageNavigation";
 import {
@@ -677,6 +678,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     row.addEventListener("animationend", end);
     return true;
   }
+  const revealSteps = (steps: HTMLElement) =>
+    revealInChat(steps, {
+      element: scroller,
+      followsLatest: atEnd,
+      leaveLatest: () => {
+        atEnd = false;
+      },
+    });
   let focusedNonce: number | undefined;
   createEffect(
     () => ({
@@ -1212,6 +1221,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                     <AgentStepsDisclosure
                       steps={steps()}
                       defaultOpen={props.stepsOpenByDefault ?? false}
+                      onReveal={revealSteps}
                       trace={message().kind === "thinking" ? undefined : props.traceAbove?.(message().id)}
                       facts={props.factsAbove?.(message().id)}
                     />
@@ -1367,6 +1377,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                                 steps={props.stepsAbove?.(message().id) ?? []}
                                 control={stepsControl}
                                 list={props.stepsAbove?.(message().id) !== undefined}
+                                onReveal={revealSteps}
                                 trace={props.traceAbove?.(message().id)}
                               />
                             </Show>
