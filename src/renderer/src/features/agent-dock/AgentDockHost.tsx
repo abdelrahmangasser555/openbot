@@ -870,7 +870,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       await ask.onSend(option, remember && ask.rememberable);
     },
     waitForReset(agentId: string): void {
-      usageLimitAsk(agentId)?.onWait();
+      void usageLimitAsk(agentId)?.onWait();
     },
     failBackupSend(agentId: string, error: unknown): void {
       if (!disposed) appendUiError(agentId, error, t("chat.usageLimit.failed"), serverId);
