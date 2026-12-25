@@ -1400,6 +1400,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                                 list={props.stepsAbove?.(message().id) !== undefined}
                                 onReveal={revealSteps}
                                 trace={props.traceAbove?.(message().id)}
+                                facts={props.channel ? undefined : props.factsAbove?.(message().id)}
                               />
                             </Show>
                           }

@@ -116,6 +116,11 @@ export function useDuration() {
   };
 }
 
+export function useTurnDuration() {
+  const duration = useDuration();
+  return (ms: number) => duration(Math.round(ms / 1_000) * 1_000);
+}
+
 export function StepGlyph(props: { kind: ConversationSubagentStepKind; class: string }): JSX.Element {
   return (
     <Switch>

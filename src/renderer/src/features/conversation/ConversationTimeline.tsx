@@ -2034,6 +2034,7 @@ export function ConversationTimeline() {
                                   list={!channel && turnSteps.stepsAbove(message()?.id) !== undefined}
                                   onReveal={revealSteps}
                                   trace={stepsTrace()}
+                                  facts={turnSteps.factsAbove(message()?.id)}
                                 />
                               </Show>
                             }

@@ -80,7 +80,7 @@ import { emptyEndedAnswerLabel } from "./new-message-tally";
 import { bindParagraphSelection, messageParagraphRange } from "./paragraph-selection";
 import { ReplyQuote } from "./ReplyQuote";
 import { ResultWave } from "./ResultWave";
-import { useDuration } from "./RunGroup";
+import { useTurnDuration } from "./RunGroup";
 import { type MediaStep, mediaTransition } from "./result-waves";
 import { nextStreamingReveal, type StreamingRevealChunk, StreamingRevealContext } from "./streamingReveal";
 import { VideoGeneration } from "./VideoGeneration";
@@ -1093,11 +1093,11 @@ export interface MessageStepsMenu {
 
 export function MessageStepsMenuItems(props: { steps: MessageStepsMenu }) {
   const { t } = useText();
-  const duration = useDuration();
+  const turnTime = useTurnDuration();
   const facts = () => {
     const facts = props.steps.facts;
     if (!facts) return undefined;
-    const time = duration(Math.round(facts.durationMs / 1_000) * 1_000);
+    const time = turnTime(facts.durationMs);
     return facts.failed > 0 ? `${t("chat.steps.failed", { count: facts.failed })} · ${time}` : time;
   };
   return (
