@@ -1530,6 +1530,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "{agents} non potranno funzionare finché non accedi di nuovo.",
   "mobile.server.providers.sectionRuntime": "Runtime",
   "mobile.server.providers.updateTo": "Aggiorna a {version}",
+  "mobile.server.providers.useDownloadedVersion": "Usa quella di OpenBot ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · installata da te",
   "mobile.server.providers.versionDownloaded": "{version} · scaricata da OpenBot",
   "mobile.server.providers.keyFree": "Gratuito",

@@ -133,6 +133,7 @@ export type ProviderRuntimePhase = "not-downloaded" | "downloading" | "finishing
 
 export interface ProviderRuntimeStatus {
   availableVersion?: string | null;
+  keepsInstalledCli?: boolean;
   phase: ProviderRuntimePhase;
   progress: number | null;
   message: string | null;

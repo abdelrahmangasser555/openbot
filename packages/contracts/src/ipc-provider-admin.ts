@@ -38,7 +38,7 @@ import {
   type UnreadableCustomProvider,
 } from "./ipc-custom-providers";
 import { decodeMcpSignInRelayPage } from "./ipc-mcp-servers";
-import { isDynamicRecord, isHttpsUrl, isNumber, isOneOf, isString } from "./runtime-values";
+import { isBoolean, isDynamicRecord, isHttpsUrl, isNumber, isOneOf, isString } from "./runtime-values";
 import { PROVIDER_ACCOUNTS_MESSAGE_LIMIT } from "./team-protocol/provider-accounts-v1";
 import { PROVIDER_HOST_SIGN_IN_ERROR_LIMIT } from "./team-protocol/provider-host-sign-in-v1";
 
@@ -218,7 +218,8 @@ function decodeProviderRuntimeStatus(value: unknown): ProviderRuntimeStatus {
     (value.progress !== null && !isNumber(value.progress)) ||
     (value.message !== null && !isString(value.message)) ||
     (value.version !== null && !isString(value.version)) ||
-    (value.availableVersion !== undefined && value.availableVersion !== null && !isString(value.availableVersion))
+    (value.availableVersion !== undefined && value.availableVersion !== null && !isString(value.availableVersion)) ||
+    (value.keepsInstalledCli !== undefined && !isBoolean(value.keepsInstalledCli))
   ) {
     throw new Error("Invalid provider runtime.");
   }
@@ -228,6 +229,7 @@ function decodeProviderRuntimeStatus(value: unknown): ProviderRuntimeStatus {
     message: value.message,
     version: value.version,
     availableVersion: value.availableVersion ?? null,
+    ...(value.keepsInstalledCli ? { keepsInstalledCli: true } : {}),
   };
 }
 

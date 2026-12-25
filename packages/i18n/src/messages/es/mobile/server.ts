@@ -1529,6 +1529,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "{agents} no podrán funcionar hasta que vuelvas a iniciar sesión.",
   "mobile.server.providers.sectionRuntime": "Entorno de ejecución",
   "mobile.server.providers.updateTo": "Actualizar a {version}",
+  "mobile.server.providers.useDownloadedVersion": "Usar la de OpenBot ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · instalada por ti",
   "mobile.server.providers.versionDownloaded": "{version} · descargada por OpenBot",
   "mobile.server.providers.keyFree": "Gratis",

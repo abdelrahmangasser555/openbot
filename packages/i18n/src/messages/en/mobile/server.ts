@@ -1740,6 +1740,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.disconnectBlocked": "{agents} cannot run until you sign in again.",
   "mobile.server.providers.sectionRuntime": "Runtime",
   "mobile.server.providers.updateTo": "Update to {version}",
+  "mobile.server.providers.useDownloadedVersion": "Use OpenBot's version ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · installed by you",
   "mobile.server.providers.versionDownloaded": "{version} · downloaded by OpenBot",
   "mobile.server.providers.keyFree": "Free",

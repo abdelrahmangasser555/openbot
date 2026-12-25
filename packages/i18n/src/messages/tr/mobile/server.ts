@@ -1501,6 +1501,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "Yeniden oturum açana kadar {agents} çalışamaz.",
   "mobile.server.providers.sectionRuntime": "Çalışma ortamı",
   "mobile.server.providers.updateTo": "{version} sürümüne güncelle",
+  "mobile.server.providers.useDownloadedVersion": "OpenBot sürümünü kullan ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · senin yüklediğin",
   "mobile.server.providers.versionDownloaded": "{version} · OpenBot tarafından indirildi",
   "mobile.server.providers.keyFree": "Ücretsiz",

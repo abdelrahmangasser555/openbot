@@ -1842,6 +1842,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "لا يمكن تشغيل {agents} حتى تسجّل الدخول مرة أخرى.",
   "mobile.server.providers.sectionRuntime": "بيئة التشغيل",
   "mobile.server.providers.updateTo": "التحديث إلى {version}",
+  "mobile.server.providers.useDownloadedVersion": "استخدم إصدار OpenBot ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · ثبّته أنت",
   "mobile.server.providers.versionDownloaded": "{version} · نزّله OpenBot",
   "mobile.server.providers.keyFree": "مجاني",

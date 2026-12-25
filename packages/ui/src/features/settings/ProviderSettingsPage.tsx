@@ -272,7 +272,8 @@ function updateOffered(option: ProviderPickerOption): boolean {
 function UpdateAllButton(props: ProviderSettingsPageProps) {
   const { t } = useText();
   const [starting, setStarting] = createSignal(false);
-  const updates = () => props.options.filter(updateOffered);
+  const updates = () =>
+    props.options.filter((option) => updateOffered(option) && !option.runtimeStatus?.keepsInstalledCli);
   const offered = () => Boolean(props.onUpdateProvider) && updates().length > 0;
   const updateAll = async () => {
     const update = props.onUpdateProvider;
@@ -1858,11 +1859,13 @@ function RuntimeSection(props: SectionProps) {
     const source = props.option.cliSource;
     return installed && source ? t(VERSION_SOURCE[source], { version: installed }) : installed;
   };
+  const replacesInstalledCli = () => row().updatable() && runtime()?.keepsInstalledCli === true;
   const otherCli = () => {
     const source = props.option.cliSource;
     const version = props.option.otherCliVersion;
     const provider = props.option.id;
     if (!source || !version || !props.onChooseInstalledCli || !isManagedRuntimeProvider(provider)) return null;
+    if (replacesInstalledCli()) return null;
     const current = runtime();
     if (storeAction() || props.option.restartPending || current?.phase !== "ready") return null;
     return { source, version: providerVersionLabel({ ...current, version }, { t }) ?? version, provider };
@@ -1932,7 +1935,13 @@ function RuntimeSection(props: SectionProps) {
                         disabled={props.disabled || row().connecting()}
                         onClick={() => void props.onUpdateProvider?.(props.option.id)}
                       >
-                        {row().updatable() ? t("provider.settings.update") : t("provider.action.checkForUpdates")}
+                        {t(
+                          replacesInstalledCli()
+                            ? "provider.settings.useDownloadedVersion"
+                            : row().updatable()
+                              ? "provider.settings.update"
+                              : "provider.action.checkForUpdates",
+                        )}
                       </Button>
                     </Show>
                   }

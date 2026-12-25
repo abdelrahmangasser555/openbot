@@ -76,7 +76,11 @@ export function ServerProvidersScreen() {
     );
   const connected = rows.filter((row) => row.status?.state === "available");
   const updates = rows.flatMap((row) =>
-    row.updatable && row.runtime && !row.status?.off && !isInstallerProvider(row.runtime.provider)
+    row.updatable &&
+    row.runtime &&
+    !row.runtime.keepsInstalledCli &&
+    !row.status?.off &&
+    !isInstallerProvider(row.runtime.provider)
       ? [row.runtime.provider]
       : [],
   );

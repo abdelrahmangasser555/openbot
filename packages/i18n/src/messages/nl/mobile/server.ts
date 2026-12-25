@@ -1485,6 +1485,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "{agents} kan niet draaien tot je opnieuw inlogt.",
   "mobile.server.providers.sectionRuntime": "Runtime",
   "mobile.server.providers.updateTo": "Bijwerken naar {version}",
+  "mobile.server.providers.useDownloadedVersion": "Versie van OpenBot gebruiken ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · door jou geïnstalleerd",
   "mobile.server.providers.versionDownloaded": "{version} · gedownload door OpenBot",
   "mobile.server.providers.keyFree": "Gratis",

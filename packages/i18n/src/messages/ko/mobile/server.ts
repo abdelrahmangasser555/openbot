@@ -1451,6 +1451,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "다시 로그인할 때까지 {agents}을(를) 실행할 수 없어요.",
   "mobile.server.providers.sectionRuntime": "런타임",
   "mobile.server.providers.updateTo": "{version}(으)로 업데이트",
+  "mobile.server.providers.useDownloadedVersion": "OpenBot 버전 사용 ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · 직접 설치함",
   "mobile.server.providers.versionDownloaded": "{version} · OpenBot이 다운로드함",
   "mobile.server.providers.keyFree": "무료",

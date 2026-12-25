@@ -1,5 +1,5 @@
 import type { ProviderRuntimeSnapshot, ProviderRuntimeStatus } from "@openbot/contracts/ipc";
-import { isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 
 export function decodeProviderRuntimeSnapshot(value: unknown): ProviderRuntimeSnapshot {
   if (
@@ -41,7 +41,8 @@ function decodeProviderRuntimeStatus(status: unknown): ProviderRuntimeStatus {
     (status.progress !== null && !isNumber(status.progress)) ||
     (status.message !== null && !isString(status.message)) ||
     (status.version !== null && !isString(status.version)) ||
-    (status.availableVersion !== undefined && status.availableVersion !== null && !isString(status.availableVersion))
+    (status.availableVersion !== undefined && status.availableVersion !== null && !isString(status.availableVersion)) ||
+    (status.keepsInstalledCli !== undefined && !isBoolean(status.keepsInstalledCli))
   ) {
     throw new Error("Invalid provider runtime response.");
   }
@@ -51,5 +52,6 @@ function decodeProviderRuntimeStatus(status: unknown): ProviderRuntimeStatus {
     message: status.message,
     version: status.version,
     availableVersion: status.availableVersion ?? null,
+    ...(status.keepsInstalledCli ? { keepsInstalledCli: true } : {}),
   };
 }

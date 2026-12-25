@@ -35,6 +35,7 @@ export interface AgentProviderStatus {
   cliSource?: "system" | "managed";
   cliIncomplete?: boolean;
   otherCliVersion?: string;
+  keepsInstalledCli?: boolean;
   restartPending?: boolean;
   endpointsPending?: boolean;
   endpointsWaitFor?: string[];
@@ -190,6 +191,7 @@ function isAgentProviderStatus(value: unknown): value is AgentProviderStatus {
     (value.cliSource === undefined || isBoundedString(value.cliSource, INPUT_LIMITS.identifier)) &&
     (value.cliIncomplete === undefined || typeof value.cliIncomplete === "boolean") &&
     (value.otherCliVersion === undefined || isBoundedString(value.otherCliVersion, 160)) &&
+    (value.keepsInstalledCli === undefined || typeof value.keepsInstalledCli === "boolean") &&
     (value.off === undefined || typeof value.off === "boolean") &&
     (value.restartPending === undefined || typeof value.restartPending === "boolean") &&
     (value.endpointsPending === undefined || typeof value.endpointsPending === "boolean") &&

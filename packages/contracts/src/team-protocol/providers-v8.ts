@@ -2,6 +2,7 @@ import { isString } from "../runtime-values";
 import {
   type AdminDecoder,
   adminRoute,
+  boolean,
   count,
   empty,
   fields,
@@ -46,7 +47,7 @@ const runtime = fields(
     message: nullable(string(1024)),
     version,
   },
-  { availableVersion: version },
+  { availableVersion: version, keepsInstalledCli: boolean },
 );
 const snapshot = fields({
   revision: count,

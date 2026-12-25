@@ -1126,7 +1126,13 @@ sets up its own environment, such as a `pi` script that picks `PI_CODING_AGENT_D
 status row therefore names the other CLI in `otherCliVersion`, and the Runtime section offers "Use
 installed version". `chooseInstalledCli` saves the choice in the `installed` list of
 `openbot-provider-use-v1.json`, and `chooseInstalledFirst` then runs the user's CLI also when the copy
-is newer. The row then offers "Use OpenBot's version", and an update clears the choice. The offer
+is newer. The row then offers "Use OpenBot's version", and an update clears the choice. While the
+chosen CLI works, the row sets `keepsInstalledCli`, and `setSystemVersion` copies it to the runtime
+status next to `availableVersion`. Joined clients get it as an optional field of `providers-v8`; the
+agent status that they read does not carry it. The update then has no notification, "Update all" on
+the desktop, the web client and the phone leaves the provider out, and the update button reads "Use
+OpenBot's version" (#39643). A CLI that is incomplete, too old, or that OpenBot stopped starting gets
+the usual offer, and so does each provider of a host that does not send the field. The offer
 compares the release with the newer of the two CLIs, so a copy that is already the newest offers no
 update. When the user's CLI goes away, main calls
 `providerUseChanged`, which stamps the copy again, or reads the store when a sibling collected it. OpenBot never runs the CLI's own updater, so no version it offers depends

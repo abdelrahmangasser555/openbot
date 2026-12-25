@@ -1754,6 +1754,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "{agents} tidak dapat berjalan hingga Anda masuk kembali.",
   "mobile.server.providers.sectionRuntime": "Runtime",
   "mobile.server.providers.updateTo": "Perbarui ke {version}",
+  "mobile.server.providers.useDownloadedVersion": "Gunakan versi dari OpenBot ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · Anda pasang",
   "mobile.server.providers.versionDownloaded": "{version} · diunduh oleh OpenBot",
   "mobile.server.providers.keyFree": "Gratis",

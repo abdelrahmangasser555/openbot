@@ -646,7 +646,12 @@ export function ServerProviderScreen() {
             >
               <Typography.Paragraph className={runtimeAction === "cancel" ? "text-danger-text" : "text-accent"}>
                 {runtimeAction === "update" && runtime.availableVersion
-                  ? t("mobile.server.providers.updateTo", { version: runtime.availableVersion })
+                  ? t(
+                      runtime.keepsInstalledCli
+                        ? "mobile.server.providers.useDownloadedVersion"
+                        : "mobile.server.providers.updateTo",
+                      { version: runtime.availableVersion },
+                    )
                   : t(
                       runtimeAction === "cancel"
                         ? "mobile.server.providers.cancelDownload"

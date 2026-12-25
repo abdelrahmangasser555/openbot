@@ -1529,6 +1529,7 @@ export const messages = {
     "{agents} ne pourront pas fonctionner tant que vous ne vous reconnectez pas.",
   "mobile.server.providers.sectionRuntime": "Environnement d’exécution",
   "mobile.server.providers.updateTo": "Mettre à jour vers {version}",
+  "mobile.server.providers.useDownloadedVersion": "Utiliser celle d'OpenBot ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · installée par vous",
   "mobile.server.providers.versionDownloaded": "{version} · téléchargée par OpenBot",
   "mobile.server.providers.keyFree": "Gratuit",

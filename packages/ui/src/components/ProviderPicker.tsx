@@ -761,7 +761,9 @@ export function ProviderPicker(props: ProviderPickerProps) {
                                 >
                                   <RefreshCw aria-hidden="true" />
                                   {updatable()
-                                    ? t("provider.action.updateTo", { version: option().availableVersion ?? "" })
+                                    ? runtimeStatus()?.keepsInstalledCli
+                                      ? t("provider.settings.useDownloadedVersion")
+                                      : t("provider.action.updateTo", { version: option().availableVersion ?? "" })
                                     : t("provider.action.checkForUpdates")}
                                 </DropdownMenu.Item>
                               </Show>

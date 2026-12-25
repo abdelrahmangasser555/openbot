@@ -16,6 +16,7 @@ const OFF: ManagedProviderId = "grok";
 
 interface Report {
   passed: boolean;
+  installedCliChoice?: { chosen: { keeps: boolean; offer: string | null }; notChosen: { keeps: boolean } };
   firstCheck?: {
     phases: Record<string, string[]>;
     offeredBeforeUpdate: boolean;
@@ -95,6 +96,14 @@ try {
   assert.equal(automatic.manager.getStatus().providers[MANAGED].version, OLD_VERSION);
   automatic.manager.setSystemVersion(SYSTEM, OLD_VERSION);
   assert.notEqual(offer(automatic.manager, MANAGED), null, "before the checks start, the update is offered");
+  const keeps = () => automatic.manager.getStatus().providers[SYSTEM].keepsInstalledCli ?? false;
+  automatic.manager.setSystemVersion(SYSTEM, OLD_VERSION, false, true);
+  const chosen = { keeps: keeps(), offer: offer(automatic.manager, SYSTEM) };
+  automatic.manager.setSystemVersion(SYSTEM, OLD_VERSION);
+  report.installedCliChoice = { chosen, notChosen: { keeps: keeps() } };
+  assert.equal(chosen.keeps, true, "a chosen installed CLI is marked, so clients leave it out of update notices");
+  assert.notEqual(chosen.offer, null, "a chosen installed CLI keeps its offer for the provider settings");
+  assert.equal(keeps(), false, "without the choice, or when that CLI fails, the usual offer comes back");
   automatic.snapshots.length = 0;
   const updateEnded = nextStatus(
     automatic.manager,

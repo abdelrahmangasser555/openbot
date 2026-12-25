@@ -118,6 +118,10 @@ export function createProviderRuntimeStore(
     };
   }
 
+  function keepsInstalledCli(provider: AgentProviderId): boolean {
+    return runtimeStatus(provider, providerRuntimeSnapshot())?.keepsInstalledCli === true;
+  }
+
   function runtimeStatus(
     provider: AgentProviderId,
     snapshot: ProviderRuntimeSnapshot,
@@ -160,7 +164,9 @@ export function createProviderRuntimeStore(
     applyFrom(source, await source.checkForUpdates());
     if (disposed || source !== api()) return;
     const update = providerUpdate(provider);
-    if (providerUpdateAvailable(update.runtime, update.availableVersion)) {
+    if (keepsInstalledCli(provider) && update.availableVersion !== null) {
+      hideProviderUpdateToast(provider);
+    } else if (providerUpdateAvailable(update.runtime, update.availableVersion)) {
       showProviderUpdateToast(update, () => void startProviderUpdate(provider));
     } else {
       reportProviderUpdateToast(update, () => {});
@@ -372,9 +378,16 @@ export function createProviderRuntimeStore(
   }
 
   createEffect(
-    () => (isLocalServer() ? PROVIDERS.map((provider) => providerUpdate(provider)) : null),
+    () =>
+      isLocalServer()
+        ? PROVIDERS.filter((provider) => !keepsInstalledCli(provider)).map((provider) => providerUpdate(provider))
+        : null,
     (next) => {
       if (!next) return;
+      for (const { provider } of announced) {
+        if (next.some((update) => update.provider === provider)) continue;
+        if (!updating.has(provider) && !failed.has(provider)) hideProviderUpdateToast(provider);
+      }
       for (const update of next) {
         const previous = announced.find((entry) => entry.provider === update.provider);
         if (!previous || !providerUpdateAvailable(previous.runtime, previous.availableVersion)) continue;

@@ -1399,6 +1399,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "重新登录之前，{agents} 无法运行。",
   "mobile.server.providers.sectionRuntime": "运行时",
   "mobile.server.providers.updateTo": "更新到 {version}",
+  "mobile.server.providers.useDownloadedVersion": "使用 OpenBot 的版本 ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · 你自己安装的",
   "mobile.server.providers.versionDownloaded": "{version} · 由 OpenBot 下载",
   "mobile.server.providers.keyFree": "免费",

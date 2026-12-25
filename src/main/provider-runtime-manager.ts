@@ -211,6 +211,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   readonly #cancelled = new Set<ManagedRuntimeId>();
   readonly #systemVersions = new Map<ManagedProviderId, string>();
   readonly #incompleteSystemClis = new Set<ManagedProviderId>();
+  readonly #keptSystemClis = new Set<ManagedProviderId>();
   readonly #rejected = new Map<ManagedRuntimeId, string>();
   readonly #repairedCopies = new Set<string>();
   readonly #checkedStartFailures = new Map<string, symbol>();
@@ -315,6 +316,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         const automatic = this.#updatesAutomatically(provider, this.#target);
         providers[provider].availableVersion =
           offer && !configuredCliPath(provider) && !automatic && this.#isProviderOn(provider) ? version : null;
+        if (this.#keptSystemClis.has(provider)) providers[provider].keepsInstalledCli = true;
       }
     }
     const hermes = this.#hermesInstaller?.status();
@@ -625,10 +627,18 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     return latest;
   }
 
-  setSystemVersion(provider: ManagedProviderId, version: string | null, incomplete = false): boolean {
+  setSystemVersion(provider: ManagedProviderId, version: string | null, incomplete = false, kept = false): boolean {
     const previous = this.#systemVersions.get(provider) ?? null;
     const flagged = Boolean(version) && incomplete;
-    if (previous === version && flagged === this.#incompleteSystemClis.has(provider)) return false;
+    const keeps = Boolean(version) && kept;
+    if (
+      previous === version &&
+      flagged === this.#incompleteSystemClis.has(provider) &&
+      keeps === this.#keptSystemClis.has(provider)
+    )
+      return false;
+    if (keeps) this.#keptSystemClis.add(provider);
+    else this.#keptSystemClis.delete(provider);
     if (flagged) this.#incompleteSystemClis.add(provider);
     else this.#incompleteSystemClis.delete(provider);
     if (version) this.#systemVersions.set(provider, version);

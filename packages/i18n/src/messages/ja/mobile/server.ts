@@ -1481,6 +1481,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "再びサインインするまで、{agents} は動作できません。",
   "mobile.server.providers.sectionRuntime": "ランタイム",
   "mobile.server.providers.updateTo": "{version} にアップデート",
+  "mobile.server.providers.useDownloadedVersion": "OpenBot 版を使う ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · 自分でインストール",
   "mobile.server.providers.versionDownloaded": "{version} · OpenBot がダウンロード",
   "mobile.server.providers.keyFree": "無料",

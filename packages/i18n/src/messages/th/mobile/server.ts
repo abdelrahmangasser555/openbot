@@ -1526,6 +1526,7 @@ export const messages = {
   "mobile.server.providers.disconnectBlocked": "{agents} จะทำงานไม่ได้จนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "mobile.server.providers.sectionRuntime": "รันไทม์",
   "mobile.server.providers.updateTo": "อัปเดตเป็น {version}",
+  "mobile.server.providers.useDownloadedVersion": "ใช้เวอร์ชันของ OpenBot ({version})",
   "mobile.server.providers.versionInstalledByUser": "{version} · คุณติดตั้งเอง",
   "mobile.server.providers.versionDownloaded": "{version} · OpenBot ดาวน์โหลด",
   "mobile.server.providers.keyFree": "ฟรี",

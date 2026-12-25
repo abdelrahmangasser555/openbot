@@ -853,6 +853,12 @@ export class ProviderRuntime implements ProviderPort {
     });
   }
 
+  #keepsInstalledCli(row: AgentProviderStatus, source: AgentCliInfo["source"], incomplete = false): boolean {
+    if (!this.#installedChosen.has(row.id) || source === "managed" || incomplete) return false;
+    if (row.state === "outdated" || row.state === "not-installed") return false;
+    return row.state !== "error" || this.restartPending(row.id);
+  }
+
   accountKind(provider: AgentProvider): { type: string; planType: string | null } | null {
     const account = this.#accounts.get(provider);
     return account ? { type: account.type, planType: account.planType ?? null } : null;
@@ -880,6 +886,7 @@ export class ProviderRuntime implements ProviderPort {
           ...(source ? { cliSource: source } : {}),
           ...(source === "system" && resolved?.incomplete ? { cliIncomplete: true } : {}),
           ...(passedOver && source && passedOver.source !== source ? { otherCliVersion: passedOver.version } : {}),
+          ...(this.#keepsInstalledCli(row, source, resolved?.incomplete) ? { keepsInstalledCli: true } : {}),
           ...(lastError ? { lastError: lastError.message, lastErrorAt: lastError.at } : {}),
           ...(row.id === "antigravity" && this.#credentials.apiKey("antigravity") ? { apiKeyInUse: true } : {}),
           ...(row.id === "codex" && this.#accounts.get("codex")?.type === "apiKey" ? { apiKeyInUse: true } : {}),
@@ -3604,6 +3611,7 @@ export class ProviderRuntime implements ProviderPort {
 
   #reportNotBack(provider: AgentProvider): void {
     if (this.#hooks.isStopping() || this.#clients.has(provider) || this.restartPending(provider)) return;
+    if (this.#installedChosen.has(provider)) this.#setStatus({});
     this.#hooks.onProviderNotBack?.(provider);
   }
 
@@ -5729,6 +5737,7 @@ export class ProviderRuntime implements ProviderPort {
 
     const delayMs = 500 * 2 ** attempts;
     this.#restartAttempts.set(client.provider, attempts + 1);
+    this.#scheduleRestart(client.provider, delayMs);
     this.#setStatus(
       anotherProviderIsReady
         ? {
@@ -5744,7 +5753,6 @@ export class ProviderRuntime implements ProviderPort {
             message: `${providerLabel(client.provider)} stopped. Retrying (${attempts + 1}/3)…`,
           },
     );
-    this.#scheduleRestart(client.provider, delayMs);
   }
 
   #signInOpen(provider: AgentProvider): boolean {

@@ -71,7 +71,9 @@ export function createSystemCliTracker({
       if (!isManagedRuntimeProvider(provider.id)) continue;
       const runtime = provider.id;
       const version = provider.cliSource === "system" ? (provider.version ?? null) : null;
-      if (runtimes.setSystemVersion(runtime, version, provider.cliIncomplete === true)) copyInUse = true;
+      const incomplete = provider.cliIncomplete === true;
+      if (runtimes.setSystemVersion(runtime, version, incomplete, provider.keepsInstalledCli === true))
+        copyInUse = true;
       if (!server || providerUse.off().includes(runtime)) continue;
       if (replacesIncompleteCli(provider, runtime, used)) {
         incompleteStarted.add(runtime);
