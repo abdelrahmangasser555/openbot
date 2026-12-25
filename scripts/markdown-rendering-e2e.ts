@@ -20,6 +20,7 @@ const GUIDE = "https://openbot.run/docs";
 const TABLE = ["| Check | Result |", "| --- | ---: |", "| [Import][guide] | Passed |", "| Export | Pending |"].join(
   "\n",
 );
+const LONG_ADDRESS_LIMIT_MS = 6_000;
 const report: { passed: boolean; checks: string[]; errors: string[] } = { passed: false, checks: [], errors: [] };
 
 async function open(page: Page, storyId: string, theme = "dark") {
@@ -543,6 +544,27 @@ async function checkLongReply(page: Page) {
   report.checks.push("A long reply can expand and collapse when the preview ends inside a code block.");
 }
 
+async function checkLongAddress(page: Page) {
+  const expand = page.getByRole("button", { name: "Show full message" });
+  const end = page.getByRole("heading", { name: "End of address" });
+  for (const mark of [".", ",", "~", "_", "*", "!"]) {
+    await reply(page, "Next reply");
+    await page.getByText("Next reply").waitFor();
+    await reply(page, `See [the result](https://example.com/p?q=${mark.repeat(90_000)}\n\n## End of address`);
+    await expand.click({ timeout: LONG_ADDRESS_LIMIT_MS });
+    await end.waitFor({ timeout: LONG_ADDRESS_LIMIT_MS });
+    assert.equal(
+      await page.getByRole("link", { name: "https://example.com/p?q=" }).getAttribute("href"),
+      "https://example.com/p?q=",
+    );
+    await page.getByRole("button", { name: "Show less" }).click();
+  }
+  const address = "https://example.com/app?_g=(time:(from:now-15m,to:now))";
+  await reply(page, `Open ${address}.`);
+  assert.equal(await page.getByRole("link", { name: address }).getAttribute("href"), address);
+  report.checks.push("A long address that ends in repeated punctuation does not stop the window.");
+}
+
 async function checkOpenFence(page: Page) {
   await open(page, "conversation-messagebody--unclosed-markdown-example", "light");
   const sample = ["```ts", "const total = 42;", "```", "", "| Item | Count |", "| --- | ---: |", "| Rows | 42 |"].join(
@@ -610,6 +632,7 @@ try {
   await checkLongStreams(page);
   await checkNestedMarkdown(page);
   await checkLongReply(page);
+  await checkLongAddress(page);
   await checkImageAfterTable(page);
   await page.setViewportSize({ width: 380, height: 820 });
   await checkOpenFence(page);
