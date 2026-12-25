@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
-import { idleAgentBrowser, installFakeAgent, readJsonl, xorCipher } from "./provider-fakes/host";
+import { idleAgentBrowser, installFakeAgent, readJsonl, waitForProvider, xorCipher } from "./provider-fakes/host";
+import { isIdle } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-cut-answer-e2e");
 const SECOND_MESSAGE = "Second question.";
@@ -187,20 +188,10 @@ async function runCase(name: string, options: CaseOptions): Promise<CaseResult> 
     errorCodes.push(event.code);
     if (event.agentId) errors.push(event.message);
   });
-  const waitFor = async <T>(label: string, read: () => T | null | undefined | false | Promise<T | false>) => {
-    const deadline = Date.now() + 40_000;
-    for (;;) {
-      const value = await read();
-      if (value) return value;
-      if (Date.now() > deadline) throw new Error(`${name}: timed out waiting for ${label}.`);
-      await new Promise((done) => setTimeout(done, 50));
-    }
-  };
+  const waitFor = <T>(label: string, read: () => T | null | undefined | false | Promise<T | false>) =>
+    waitForProvider(`${name}: ${label}`, read, 40_000, 50);
   const records = () => readJsonl<{ event: string; pid: number; text?: string }>(log).catch(() => []);
-  const idle = (agentId: string) =>
-    mailbox
-      .listQueue(agentId)
-      .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
+  const idle = (agentId: string) => isIdle(mailbox, agentId);
   try {
     await runCauseEffect(agents.initialize());
     const ids: string[] = [];

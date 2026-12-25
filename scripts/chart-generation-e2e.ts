@@ -41,6 +41,7 @@ import { listManagedSkillsForChat, managedSkillsAt } from "../src/main/managed-s
 import { HttpError } from "../src/main/team-api/http-error";
 import { requestCapabilities, requestProtocol } from "../src/main/team-api/request-helpers";
 import { routeDashboard } from "../src/main/team-api/route-dashboard";
+import { agentSummary } from "./channel-service-e2e-support";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "chart-generation-e2e");
@@ -48,23 +49,13 @@ const SKILL = "openbot-charts";
 const DATE = "2026-04-04T00:00:00.000Z";
 
 async function installSkill(workspacePath: string) {
-  const agent: AgentSummary = {
+  const agent = agentSummary({
     id: "agent-charts",
     name: "Charts",
-    title: "",
-    description: "",
-    notifications: false,
     provider: "claude",
     model: "claude-sonnet-5-5",
-    reasoningEffort: "medium",
-    threadId: null,
     workspacePath,
-    preview: "",
-    updatedAt: null,
-    avatarSeed: "agent-charts",
-    avatarHue: null,
-    avatarUrl: null,
-  };
+  });
   const root = join(ROOT, "resources", "managed-skills");
   const source = await readFile(join(root, SKILL, "SKILL.md"), "utf8");
   const services = managedSkillsAt(root);

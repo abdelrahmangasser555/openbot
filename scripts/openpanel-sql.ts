@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { text as readText } from "node:stream/consumers";
@@ -9,6 +8,7 @@ import { promisify } from "node:util";
 import { redactText } from "@openbot/logging";
 import { Schema } from "effect";
 import { loadSharedDevelopmentEnvironment } from "./development-environment";
+import { freePort } from "./free-port";
 import { readScriptArguments } from "./script-arguments";
 
 const USAGE = `Usage:
@@ -137,19 +137,6 @@ export interface Connection {
 }
 
 const execFileAsync = promisify(execFile);
-
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolve(address.port) : reject(new Error("No free port.")),
-      );
-    });
-  });
-}
 
 async function ssh(args: readonly string[]): Promise<string> {
   try {

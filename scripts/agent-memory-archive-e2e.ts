@@ -6,7 +6,11 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { readJsonLines } from "./complete-lines";
+import { type E2eCheck, makeRunCheck } from "./e2e-report";
+import { fakeCodexProgram } from "./provider-fakes/codex-app-server";
 import { idleAgentBrowser as browser } from "./provider-fakes/host";
+import { waitFor } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-memory-archive-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-memory-archive-"));
@@ -38,117 +42,48 @@ interface FakeCall {
 
 const calls = (...items: FakeCall[]) => `<<CALLS${JSON.stringify(items)}CALLS>>`;
 
-const FAKE_CODEX = `#!/usr/bin/env node
+const FAKE_CODEX = fakeCodexProgram({
+  logPath: fakeLog,
+  setup: `
+threads = process.pid * 1000;
+turns = process.pid * 1000;
 const fs = require("node:fs");
-if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.160.1\\n");
-  process.exit(0);
-}
-const LOG = ${JSON.stringify(fakeLog)};
-const CONTROL = ${JSON.stringify(controlPath)};
-const HOLD_END = ${JSON.stringify(holdEndPath)};
-const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
-let buffer = "";
-let threads = 0;
-let turns = 0;
-const waiting = new Map();
-process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
-  throw error;
-});
-const log = (entry) => fs.appendFileSync(LOG, JSON.stringify(entry) + "\\n");
-const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const finish = (turn, text) => {
-  const item = { type: "agentMessage", id: "message-" + turn.turnId, text, phase: "final_answer" };
-  write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item } });
-  write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "completed" } } });
-};
 const callNext = (turn) => {
   const call = turn.calls.shift();
-  if (!call && turn.hold && !fs.existsSync(HOLD_END)) return setTimeout(() => callNext(turn), 20);
-  if (!call) return setTimeout(() => finish(turn, "Done."), 5);
+  if (!call && turn.hold && !fs.existsSync(${JSON.stringify(holdEndPath)})) return setTimeout(() => callNext(turn), 20);
+  if (!call) return setTimeout(() => finish(turn.threadId, turn.turnId), 5);
   const id = "tool-" + turn.turnId + "-" + turn.calls.length;
   waiting.set(id, { turn, call });
   write({ id, method: "item/tool/call", params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: "openbot", tool: call.tool, arguments: call.arguments } });
-};
-const answer = (message) => {
-  const params = message.params || {};
-  switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
-    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
-    case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
-    case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
-    case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
-    case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
-    case "thread/turns/list":
-    case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
-    case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+};`,
+  cases: `
     case "turn/start": {
-      const turnId = "turn-" + process.pid + "-" + (++turns);
-      const text = (params.input || []).map((item) => item.text || "").join("\\n");
-      write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
-      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      const turn = { threadId: params.threadId, turnId, calls: [] };
+      const text = inputText(message);
+      const turnId = startTurn(message);
       if (text.includes(${JSON.stringify(REVIEW_MARKER)})) {
-        const control = JSON.parse(fs.readFileSync(CONTROL, "utf8"));
+        const control = JSON.parse(fs.readFileSync(${JSON.stringify(controlPath)}, "utf8"));
         log({ method: "review", text });
-        return setTimeout(() => finish(turn, control.answer), 5);
+        return setTimeout(() => finish(params.threadId, turnId, control.answer), 5);
       }
       const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text.split("--- current message ---").at(-1));
-      turn.calls = named ? JSON.parse(named[1]) : [];
-      turn.hold = text.includes("<<HOLD>>");
-      return callNext(turn);
-    }
-    case "turn/interrupt": {
-      write({ id: message.id, result: {} });
-      return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: params.turnId, status: "interrupted" } } });
-    }
-    default:
-      return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
-  }
-};
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let newline = buffer.indexOf("\\n");
-  while (newline >= 0) {
-    const line = buffer.slice(0, newline);
-    buffer = buffer.slice(newline + 1);
-    if (line) {
-      const message = JSON.parse(line);
-      if (message.method && message.id !== undefined) answer(message);
-      else if (!message.method && waiting.has(message.id)) {
-        const { turn, call } = waiting.get(message.id);
-        waiting.delete(message.id);
-        log({ method: "toolResult", tool: call.tool, result: message.result });
-        callNext(turn);
-      }
-    }
-    newline = buffer.indexOf("\\n");
-  }
+      return callNext({ threadId: params.threadId, turnId, calls: named ? JSON.parse(named[1]) : [], hold: text.includes("<<HOLD>>") });
+    }`,
+  onMessage: `
+    if (!message.method && waiting.has(message.id)) {
+      const { turn, call } = waiting.get(message.id);
+      waiting.delete(message.id);
+      log({ method: "toolResult", tool: call.tool, result: message.result });
+      callNext(turn);
+      continue;
+    }`,
 });
-`;
 
 const report: {
-  checks: { name: string; passed: boolean; detail?: unknown }[];
+  checks: E2eCheck[];
   passed: boolean;
   checkedAt?: string;
   error?: string;
 } = { checks: [], passed: false };
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
-}
 
 interface LoggedEntry {
   method: string;
@@ -156,19 +91,7 @@ interface LoggedEntry {
   result?: { success?: boolean; contentItems?: { text?: string }[] };
 }
 
-function logged(method: string): LoggedEntry[] {
-  let text = "";
-  try {
-    text = readFileSync(fakeLog, "utf8");
-  } catch {
-    return [];
-  }
-  return text
-    .split("\n")
-    .filter(Boolean)
-    .map((line): LoggedEntry => JSON.parse(line))
-    .filter((entry) => entry.method === method);
-}
+const logged = (method: string) => readJsonLines<LoggedEntry>(fakeLog).filter((entry) => entry.method === method);
 
 function lastToolResult(tool: string): { success: boolean; body: string } {
   const entry = logged("toolResult")
@@ -181,10 +104,7 @@ function control(answer: unknown) {
   writeFileSync(controlPath, JSON.stringify({ answer: JSON.stringify(answer) }));
 }
 
-async function check(name: string, run: () => Promise<unknown>) {
-  const detail = await run();
-  report.checks.push({ name, passed: true, detail });
-}
+const check = makeRunCheck(report.checks);
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 control({ operations: [] });

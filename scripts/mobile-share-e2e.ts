@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { createOpenBotLogger } from "@openbot/logging";
 import { bootedSimulatorIds, hasMobileRuntime } from "./dev-mobile";
+import { option } from "./script-arguments";
 
 const BUNDLE_ID = "run.openbot.mobile";
 const APP_GROUP = "group.run.openbot.mobile";
@@ -42,11 +43,6 @@ interface CaseResult {
   appGroupCopyRemoved: boolean | null;
   receivedFile: string | null;
   screenshot: string;
-}
-
-function option(name: string): string | null {
-  const prefix = `--${name}=`;
-  return process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length) || null;
 }
 
 async function waitFor<T>(label: string, timeoutMs: number, probe: () => Promise<T | null>): Promise<T> {

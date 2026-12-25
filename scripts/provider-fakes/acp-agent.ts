@@ -61,6 +61,32 @@ export function logEntry(entry: Readonly<Record<string, LogValue>>): void {
   if (path) appendFileSync(path, `${JSON.stringify(entry)}${NL}`);
 }
 
+export function promptText(request: AcpRequest): string {
+  return (request.params.prompt ?? [])
+    .map((block) => block.text ?? "")
+    .join("")
+    .replace(/^[\s\S]*<\/openbot-developer-instructions>/u, "")
+    .trim();
+}
+
+export async function mcpRequest(
+  server: NonNullable<AcpParams["mcpServers"]>[number],
+  method: string,
+  params: unknown,
+  id = 1,
+): Promise<{ text: string; contentType: string | null }> {
+  const response = await fetch(server.url ?? "", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      ...Object.fromEntries((server.headers ?? []).map(({ name, value }) => [name, value])),
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+  });
+  return { text: await response.text(), contentType: response.headers.get("content-type") };
+}
+
 export function serveFakeAcpAgent(
   handlers: Readonly<Record<string, AcpHandler>>,
   options: {

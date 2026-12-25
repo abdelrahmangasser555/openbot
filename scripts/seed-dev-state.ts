@@ -46,6 +46,7 @@ import { ProviderRuntimeManager, providerRuntimeRoot } from "../src/main/provide
 import { writeSetupState } from "../src/main/setup-store";
 import { TeamStore } from "../src/main/team-store";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
+import { pathExists } from "./path-exists";
 import { readScriptArguments } from "./script-arguments";
 import { NO_SCALE, parseSeedScale, SCALED_RUN_HISTORY, type SeedScale, seedScale } from "./seed-dev-scale";
 
@@ -147,17 +148,12 @@ function previewXlsx(): Uint8Array {
   });
 }
 
-interface DevelopmentSeedManifest {
-  version: 1;
-  createdAt: string;
-  transferDirectories: string[];
-}
-
 const developmentSeedManifestSchema = z.object({
   version: z.literal(1),
   createdAt: z.string(),
   transferDirectories: z.array(z.string()),
 });
+type DevelopmentSeedManifest = z.infer<typeof developmentSeedManifestSchema>;
 
 export interface DevelopmentSeedOptions {
   appDataRoot?: string;
@@ -1740,16 +1736,6 @@ function bytes(value: string): Uint8Array {
 function assertSafeAppDataRoot(appDataRoot: string): void {
   if (appDataRoot === parse(appDataRoot).root) {
     throw new Error("The application data root cannot be a filesystem root.");
-  }
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await lstat(path);
-    return true;
-  } catch (error) {
-    if (isMissingFileError(error)) return false;
-    throw error;
   }
 }
 

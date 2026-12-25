@@ -180,6 +180,26 @@ function importedFolder(agentId: string | undefined): string {
   return join(agent.workspacePath, "imported");
 }
 
+function writeZeroZip(path: string, key: string, file: string, bytes: number, zip64 = false): void {
+  python(
+    `import sys, zipfile
+chunk = bytes(64 * 1024 * 1024)
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("openbot-import.json", sys.argv[2])
+    with z.open(sys.argv[4], "w", force_zip64=sys.argv[5] == "true") as f:
+        left = int(sys.argv[3])
+        while left:
+            f.write(chunk[: min(left, len(chunk))])
+            left -= min(left, len(chunk))
+`,
+    path,
+    manifest(key),
+    String(bytes),
+    `agents/${key}/files/${file}`,
+    String(zip64),
+  );
+}
+
 try {
   const source = join(root, "source-fz");
   const files = join(source, "agents/alpha/files");
@@ -252,21 +272,7 @@ with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
   assert.equal(await readFile(join(manyFolder, "part-069/69999.txt"), "utf8"), "file 69999\n");
 
   const huge = join(root, "export-huge.zip");
-  python(
-    `import sys, zipfile
-chunk = bytes(64 * 1024 * 1024)
-with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr("openbot-import.json", sys.argv[2])
-    with z.open("agents/huge/files/disk.img", "w", force_zip64=True) as f:
-        left = int(sys.argv[3])
-        while left:
-            f.write(chunk[: min(left, len(chunk))])
-            left -= min(left, len(chunk))
-`,
-    huge,
-    manifest("huge"),
-    String(HUGE_BYTES),
-  );
+  writeZeroZip(huge, "huge", "disk.img", HUGE_BYTES, true);
   const small = service(() => Effect.succeed(GiB));
   const hugePreview = await run(small.stage(huge));
   const hugeResult = await run(small.apply({ token: hugePreview.token, keys: ["huge"], channelKeys: [] }));
@@ -285,21 +291,7 @@ with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
   assert.equal(deleted.length, 1, "The skipped agent is deleted.");
 
   const big = join(root, "export-big.zip");
-  python(
-    `import sys, zipfile
-chunk = bytes(64 * 1024 * 1024)
-with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr("openbot-import.json", sys.argv[2])
-    with z.open("agents/big/files/big.img", "w") as f:
-        left = int(sys.argv[3])
-        while left:
-            f.write(chunk[: min(left, len(chunk))])
-            left -= min(left, len(chunk))
-`,
-    big,
-    manifest("big"),
-    String(BIG_BYTES),
-  );
+  writeZeroZip(big, "big", "big.img", BIG_BYTES);
   const before = process.memoryUsage().rss;
   let peak = before;
   const sampler = setInterval(() => {

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { readScriptArguments } from "../script-arguments";
+import { records } from "./bench-probes";
 import { SCENARIOS } from "./bench-scenarios";
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -12,10 +13,6 @@ const PROFILE_TOP = 25;
 
 const USAGE = "Usage: bun scripts/dev-automation/bench-hotspots.ts --label=<bench label>";
 const OPTIONS = { label: { type: "string" } } as const;
-
-function records(value: unknown): DynamicRecord[] {
-  return Array.isArray(value) ? value.filter(isDynamicRecord) : [];
-}
 
 function field(record: DynamicRecord, key: string): string {
   const value = record[key];

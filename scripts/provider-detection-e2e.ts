@@ -8,11 +8,12 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { creationModel, startingModel } from "../src/backend/agent/model-choice";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { type CustomProviderCipher, CustomProviderStore } from "../src/main/custom-provider-store";
+import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { probeModels } from "../src/main/model-server-probe";
 import { ModelReleaseCatalog } from "../src/main/model-visibility";
 import { createProviderDetection } from "../src/main/provider-detection";
 import { ProviderDetectionSettingsStore } from "../src/main/provider-detection-settings-store";
+import { xorCipher } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-detection-e2e");
 const KEY = "sk-e2e-endpoint-key";
@@ -156,12 +157,6 @@ interface Report {
   firstModels?: Record<string, string | undefined>;
 }
 
-const cipher: CustomProviderCipher = {
-  canPersist: () => true,
-  encrypt: (value) => Buffer.from(Buffer.from(value, "utf8").map((byte) => byte ^ 0x5a)),
-  decrypt: (value) => Buffer.from(value.map((byte) => byte ^ 0x5a)).toString("utf8"),
-};
-
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-detection-e2e-"));
 const report: Report = { passed: false };
 const servers: FakeServer[] = [];
@@ -206,7 +201,7 @@ try {
 
   const settings = new ProviderDetectionSettingsStore(join(root, "openbot-provider-detection-v1.json"));
   await runCauseEffect(settings.load());
-  const endpoints = new CustomProviderStore({ path: join(root, "custom-providers.json"), cipher });
+  const endpoints = new CustomProviderStore({ path: join(root, "custom-providers.json"), cipher: xorCipher });
   await runCauseEffect(endpoints.load());
   const detection = await Effect.runPromise(
     createProviderDetection({
@@ -362,7 +357,7 @@ try {
     "A removed row removes its header.",
   );
   assert.equal(afterRemove?.apiKey, KEY, "A header edit keeps the key.");
-  const reopened = new CustomProviderStore({ path: join(root, "custom-providers.json"), cipher });
+  const reopened = new CustomProviderStore({ path: join(root, "custom-providers.json"), cipher: xorCipher });
   await runCauseEffect(reopened.load());
   assert.deepEqual(reopened.list().find((summary) => summary.id === row.id)?.headerNames, ["X-Extra"]);
   await runCauseEffect(endpoints.update({ ...editBase, headers: [] }));

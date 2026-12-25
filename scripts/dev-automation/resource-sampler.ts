@@ -4,6 +4,7 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import type { Logger } from "@openbot/logging";
 import type { Browser, CDPSession, Page } from "playwright-core";
 import { cpuMetrics, type MetricValues, parseFootprint, processMetrics } from "./bench-stats";
+import { devBrowserPages } from "./cdp-client";
 import { collectDescendants, PROCESS_TABLE_PS_ARGS, type ProcessTableRow, parseProcessTable } from "./cpu-sampling";
 import type { InspectorClient } from "./inspector-client";
 import { readPageMemory } from "./memory-profile";
@@ -59,10 +60,6 @@ export async function readAppProcessKinds(inspector: InspectorClient | null): Pr
   return kinds;
 }
 
-function allPages(browser: Browser | null): Page[] {
-  return browser?.contexts().flatMap((context) => context.pages()) ?? [];
-}
-
 async function withSession<T>(page: Page, use: (session: CDPSession) => Promise<T>): Promise<T | null> {
   let session: CDPSession | null = null;
   try {
@@ -100,7 +97,7 @@ export class ResourceSampler {
     const app = appPage();
     let rendererHeap = 0;
     let pageCount = 0;
-    for (const page of allPages(browser)) {
+    for (const page of browser ? devBrowserPages(browser) : []) {
       const memory = await withSession(page, (session) => readPageMemory(session, describeTarget(page.url())));
       if (!memory) continue;
       pageCount += 1;
@@ -180,7 +177,8 @@ export class ResourceSampler {
       .inspector()
       ?.collectGarbage()
       .catch(() => undefined);
-    for (const page of allPages(this.#options.browser())) {
+    const browser = this.#options.browser();
+    for (const page of browser ? devBrowserPages(browser) : []) {
       await withSession(page, async (session) => {
         await session.send("HeapProfiler.enable");
         await session.send("HeapProfiler.collectGarbage");

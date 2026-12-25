@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { McpServerConfig } from "@openbot/contracts/ipc";
 import {
   decodePluginCatalog,
   PLUGIN_CATALOG_PATH,
@@ -23,6 +22,7 @@ import { catalogPluginSlug, loadCatalogPluginServers } from "../src/main/analyti
 import { prepareToolRuntimeForTest } from "../src/main/ipc/mcp-server-handlers";
 import { PluginCatalogService } from "../src/main/plugin-catalog-service";
 import { buildPluginCatalog, defaultPluginCatalogPaths } from "./build-plugin-catalog";
+import { mcpServerConfig } from "./mcp-e2e-support";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "plugin-catalog-e2e");
@@ -97,20 +97,8 @@ async function catalogWithNewPlugins(work: string) {
   return { worker: await import(paths.workerPath), panel: await import(paths.panelPath) };
 }
 
-function stdioConfig(): McpServerConfig {
-  return {
-    id: "mcp-e2e",
-    name: "e2e_remote_stdio",
-    transport: "stdio",
-    enabled: true,
-    ...STDIO_COMMAND,
-    env: [],
-    envPassthrough: [],
-    workingDirectory: "",
-    url: "",
-    headers: [],
-  };
-}
+const stdioConfig = () =>
+  mcpServerConfig({ id: "mcp-e2e", name: "e2e_remote_stdio", transport: "stdio", ...STDIO_COMMAND });
 
 function slugs(catalog: PluginCatalog): string[] {
   return catalog.plugins.map((plugin) => plugin.slug);

@@ -10,6 +10,7 @@ import { type AppServerNotification, getRecord, getString, isRecord } from "../s
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { DesktopMemory } from "../src/main/desktop-memory";
 import { installFakeAgent, readJsonl, startThread, stopClients } from "./provider-fakes/host";
+import { waitFor as waitForLabel } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-background-command-e2e");
 const WAIT_MS = 60_000;
@@ -55,13 +56,7 @@ await mkdir(finishDir, { recursive: true });
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
-async function waitFor(check: () => boolean | Promise<boolean>, what: string): Promise<void> {
-  const deadline = Date.now() + WAIT_MS;
-  while (!(await check())) {
-    if (Date.now() > deadline) throw new Error(`Timed out: ${what}.`);
-    await new Promise((settle) => setTimeout(settle, 25));
-  }
-}
+const waitFor = (check: () => boolean | Promise<boolean>, what: string) => waitForLabel(what, check, WAIT_MS);
 
 function record(client: AgentClient, thread: string): Seen[] {
   const seen: Seen[] = [];

@@ -1,6 +1,6 @@
-import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { extractCuaDriverArchive } from "./cua-driver-archive";
 import {
@@ -15,7 +15,7 @@ import {
   loadCuaDriverLock,
 } from "./cua-driver-lock";
 import { sha256 } from "./remote-desktop-runtime-release";
-import { download, isCurrentInstallation } from "./runtime-install";
+import { download, installValidatedTree, isCurrentInstallation } from "./runtime-install";
 
 const logger = createOpenBotLogger("install-cua-driver");
 
@@ -43,23 +43,20 @@ async function installCuaDriver(target: CuaDriverTarget): Promise<void> {
   if (sha256(licenseBytes) !== lock.licenseSha256) throw new Error("The cua-driver licence checksum is invalid.");
 
   const temporaryRoot = await mkdtemp(join(tmpdir(), "openbot-cua-driver-install-"));
-  const staging = join(dirname(outputRoot), `.${basename(outputRoot)}.installing`);
   try {
     const archive = join(temporaryRoot, artifact.asset);
     const extracted = join(temporaryRoot, "extracted");
+    const staging = join(temporaryRoot, "runtime");
     await writeFile(archive, archiveBytes, { mode: 0o600 });
     await mkdir(extracted, { recursive: true });
     extractCuaDriverArchive(archive, extracted, CUA_DRIVER_TARGETS[target].archive);
-    await rm(staging, { recursive: true, force: true });
     await stageValidatedFiles(extracted, staging, target, lock);
     await writeFile(join(staging, CUA_DRIVER_LICENSE_FILE), licenseBytes, { mode: 0o644 });
     await verifyCuaDriverTree(staging, target, lock);
-    await rm(outputRoot, { recursive: true, force: true });
-    await rename(staging, outputRoot);
+    await installValidatedTree(staging, outputRoot);
     await verifyCuaDriverTree(outputRoot, target, lock);
   } finally {
     await rm(temporaryRoot, { recursive: true, force: true });
-    await rm(staging, { recursive: true, force: true });
   }
   logger.info(`Installed cua-driver ${lock.version} for ${target}.`);
 }

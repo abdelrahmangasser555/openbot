@@ -20,6 +20,7 @@ import {
   type ReadProviderHistory,
 } from "../src/backend/provider-history";
 import { importProviderHistory } from "../src/backend/provider-history-import";
+import { readScriptArguments } from "./script-arguments";
 
 const BYTES_PER_MIB = 1024 * 1024;
 const PER_MESSAGE_BYTES_LIMIT = 256 * BYTES_PER_MIB;
@@ -171,21 +172,23 @@ async function runProviderHistoryReport(options: Options): Promise<Report> {
         }
       });
 
-    const firstImport = await Effect.runPromise(
-      importProviderHistory({
-        database,
-        readHistory,
-        sessionId,
-        provider: "grok",
-        externalSessionId: "provider-history-report-external-session",
-        agentId,
-        publicThreadId: threadId,
-        findDelivery: () => null,
-        findMessageDelivery: () => null,
-        redactModelText: redactPostText,
-        quietRoutineDelivery: () => false,
-      }),
-    );
+    const runImport = (readPages: ReadProviderHistory) =>
+      Effect.runPromise(
+        importProviderHistory({
+          database,
+          readHistory: readPages,
+          sessionId,
+          provider: "grok",
+          externalSessionId: "provider-history-report-external-session",
+          agentId,
+          publicThreadId: threadId,
+          findDelivery: () => null,
+          findMessageDelivery: () => null,
+          redactModelText: redactPostText,
+          quietRoutineDelivery: () => false,
+        }),
+      );
+    const firstImport = await runImport(readHistory);
 
     if (!lastFragment || nextTarget !== targets.length) {
       throw new Error("Provider history report did not reach every checkpoint.");
@@ -194,22 +197,7 @@ async function runProviderHistoryReport(options: Options): Promise<Report> {
 
     const beforeDuplicate = rowCount(database, "provider_history_staging", "session_id", sessionId);
     const beforeMessages = rowCount(database, "projection_thread_messages", "thread_id", threadId);
-    const retryReadHistory: ReadProviderHistory = (_request, consume) => Effect.as(consume(finalFragment), undefined);
-    await Effect.runPromise(
-      importProviderHistory({
-        database,
-        readHistory: retryReadHistory,
-        sessionId,
-        provider: "grok",
-        externalSessionId: "provider-history-report-external-session",
-        agentId,
-        publicThreadId: threadId,
-        findDelivery: () => null,
-        findMessageDelivery: () => null,
-        redactModelText: redactPostText,
-        quietRoutineDelivery: () => false,
-      }),
-    );
+    await runImport((_request, consume) => Effect.as(consume(finalFragment), undefined));
     const afterDuplicate = rowCount(database, "provider_history_staging", "session_id", sessionId);
     const duplicateImportWasIdempotent =
       beforeDuplicate === afterDuplicate &&
@@ -374,31 +362,21 @@ function byteLength(value: string): number {
   return Buffer.byteLength(value, "utf8");
 }
 
-function parseOptions(argv: readonly string[]): Options {
-  let totalBytes = DEFAULT_TOTAL_BYTES;
-  let outputPath = resolve(process.cwd(), ".openbot-build", REPORT_NAME);
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index];
-    if (argument === "--total-bytes") {
-      const value = Number(argv[++index]);
-      if (!Number.isSafeInteger(value) || value <= PER_MESSAGE_BYTES_LIMIT)
-        throw new Error("--total-bytes must be more than 256 MiB.");
-      totalBytes = value;
-    } else if (argument === "--output") {
-      const value = argv[++index];
-      if (!value) throw new Error("--output needs a path.");
-      outputPath = resolve(process.cwd(), value);
-    } else if (argument === "--help") {
-      process.stdout.write("Usage: bun scripts/provider-history-report.ts [--total-bytes <bytes>] [--output <path>]\n");
-      process.exit(0);
-    } else {
-      throw new Error(`Unknown argument: ${argument}`);
-    }
-  }
-  return { totalBytes, outputPath };
+function parseOptions(): Options {
+  const parsed = readScriptArguments({
+    usage: "Usage: bun scripts/provider-history-report.ts [--total-bytes <bytes>] [--output <path>]",
+    options: { "total-bytes": { type: "string" }, output: { type: "string" } },
+  });
+  if (!parsed) process.exit(0);
+  const { "total-bytes": bytes, output = join(".openbot-build", REPORT_NAME) } = parsed.values;
+  const totalBytes = bytes === undefined ? DEFAULT_TOTAL_BYTES : Number(bytes);
+  if (!Number.isSafeInteger(totalBytes) || totalBytes <= PER_MESSAGE_BYTES_LIMIT)
+    throw new Error("--total-bytes must be more than 256 MiB.");
+  if (!output) throw new Error("--output needs a path.");
+  return { totalBytes, outputPath: resolve(process.cwd(), output) };
 }
 
-const options = parseOptions(process.argv.slice(2));
+const options = parseOptions();
 const report = await runProviderHistoryReport(options);
 const final = report.checkpoints.at(-1);
 if (!final || !Object.values(report.acceptance).every(Boolean)) {

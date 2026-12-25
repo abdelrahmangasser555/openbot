@@ -37,6 +37,7 @@ import { answerSiteData, runSiteDataRestartScenario, runSiteDataScenario } from 
 import { waitForPresentedFrame } from "./browser-smoke-frames";
 import { SECRET_PARTS, SKIP_TASK_SCENARIOS_FLAG, type TaskScenario } from "./browser-smoke-tasks";
 import { parseBrowserToolText } from "./browser-snapshot-text";
+import { writeJsonReport } from "./electron-fixture";
 
 let cachedPageVersion = 1;
 let slowDocumentVersion = 0;
@@ -932,7 +933,7 @@ async function main(): Promise<void> {
         } else if (scenario === "page-part-proxy") {
           await runPagePartProxyScenario(temporaryRoot);
         } else {
-          const { tab, contents } = await openTabWithContents(browser, `${origin}/v2`, "smoke-thread", "smoke-bot");
+          const { tab, contents } = await openTabWithContents(browser, `${origin}/v2`);
           try {
             if (scenario === "controls") {
               await runControlActions(browser, tab.id, contents);
@@ -1035,11 +1036,7 @@ async function main(): Promise<void> {
     await runUnlessTask("hidden-code-field", () => runHiddenCodeFieldScenario(browser, origin));
     await runUnlessTask("picker-fields", () => runPickerFieldScenario(browser, origin));
     await runUnlessTask("stalled-open", () => runStalledOpenScenario(browser, origin));
-    const v2Tab = await runCauseEffect(browser.open(`${origin}/v2`, "smoke-thread", "smoke-bot"));
-    const v2Contents = webContents
-      .getAllWebContents()
-      .find((contents) => !contents.isDestroyed() && contents.getURL().startsWith(`${origin}/v2`));
-    if (!v2Contents) throw new Error("V2 web contents were not available.");
+    const { tab: v2Tab, contents: v2Contents } = await openTabWithContents(browser, `${origin}/v2`);
     const wrongSoundTabs: string[] = [];
     const checkTabSound = (name: string, tabId: string, contents: WebContents) => {
       if (contents.isAudioMuted() === (browser.activeTabId === tabId)) wrongSoundTabs.push(name);
@@ -1452,11 +1449,10 @@ async function main(): Promise<void> {
     await runUnlessTask("controls", () => runControlActions(browser, v2Tab.id, v2Contents));
     await runUnlessTask("controls", () => runKeyboardScenario(browser, origin, temporaryRoot));
     await runUnlessTask("controls", () => runCanvasGridScenario(browser, origin));
-    const blockedTab = await runCauseEffect(browser.open(`${origin}/blocking-frame`, "smoke-thread", "smoke-bot"));
-    const blockedContents = webContents
-      .getAllWebContents()
-      .find((contents) => !contents.isDestroyed() && contents.getURL().startsWith(`${origin}/blocking-frame`));
-    if (!blockedContents) throw new Error("Blocking frame fixture web contents were not available.");
+    const { tab: blockedTab, contents: blockedContents } = await openTabWithContents(
+      browser,
+      `${origin}/blocking-frame`,
+    );
     await blockedContents.executeJavaScript(
       `(() => {
         const frame = document.createElement('iframe');
@@ -1502,11 +1498,10 @@ async function main(): Promise<void> {
       throw new Error("V2 snapshot timeout left the tab queue waiting on a CDP command it never cancelled.");
     }
     const frozenOrigin = `http://environment.localhost:${address.port}`;
-    const frozenTab = await runCauseEffect(browser.open(`${frozenOrigin}/spinning-frame`, "smoke-thread", "smoke-bot"));
-    const frozenContents = webContents
-      .getAllWebContents()
-      .find((contents) => !contents.isDestroyed() && contents.getURL().startsWith(frozenOrigin));
-    if (!frozenContents) throw new Error("Environment timeout fixture web contents were not available.");
+    const { tab: frozenTab, contents: frozenContents } = await openTabWithContents(
+      browser,
+      `${frozenOrigin}/spinning-frame`,
+    );
     const rendererStopped = new Promise<void>((resolve) => {
       const onConsoleMessage = (details: ElectronEvent<WebContentsConsoleMessageEventParams>): void => {
         if (details.message !== "environment renderer stopped") return;
@@ -2141,12 +2136,7 @@ async function main(): Promise<void> {
     if (heldStopped.success || !toolError(heldStopped).includes("not being recorded")) {
       throw new Error("V2 returned a recording that shows the page while the person had the tab.");
     }
-    const { tab: actionNavigationTab, contents: actionNavigationContents } = await openTabWithContents(
-      browser,
-      origin,
-      "smoke-thread",
-      "smoke-bot",
-    );
+    const { tab: actionNavigationTab, contents: actionNavigationContents } = await openTabWithContents(browser, origin);
     await actionNavigationContents.executeJavaScript(
       `(() => { const button = document.createElement('button'); button.setAttribute('aria-label', 'Slow action navigation'); button.onclick = () => { location.href = ${JSON.stringify(`${origin}/slow-document?action`)}; }; document.body.append(button); return true; })()`,
       true,
@@ -2186,7 +2176,7 @@ async function main(): Promise<void> {
       releaseActionNavigation();
     }
     await runCauseEffect(browser.close(actionNavigationTab.id));
-    const { tab: stalledTab } = await openTabWithContents(browser, origin, "smoke-thread", "smoke-bot");
+    const { tab: stalledTab } = await openTabWithContents(browser, origin);
     const stalledNavigation = await callBrowserTool(browser, "navigate", {
       tabId: stalledTab.id,
       url: `${origin}/stalled-document`,
@@ -2205,12 +2195,7 @@ async function main(): Promise<void> {
       );
     }
     await runCauseEffect(browser.close(stalledTab.id));
-    const { tab: waitTab, contents: waitContents } = await openTabWithContents(
-      browser,
-      origin,
-      "smoke-thread",
-      "smoke-bot",
-    );
+    const { tab: waitTab, contents: waitContents } = await openTabWithContents(browser, origin);
     const beforeNavigation = await runCauseEffect(browser.snapshot(waitTab.id));
     const staleNavigationTarget = beforeNavigation.elements.find((element) => element.name === "Save");
     if (!staleNavigationTarget) throw new Error("V2 stale-reference test did not find its source target.");
@@ -2296,12 +2281,7 @@ async function main(): Promise<void> {
     if (staleStatusRef.success || !toolError(staleStatusRef).includes("Stale browser reference")) {
       throw new Error("V2 navigation after a status action left an old reference valid.");
     }
-    const { tab: boundedTab, contents: boundedContents } = await openTabWithContents(
-      browser,
-      origin,
-      "smoke-thread",
-      "smoke-bot",
-    );
+    const { tab: boundedTab, contents: boundedContents } = await openTabWithContents(browser, origin);
     await boundedContents.executeJavaScript(
       "document.body.replaceChildren(Object.assign(document.createElement('textarea'), { ariaLabel: 'Large value', value: 'x'.repeat(5_000) }), ...Array.from({ length: 200 }, (_, index) => Object.assign(document.createElement('div'), { role: 'presentation', tabIndex: 0, textContent: 'Decoration ' + index })), ...Array.from({ length: 200 }, (_, index) => Object.assign(document.createElement('button'), { hidden: true, textContent: 'Hidden ' + index })), Object.assign(document.createElement('div'), { role: 'switch', ariaLabel: 'Bounded switch', textContent: 'Switch' }), ...Array.from({ length: 250 }, (_, index) => Object.assign(document.createElement('button'), { textContent: 'Bounded ' + index }))); true",
       true,
@@ -2423,11 +2403,9 @@ async function main(): Promise<void> {
     }
     await runCauseEffect(browser.close(keptTabs[0].id));
 
-    const { tab: downloadPage, contents: downloadContents } = await openTabWithContents(
-      browser,
-      origin,
-      "smoke-thread",
-    );
+    const { tab: downloadPage, contents: downloadContents } = await openTabWithContents(browser, origin, {
+      threadId: "smoke-thread",
+    });
     await runCauseEffect(browser.activate(downloadPage.id));
     await waitForPresentedFrame(downloadContents);
     const downloadSnapshot = await runCauseEffect(browser.snapshot(downloadPage.id));
@@ -2627,8 +2605,8 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
     await waitFor(async () => (await readCode()) === "42", "typed takeover code");
     return await readCode();
   };
-  const stuck = await openTabWithContents(browser, `${origin}/takeover-stuck`, "smoke-thread", "smoke-bot");
-  const healthy = await openTabWithContents(browser, `${origin}/takeover-healthy`, "smoke-thread", "smoke-bot");
+  const stuck = await openTabWithContents(browser, `${origin}/takeover-stuck`);
+  const healthy = await openTabWithContents(browser, `${origin}/takeover-healthy`);
   try {
     await waitFor(async () => stuckTakeoverLoads === 1 && !stuck.contents.isLoading(), "stuck page load");
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -2662,11 +2640,7 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
     );
     browser.endTakeover(healthy.tab.id);
     const report = { stuckReloaded, stuckLoad, stuckTyped, healthyReloaded, healthyState, healthyTyped };
-    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
-    await writeFile(
-      join(process.cwd(), ".openbot-build", "browser-takeover-stuck-page.json"),
-      `${JSON.stringify(report, null, 2)}\n`,
-    );
+    await writeJsonReport(".openbot-build/browser-takeover-stuck-page.json", report);
     assert.deepEqual(report, {
       stuckReloaded: true,
       stuckLoad: 2,
@@ -2683,7 +2657,7 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
 }
 
 async function runStuckClickWithLiveViewScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const { tab, contents } = await openTabWithContents(browser, `${origin}/stuck-click`, "smoke-thread", "smoke-bot");
+  const { tab, contents } = await openTabWithContents(browser, `${origin}/stuck-click`);
   let frames = 0;
   let viewEnded: string | null = null;
   await runCauseEffect(browser.beginTakeover(tab.id));
@@ -2774,11 +2748,7 @@ async function runStuckClickWithLiveViewScenario(browser: BrowserHost, origin: s
       recovered: recovered.success,
       reloaded: reloaded.success,
     };
-    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
-    await writeFile(
-      join(process.cwd(), ".openbot-build", "browser-stuck-click-live-view.json"),
-      `${JSON.stringify({ ...report, stuckReadMs }, null, 2)}\n`,
-    );
+    await writeJsonReport(".openbot-build/browser-stuck-click-live-view.json", { ...report, stuckReadMs });
     assert.deepEqual(report, {
       stuckReadNamesReload: true,
       pageState: "kept draft|1",
@@ -2838,11 +2808,7 @@ async function runSlowScriptPageScenario(origin: string, root: string): Promise<
       openedText: await pageText(openedUrl),
     };
     browser.endTakeover(saved.id);
-    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
-    await writeFile(
-      join(process.cwd(), ".openbot-build", "browser-slow-script-page.json"),
-      `${JSON.stringify(report, null, 2)}\n`,
-    );
+    await writeJsonReport(".openbot-build/browser-slow-script-page.json", report);
     assert.deepEqual(report, {
       restoredTakeoverReloaded: false,
       openSucceeded: true,
@@ -3241,8 +3207,6 @@ async function runTypingAtFocusScenario(browser: BrowserHost, origin: string): P
     const { tab, contents } = await openTabWithContents(
       browser,
       new URL(`/typing-at-focus${frame === "none" ? "" : `?frame=${frame}`}`, origin).href,
-      "smoke-thread",
-      "smoke-bot",
     );
     try {
       await waitForKeyInput(browser, tab.id, contents);
@@ -3277,19 +3241,13 @@ async function runTypingAtFocusScenario(browser: BrowserHost, origin: string): P
   }
   const failures = cases.filter(({ safe }) => !safe);
   const report = { status: failures.length ? "issues_found" : "passed", versions: process.versions, cases };
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(join(".openbot-build", "browser-typing-at-focus.json"), JSON.stringify(report, null, 2));
+  await writeJsonReport(".openbot-build/browser-typing-at-focus.json", report);
   assert.equal(cases.length, typingAtFocusTrials.length);
   assert.deepEqual(failures, []);
 }
 
 async function runTypingFocusScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const { tab, contents } = await openTabWithContents(
-    browser,
-    new URL("/blocking-frame?typing-focus", origin).href,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab, contents } = await openTabWithContents(browser, new URL("/blocking-frame?typing-focus", origin).href);
   const cases = [];
   try {
     await waitForKeyInput(browser, tab.id, contents);
@@ -3339,8 +3297,7 @@ async function runTypingFocusScenario(browser: BrowserHost, origin: string): Pro
     }
     const failures = cases.filter(({ safe }) => !safe);
     const report = { status: failures.length ? "issues_found" : "passed", versions: process.versions, cases };
-    await mkdir(".openbot-build", { recursive: true });
-    await writeFile(join(".openbot-build", "browser-typing-focus.json"), JSON.stringify(report, null, 2));
+    await writeJsonReport(".openbot-build/browser-typing-focus.json", report);
     assert.equal(cases.length, 53);
     assert.deepEqual(failures, []);
   } finally {
@@ -3357,8 +3314,8 @@ async function focusAppWindow(window: BrowserWindow): Promise<void> {
 
 async function runTabSoundScenario(browser: BrowserHost, origin: string, window: BrowserWindow): Promise<void> {
   const bounds = { x: 0, y: 0, width: 800, height: 600 };
-  const first = await openTabWithContents(browser, origin, "smoke-thread", "smoke-bot");
-  const second = await openTabWithContents(browser, `${origin}/child`, "smoke-thread", "smoke-bot");
+  const first = await openTabWithContents(browser, origin);
+  const second = await openTabWithContents(browser, `${origin}/child`);
   const pages = { first: first.contents, second: second.contents };
   const cases: Array<{ name: string; expected: string[]; heard: string[]; playing: string[] }> = [];
   const heard = () =>
@@ -3435,8 +3392,7 @@ async function runTabSoundScenario(browser: BrowserHost, origin: string, window:
     await check("picture in picture closed", []);
     const failures = cases.filter(({ expected, heard }) => expected.join() !== heard.join());
     const report = { status: failures.length ? "issues_found" : "passed", versions: process.versions, cases };
-    await mkdir(".openbot-build", { recursive: true });
-    await writeFile(join(".openbot-build", "browser-tab-sound.json"), JSON.stringify(report, null, 2));
+    await writeJsonReport(".openbot-build/browser-tab-sound.json", report);
     assert.deepEqual(failures, []);
   } finally {
     cover.destroy();
@@ -3489,12 +3445,7 @@ async function readNewTabFocus(
 
 async function runFocusScenario(browser: BrowserHost, origin: string, window: BrowserWindow): Promise<void> {
   await focusAppWindow(window);
-  const { tab: sameWindowTab, contents: sameWindowContents } = await openTabWithContents(
-    browser,
-    origin,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab: sameWindowTab, contents: sameWindowContents } = await openTabWithContents(browser, origin);
   const sameWindowSteps = {
     navigate: { tool: "navigate", args: { tabId: sameWindowTab.id, url: `${origin}/focus-navigation` } },
     reload: { tool: "navigate", args: { tabId: sameWindowTab.id, direction: "reload" } },
@@ -3559,15 +3510,14 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
     openedFocusedTab = webContents.getFocusedWebContents() === openedContents;
   });
   await runCauseEffect(browser.close((await focusedOpen).id));
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(
-    ".openbot-build/browser-focus-same-window.json",
-    JSON.stringify(
-      { sameWindowFocus, appWindowBlurs, newTabFocus, hiddenAddressKeptAppFocus, addressFocusedTab, openedFocusedTab },
-      null,
-      2,
-    ),
-  );
+  await writeJsonReport(".openbot-build/browser-focus-same-window.json", {
+    sameWindowFocus,
+    appWindowBlurs,
+    newTabFocus,
+    hiddenAddressKeptAppFocus,
+    addressFocusedTab,
+    openedFocusedTab,
+  });
   const lost = Object.entries(sameWindowFocus).filter(([, kept]) => !kept);
   if (lost.length > 0)
     throw new Error(`Agent navigation took focus from the app window: ${lost.map(([name]) => name).join(", ")}.`);
@@ -3643,11 +3593,12 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   );
   const closeKeptFocus = webContents.getFocusedWebContents() === focusSentinel.webContents;
   await runCauseEffect(browser.close(opener.id));
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(
-    ".openbot-build/browser-focus-report.json",
-    JSON.stringify({ focusLosses, success: backgroundAction.success, popupKeptFocus, closeKeptFocus }, null, 2),
-  );
+  await writeJsonReport(".openbot-build/browser-focus-report.json", {
+    focusLosses,
+    success: backgroundAction.success,
+    popupKeptFocus,
+    closeKeptFocus,
+  });
   if (!popupKeptFocus)
     throw new Error("A popup from an agent click stole focus from an unrelated application renderer.");
   if (!closeKeptFocus)
@@ -3698,23 +3649,18 @@ async function runRedirectNavigationScenario(browser: BrowserHost, origin: strin
   } finally {
     await runCauseEffect(browser.close(tab.id));
   }
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(
-    ".openbot-build/browser-redirect-navigation-report.json",
-    JSON.stringify({ processAlive: true, attempts: outcomes.length, outcomes }, null, 2),
-  );
+  await writeJsonReport(".openbot-build/browser-redirect-navigation-report.json", {
+    processAlive: true,
+    attempts: outcomes.length,
+    outcomes,
+  });
   const failed = outcomes.filter((outcome) => !outcome.success);
   if (failed.length > 0) throw new Error(`${failed.length} redirecting navigations failed: ${failed[0]?.error}`);
   process.stdout.write(`BrowserHost: ${outcomes.length} redirecting navigations kept the process alive.\n`);
 }
 
 async function runSelectPostbackScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const { tab, contents } = await openTabWithContents(
-    browser,
-    `${origin}/select-postback`,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab, contents } = await openTabWithContents(browser, `${origin}/select-postback`);
   const otherOption =
     "The page reloaded after the select changed, and the select now shows another option. Call select_option again on the new page.";
   const country = { kind: "css", selector: "#country" };
@@ -3772,8 +3718,7 @@ async function runSelectPostbackScenario(browser: BrowserHost, origin: string): 
     }
   } finally {
     await runCauseEffect(browser.close(tab.id));
-    await mkdir(".openbot-build", { recursive: true });
-    await writeFile(".openbot-build/browser-select-postback-report.json", JSON.stringify(steps, null, 2));
+    await writeJsonReport(".openbot-build/browser-select-postback-report.json", steps);
   }
   await runSelectNavigationKinds(browser, origin);
   await runSelectOptionChanges(browser, origin);
@@ -3806,12 +3751,7 @@ async function runSelectOptionChanges(browser: BrowserHost, origin: string): Pro
         ...(values.length > 1 ? { multiple: "" } : {}),
         ...(listBox ? { "list-box": "" } : {}),
       });
-      const { tab, contents } = await openTabWithContents(
-        browser,
-        `${origin}/select-options-change?${query}`,
-        "smoke-thread",
-        "smoke-bot",
-      );
+      const { tab, contents } = await openTabWithContents(browser, `${origin}/select-options-change?${query}`);
       try {
         await waitForPresentedFrame(contents);
         const result = await callBrowserTool(browser, "select_option", {
@@ -3832,7 +3772,7 @@ async function runSelectOptionChanges(browser: BrowserHost, origin: string): Pro
       }
     }
   } finally {
-    await writeFile(".openbot-build/browser-select-option-changes-report.json", JSON.stringify(outcomes, null, 2));
+    await writeJsonReport(".openbot-build/browser-select-option-changes-report.json", outcomes);
   }
   if (failed) {
     throw new Error(`A select that changes its options got a wrong answer: ${JSON.stringify(outcomes)}`);
@@ -3856,8 +3796,6 @@ async function runSelectNavigationKinds(browser: BrowserHost, origin: string): P
           const { tab, contents } = await openTabWithContents(
             browser,
             `${origin}/select-navigates?kind=${kind}&delay=${delay}`,
-            "smoke-thread",
-            "smoke-bot",
           );
           try {
             await waitForPresentedFrame(contents);
@@ -3881,8 +3819,7 @@ async function runSelectNavigationKinds(browser: BrowserHost, origin: string): P
       }
     }
   } finally {
-    await mkdir(".openbot-build", { recursive: true });
-    await writeFile(".openbot-build/browser-select-navigation-report.json", JSON.stringify(outcomes, null, 2));
+    await writeJsonReport(".openbot-build/browser-select-navigation-report.json", outcomes);
   }
   const labels: Record<string, string> = { cl: "Chile", de: "Germany" };
   const wrong = outcomes.filter(({ kind, wanted, success, answer, page }) => {
@@ -3910,8 +3847,7 @@ async function runStalledOpenScenario(browser: BrowserHost, origin: string): Pro
     tabsAfter: tabs.length,
     text: toolError(result).slice(0, 300),
   };
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(".openbot-build/browser-stalled-open-report.json", JSON.stringify(outcome, null, 2));
+  await writeJsonReport(".openbot-build/browser-stalled-open-report.json", outcome);
   if (!outcome.success || !outcome.text.includes("Stalled page") || outcome.tabsAfter !== 1)
     throw new Error(`A page with a stalled image did not open with its snapshot: ${JSON.stringify(outcome)}`);
   if (seconds > STALLED_OPEN_LIMIT_SECONDS)
@@ -4024,14 +3960,10 @@ async function runWaitDeadlines(browser: BrowserHost, tabId: string, v2Contents:
   );
   const address = server.address();
   if (!address || isString(address)) throw new Error("Local server address was not available.");
-  const frozenClickOrigin = `http://frozen-click.localhost:${address.port}`;
-  const frozenClickTab = await runCauseEffect(
-    browser.open(`${frozenClickOrigin}/spinning-frame`, "smoke-thread", "smoke-bot"),
+  const { tab: frozenClickTab, contents: frozenClickContents } = await openTabWithContents(
+    browser,
+    `http://frozen-click.localhost:${address.port}/spinning-frame`,
   );
-  const frozenClickContents = webContents
-    .getAllWebContents()
-    .find((contents) => !contents.isDestroyed() && contents.getURL().startsWith(frozenClickOrigin));
-  if (!frozenClickContents) throw new Error("Frozen click fixture web contents were not available.");
   let frozenClicks = 0;
   frozenClickContents.on("console-message", (details: ElectronEvent<WebContentsConsoleMessageEventParams>) => {
     if (details.message === "frozen click ran") frozenClicks += 1;
@@ -4119,31 +4051,15 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
     const x = await contents.executeJavaScript(`(r => r.left + r.width / 2)(${centre})`, true);
     const y = await contents.executeJavaScript(`(r => r.top + r.height / 2)(${centre})`, true);
     if (!isNumber(x) || !isNumber(y)) throw new Error("The live view target did not report a position.");
-    for (const action of ["move", "down", "up"] as const) {
-      await runCauseEffect(
-        browser.dispatchViewInput(tabId, {
-          type: "pointer",
-          action,
-          x,
-          y,
-          button: "left",
-          clickCount: action === "move" ? 0 : 1,
-          deltaX: 0,
-          deltaY: 0,
-          modifiers: 0,
-        }),
-      );
-    }
-    const pressedDeadline = Date.now() + 5_000;
-    let pressed = false;
-    while (!pressed && Date.now() < pressedDeadline) {
-      pressed = await contents.executeJavaScript(
-        "document.getElementById('live-view-button').dataset.pressed === 'true'",
-        true,
-      );
-      if (!pressed) await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    if (!pressed) throw new Error("A live view click did not reach the page.");
+    await clickLiveView(browser, tabId, x, y);
+    await waitFor(
+      async () =>
+        await contents.executeJavaScript(
+          "document.getElementById('live-view-button').dataset.pressed === 'true'",
+          true,
+        ),
+      "the live view click to reach the page",
+    );
     await runLiveViewClipboard(browser, tabId, contents);
     await runLiveViewDigitTyping(browser, tabId, contents);
 
@@ -4206,22 +4122,13 @@ async function runLiveViewScenario(browser: BrowserHost, tabId: string, contents
   })()`,
     true,
   );
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(
-    ".openbot-build/browser-live-view-frames.json",
-    `${JSON.stringify({ captured, delivered: afterStop }, null, 2)}\n`,
-  );
+  await writeJsonReport(".openbot-build/browser-live-view-frames.json", { captured, delivered: afterStop });
   await runLiveViewPageCopy(browser, tabId, contents);
   await runLiveViewWithTwoViewers(browser, contents);
 }
 
 async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebContents): Promise<void> {
-  const { tab, contents } = await openTabWithContents(
-    browser,
-    new URL("/", source.getURL()).href,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab, contents } = await openTabWithContents(browser, new URL("/", source.getURL()).href);
   const pageSize = { width: 1_800, height: 1_000 };
   const phoneLimit = 1_280;
   const watch = async (frameSize?: { width: number; height: number }) => {
@@ -4287,7 +4194,7 @@ async function runLiveViewWithTwoViewers(browser: BrowserHost, source: WebConten
       framesAfterStop: later.seen.frames - stopped,
       ended: [desktop, firstPhone, phone, later, reopened].map((view) => view.seen.ended),
     };
-    await writeFile(".openbot-build/browser-live-view-two-viewers.json", `${JSON.stringify(report, null, 2)}\n`);
+    await writeJsonReport(".openbot-build/browser-live-view-two-viewers.json", report);
     assert.equal(report.framesAfterStop, 0);
     assert.deepEqual(report.ended, [null, null, null, null, null]);
   } finally {
@@ -4362,21 +4269,7 @@ async function runLiveViewPageCopy(browser: BrowserHost, tabId: string, contents
       const x = await contents.executeJavaScript(`(r => r.left + r.width / 2)(${box})`, true);
       const y = await contents.executeJavaScript(`(r => r.top + r.height / 2)(${box})`, true);
       if (!isNumber(x) || !isNumber(y)) throw new Error("A page copy button did not report a position.");
-      for (const action of ["move", "down", "up"] as const) {
-        await runCauseEffect(
-          browser.dispatchViewInput(tabId, {
-            type: "pointer",
-            action,
-            x,
-            y,
-            button: "left",
-            clickCount: action === "move" ? 0 : 1,
-            deltaX: 0,
-            deltaY: 0,
-            modifiers: 0,
-          }),
-        );
-      }
+      await clickLiveView(browser, tabId, x, y);
       const deadline = Date.now() + 5_000;
       while (!copies.includes(expected) && Date.now() < deadline)
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -4386,9 +4279,7 @@ async function runLiveViewPageCopy(browser: BrowserHost, tabId: string, contents
     await click("page-copy-library", "copied by a library selection");
     await click("page-copy-library-data", "copied by a library format");
     const report = { armed, copies };
-    const reportDirectory = join(process.cwd(), ".openbot-build");
-    await mkdir(reportDirectory, { recursive: true });
-    await writeFile(join(reportDirectory, "browser-live-view-page-copy.json"), `${JSON.stringify(report, null, 2)}\n`);
+    await writeJsonReport(".openbot-build/browser-live-view-page-copy.json", report);
     if (!armed) throw new Error("The live view did not arm the page that loaded for page copies.");
     if (copies.includes("written without a click"))
       throw new Error("A page copy with no user action reached the member.");
@@ -4554,21 +4445,7 @@ async function runLiveViewClipboard(browser: BrowserHost, tabId: string, content
     if (Date.now() > focusDeadline) {
       throw new Error("A live view click did not focus the field in a cross-origin frame.");
     }
-    for (const action of ["move", "down", "up"] as const) {
-      await runCauseEffect(
-        browser.dispatchViewInput(tabId, {
-          type: "pointer",
-          action,
-          x: 160,
-          y: 340,
-          button: "left",
-          clickCount: action === "move" ? 0 : 1,
-          deltaX: 0,
-          deltaY: 0,
-          modifiers: 0,
-        }),
-      );
-    }
+    await clickLiveView(browser, tabId, 160, 340);
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   await runCauseEffect(browser.dispatchViewInput(tabId, { type: "paste", text: "across origins" }));
@@ -4595,32 +4472,23 @@ async function runLiveViewClipboard(browser: BrowserHost, tabId: string, content
   const hostClipboardHasMemberText = (await clipboard.readText()).includes(pasted);
   if (hostClipboardHasMemberText) throw new Error("A live view copy or paste wrote the host clipboard.");
 
-  const reportDirectory = join(process.cwd(), ".openbot-build");
-  await mkdir(reportDirectory, { recursive: true });
-  await writeFile(
-    join(reportDirectory, "browser-live-view-clipboard.json"),
-    `${JSON.stringify(
-      {
-        afterPasteKeys,
-        pasteEvent,
-        afterPaste,
-        copied,
-        tooLarge,
-        afterStaleCut,
-        afterCut,
-        framePasteEvent,
-        fromFrame,
-        crossOriginPasteEvent,
-        crossOriginValue,
-        fromCrossOriginFrame,
-        afterCrossOriginCut,
-        fromPassword,
-        hostClipboardHasMemberText,
-      },
-      null,
-      2,
-    )}\n`,
-  );
+  await writeJsonReport(".openbot-build/browser-live-view-clipboard.json", {
+    afterPasteKeys,
+    pasteEvent,
+    afterPaste,
+    copied,
+    tooLarge,
+    afterStaleCut,
+    afterCut,
+    framePasteEvent,
+    fromFrame,
+    crossOriginPasteEvent,
+    crossOriginValue,
+    fromCrossOriginFrame,
+    afterCrossOriginCut,
+    fromPassword,
+    hostClipboardHasMemberText,
+  });
   await contents.executeJavaScript(
     `for (const id of ['live-view-text', 'live-view-password', 'live-view-frame']) document.getElementById(id)?.remove();`,
     true,
@@ -4695,7 +4563,7 @@ async function waitForKeyInput(browser: BrowserHost, tabId: string, contents: We
 async function runFileInputPagesScenario(browser: BrowserHost, origin: string, temporaryRoot: string): Promise<void> {
   const report: Record<string, boolean> = {};
   const read = async (page: string) => {
-    const { tab, contents } = await openTabWithContents(browser, `${origin}/${page}`, "smoke-thread", "smoke-bot");
+    const { tab, contents } = await openTabWithContents(browser, `${origin}/${page}`);
     const result = await callBrowserTool(browser, "snapshot", { tabId: tab.id, image: "auto" });
     return { tab, contents, result, hasImage: result.contentItems.some((item) => item.type === "inputImage") };
   };
@@ -4721,20 +4589,17 @@ async function runFileInputPagesScenario(browser: BrowserHost, origin: string, t
   await callBrowserTool(browser, "upload_files", { tabId: tab.id, target, paths: [path] });
   report.sameRefUploadsTwice = (await contents.executeJavaScript("document.body.dataset.uploads", true)) === "2";
   await runCauseEffect(browser.close(tab.id));
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(".openbot-build/browser-file-input-pages.json", JSON.stringify(report, null, 2));
+  await writeJsonReport(".openbot-build/browser-file-input-pages.json", report);
   if (Object.values(report).includes(false))
     throw new Error(`A file input changed how a page is read: ${JSON.stringify(report)}`);
 }
 
 async function runDoubleClickScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const doubleUrl = `${origin}/blocking-frame?double-click`;
-  const doubleTab = await runCauseEffect(browser.open(doubleUrl, "smoke-thread", "smoke-bot"));
+  const { tab: doubleTab, contents: doubleContents } = await openTabWithContents(
+    browser,
+    `${origin}/blocking-frame?double-click`,
+  );
   try {
-    const doubleContents = webContents
-      .getAllWebContents()
-      .find((contents) => !contents.isDestroyed() && contents.getURL() === doubleUrl);
-    if (!doubleContents) throw new Error("Double-click fixture web contents were not available.");
     await doubleContents.executeJavaScript(
       `(() => {
     const button = document.createElement('button');
@@ -4949,12 +4814,7 @@ async function runControlActions(browser: BrowserHost, tabId: string, v2Contents
 }
 
 async function runKeyboardScenario(browser: BrowserHost, origin: string, temporaryRoot: string): Promise<void> {
-  const { tab: keysTab, contents: keysContents } = await openTabWithContents(
-    browser,
-    `${origin}/keys`,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab: keysTab, contents: keysContents } = await openTabWithContents(browser, `${origin}/keys`);
   const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
   const unsubscribe = browser.onDocumentChanged((tabId, documentIds) => {
     retainedDocumentChanges.push({ tabId, documentIds });
@@ -5082,12 +4942,7 @@ function snapshotFocus(snapshot: DynamicRecord): { tag: string; name: string; ed
 }
 
 async function runCanvasGridScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const { tab: gridTab, contents: gridContents } = await openTabWithContents(
-    browser,
-    `${origin}/grid`,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab: gridTab, contents: gridContents } = await openTabWithContents(browser, `${origin}/grid`);
   const cellState = () => gridContents.executeJavaScript("document.querySelector('#grid-state').textContent", true);
   try {
     const selected = await callBrowserTool(browser, "click", {
@@ -5149,17 +5004,7 @@ async function runStagedUploadScenario(
   uploadPath: string,
   missingPath: string,
 ): Promise<void> {
-  const uploads = new BrowserUploads({
-    browser,
-    attachments: {
-      openSources: (_agentId, paths) =>
-        attachmentCall(() =>
-          Promise.all(paths.map(async (path) => ({ path, handle: await open(path, constants.O_RDONLY) }))),
-        ),
-    },
-    isStopping: () => false,
-    hasTakeover: () => false,
-  });
+  const uploads = smokeUploads(browser);
   const upload = (target: unknown, paths: string[]) => {
     browserToolCall += 1;
     return runCauseEffect(
@@ -5254,17 +5099,7 @@ async function runChatUploadQuotaScenario(browser: BrowserHost, origin: string, 
   const mebibyte = 1024 * 1024;
   const root = await mkdtemp(join(temporaryRoot, "chat-upload-quota-"));
   const previousActiveTabId = browser.activeTabId;
-  const uploads = new BrowserUploads({
-    browser,
-    attachments: {
-      openSources: (_agentId, paths) =>
-        attachmentCall(() =>
-          Promise.all(paths.map(async (path) => ({ path, handle: await open(path, constants.O_RDONLY) }))),
-        ),
-    },
-    isStopping: () => false,
-    hasTakeover: () => false,
-  });
+  const uploads = smokeUploads(browser);
   const retained: Promise<void>[] = [];
   const stopRetaining = browser.onChanged((tabs) => {
     retained.push(runCauseEffect(uploads.retainTabs(tabs)));
@@ -5338,12 +5173,7 @@ async function runChatUploadQuotaScenario(browser: BrowserHost, origin: string, 
     if (!afterClose.success) {
       throw new Error(`Closing a chat tab did not free its upload space: ${toolError(afterClose)}`);
     }
-    const { tab: largeTab, contents: largeContents } = await openTabWithContents(
-      browser,
-      `${origin}/v2`,
-      chats.b.threadId,
-      chats.b.agentId,
-    );
+    const { tab: largeTab, contents: largeContents } = await openTabWithContents(browser, `${origin}/v2`, chats.b);
     opened.push(largeTab.id);
     await checkLargeUploads(
       root,
@@ -5437,7 +5267,7 @@ async function runEvaluationScenario(browser: BrowserHost, tabId: string, v2Cont
 
 async function runWedgedFrameEvaluation(browser: BrowserHost, origin: string): Promise<void> {
   const { port } = new URL(origin);
-  const { tab, contents } = await openTabWithContents(browser, `${origin}/blocking-frame`, "smoke-thread", "smoke-bot");
+  const { tab, contents } = await openTabWithContents(browser, `${origin}/blocking-frame`);
   try {
     const frameStatus = async (status: string) =>
       (await contents.executeJavaScript("document.querySelector('output').textContent", true)) === status;
@@ -5487,76 +5317,24 @@ async function runToolBoundaryScenario(browser: BrowserHost, origin: string): Pr
       }
     }
     process.stdout.write("BrowserHost: runtime tool argument schemas passed.\n");
-    const scopedTabsResult = await runCauseEffect(
-      browser.handleDynamicTool({
-        threadId: "smoke-thread",
-        turnId: "browser-smoke-scope-turn",
-        callId: "browser-smoke-scope-call",
-        ownerAgentId: "smoke-bot",
-        namespace: "openbot_browser",
-        tool: "list_tabs",
-        arguments: {},
-      }),
-    );
-    const scopedTabsContent = scopedTabsResult.contentItems[0];
-    const scopedTabsPayload = scopedTabsContent?.type === "inputText" ? JSON.parse(scopedTabsContent.text) : undefined;
+    const scopedTabsResult = await callBrowserTool(browser, "list_tabs", {});
+    const scopedTabsPayload = toolTextPayload(scopedTabsResult);
     if (
       !scopedTabsResult.success ||
-      !isDynamicRecord(scopedTabsPayload) ||
-      !Array.isArray(scopedTabsPayload.tabs) ||
+      !Array.isArray(scopedTabsPayload?.tabs) ||
       scopedTabsPayload.tabs.some((candidate) => isDynamicRecord(candidate) && candidate.id === otherAgentTab.id)
     ) {
       throw new Error("Dynamic browser tools exposed another agent's tab.");
     }
-    const crossAgentSnapshot = await runCauseEffect(
-      browser.handleDynamicTool({
-        threadId: "smoke-thread",
-        turnId: "browser-smoke-scope-turn",
-        callId: "browser-smoke-cross-agent-call",
-        ownerAgentId: "smoke-bot",
-        namespace: "openbot_browser",
-        tool: "snapshot",
-        arguments: { tabId: otherAgentTab.id },
-      }),
-    );
+    const crossAgentSnapshot = await callBrowserTool(browser, "snapshot", { tabId: otherAgentTab.id });
     if (crossAgentSnapshot.success) throw new Error("Dynamic browser tools accessed another agent's tab.");
-    const crossAgentClose = await runCauseEffect(
-      browser.handleDynamicTool({
-        threadId: "smoke-thread",
-        turnId: "browser-smoke-cross-agent-close-turn",
-        callId: "browser-smoke-cross-agent-close-call",
-        ownerAgentId: "smoke-bot",
-        namespace: "openbot_browser",
-        tool: "close_tab",
-        arguments: { tabId: otherAgentTab.id },
-      }),
-    );
+    const crossAgentClose = await callBrowserTool(browser, "close_tab", { tabId: otherAgentTab.id });
     if (crossAgentClose.success || !browser.listTabs().some((candidate) => candidate.id === otherAgentTab.id)) {
       throw new Error("Dynamic browser tools closed another agent's tab.");
     }
     const closableToolTab = await runCauseEffect(browser.open(`${origin}/cookie`, "smoke-thread", "smoke-bot"));
-    const firstClose = runCauseEffect(
-      browser.handleDynamicTool({
-        threadId: "smoke-thread",
-        turnId: "browser-smoke-close-turn-1",
-        callId: "browser-smoke-close-call-1",
-        ownerAgentId: "smoke-bot",
-        namespace: "openbot_browser",
-        tool: "close_tab",
-        arguments: { tabId: closableToolTab.id },
-      }),
-    );
-    const repeatedClose = runCauseEffect(
-      browser.handleDynamicTool({
-        threadId: "smoke-thread",
-        turnId: "browser-smoke-close-turn-2",
-        callId: "browser-smoke-close-call-2",
-        ownerAgentId: "smoke-bot",
-        namespace: "openbot_browser",
-        tool: "close_tab",
-        arguments: { tabId: closableToolTab.id },
-      }),
-    );
+    const firstClose = callBrowserTool(browser, "close_tab", { tabId: closableToolTab.id });
+    const repeatedClose = callBrowserTool(browser, "close_tab", { tabId: closableToolTab.id });
     const closeResults = await Promise.all([firstClose, repeatedClose]);
     if (closeResults.some((result) => !result.success)) {
       throw new Error("Repeated agent tab close was not idempotent.");
@@ -5718,19 +5496,13 @@ async function runAgentTabBackgroundScenario(browser: BrowserHost, origin: strin
       if (!existing.has(tab.id)) await runCauseEffect(browser.close(tab.id)).catch(() => undefined);
     }
     await runCauseEffect(browser.setVisible({ visible: true, bounds: shownBounds }));
-    await mkdir(".openbot-build", { recursive: true });
-    await writeFile(".openbot-build/browser-agent-tab-background-report.json", JSON.stringify({ cases }, null, 2));
+    await writeJsonReport(".openbot-build/browser-agent-tab-background-report.json", { cases });
   }
   process.stdout.write(`BrowserHost: ${cases.length} agent tab background cases passed.\n`);
 }
 
 async function runStalledPopupScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const { tab: parent, contents } = await openTabWithContents(
-    browser,
-    `${origin}/popup-parent`,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab: parent, contents } = await openTabWithContents(browser, `${origin}/popup-parent`);
   let stalled = false;
   let detached = false;
   const stallSetup = (_event: ElectronEvent, popup: WebContents) => {
@@ -5785,11 +5557,13 @@ async function runStalledPopupScenario(browser: BrowserHost, origin: string): Pr
         (await contents.executeJavaScript("document.querySelector('#result').textContent")) === "Signed in",
       "sign-in callback after popup setup timed out",
     );
-    await mkdir(".openbot-build", { recursive: true });
-    await writeFile(
-      ".openbot-build/browser-stalled-popup.json",
-      JSON.stringify({ stalled, detached, waitMs, viewport: page.viewport, signedIn: true }, null, 2),
-    );
+    await writeJsonReport(".openbot-build/browser-stalled-popup.json", {
+      stalled,
+      detached,
+      waitMs,
+      viewport: page.viewport,
+      signedIn: true,
+    });
   } finally {
     app.off("web-contents-created", stallSetup);
     await runCauseEffect(browser.close(parent.id));
@@ -5798,12 +5572,7 @@ async function runStalledPopupScenario(browser: BrowserHost, origin: string): Pr
 
 async function runPopupScenario(browser: BrowserHost, origin: string): Promise<void> {
   await runStalledPopupScenario(browser, origin);
-  const { tab: parent, contents } = await openTabWithContents(
-    browser,
-    `${origin}/popup-parent`,
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab: parent, contents } = await openTabWithContents(browser, `${origin}/popup-parent`);
   const click = async (tabId: string, role: string, name: string) => {
     const result = await callBrowserTool(browser, "click", {
       tabId,
@@ -5910,7 +5679,7 @@ async function runScreenshotFormatScenario(browser: BrowserHost, origin: string,
     return { type, bytes: Buffer.from(data, "base64"), size: nativeImage.createFromDataURL(image.imageUrl).getSize() };
   };
   const capture = async (path: string, tool: "screenshot" | "snapshot", args: DynamicRecord) => {
-    const { tab, contents } = await openTabWithContents(browser, `${origin}${path}`, "smoke-thread", "smoke-bot");
+    const { tab, contents } = await openTabWithContents(browser, `${origin}${path}`);
     try {
       await waitForPresentedFrame(contents);
       return await callBrowserTool(browser, tool, { tabId: tab.id, ...args });
@@ -5941,16 +5710,17 @@ async function runScreenshotFormatScenario(browser: BrowserHost, origin: string,
   assert.deepEqual(formats, { photo: "jpeg", photoSnapshot: "jpeg", text: "png", clear: "png", saved: "png" });
   assert.deepEqual(photo.size, saved.size);
   assert.ok(photo.bytes.length * 3 <= saved.bytes.length);
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(
-    ".openbot-build/browser-screenshot-format.json",
-    JSON.stringify({ formats, size: photo.size, jpegBytes: photo.bytes.length, pngBytes: saved.bytes.length }, null, 2),
-  );
+  await writeJsonReport(".openbot-build/browser-screenshot-format.json", {
+    formats,
+    size: photo.size,
+    jpegBytes: photo.bytes.length,
+    pngBytes: saved.bytes.length,
+  });
   process.stdout.write("BrowserHost: photo pages gave JPEG images; text and saved screenshots stayed PNG.\n");
 }
 
 async function runStyledRadioScenario(browser: BrowserHost, origin: string): Promise<void> {
-  const { tab, contents } = await openTabWithContents(browser, `${origin}/styled-radio`, "smoke-thread", "smoke-bot");
+  const { tab, contents } = await openTabWithContents(browser, `${origin}/styled-radio`);
   try {
     const checkedRadio = (name: string) =>
       contents.executeJavaScript(`document.querySelector('input[name="${name}"]:checked')?.value ?? null`, true);
@@ -6017,11 +5787,7 @@ async function runStyledRadioScenario(browser: BrowserHost, origin: string): Pro
         output: await contents.executeJavaScript("document.querySelector('output').textContent", true),
       },
     };
-    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
-    await writeFile(
-      join(process.cwd(), ".openbot-build", "browser-styled-radio.json"),
-      `${JSON.stringify(report, null, 2)}\n`,
-    );
+    await writeJsonReport(".openbot-build/browser-styled-radio.json", report);
     assert.deepEqual(report, {
       click: { success: true, output: "BRL:true" },
       textClick: { success: true, currency: "EUR" },
@@ -6038,35 +5804,22 @@ async function runStyledRadioScenario(browser: BrowserHost, origin: string): Pro
 }
 
 async function runCookieBannerScenario(browser: BrowserHost, origin: string): Promise<void> {
-  async function openBanner(suffix: string, owned: boolean) {
+  async function openBanner(suffix: string, owner?: { threadId?: string; agentId?: string }) {
     const url = `${origin}/cookie-banner${suffix}`;
-    const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
-    const tab = await trackStep(`open ${url}`, () =>
-      runCauseEffect(owned ? browser.open(url, "smoke-thread", "smoke-bot") : browser.open(url)),
-    );
-    const contents = await waitForValue(() =>
-      webContents
-        .getAllWebContents()
-        .find(
-          (candidate) =>
-            !existingIds.has(candidate.id) &&
-            !candidate.isDestroyed() &&
-            !candidate.isLoading() &&
-            candidate.getURL() === url,
-        ),
-    );
-    return { tab, contents };
+    const opened = await openTabWithContents(browser, url, owner);
+    await waitFor(async () => !opened.contents.isLoading() && opened.contents.getURL() === url, `${url} to load`);
+    return opened;
   }
-  const agent = await openBanner("", true);
-  const shadow = await openBanner("?shadow", true);
-  const acceptOnly = await openBanner("?accept-only", true);
-  const takeover = await openBanner("?manual", true);
+  const agent = await openBanner("");
+  const shadow = await openBanner("?shadow");
+  const acceptOnly = await openBanner("?accept-only");
+  const takeover = await openBanner("?manual");
   const pageActions = [
-    { name: "footer", ...(await openBanner("?page-action=footer", true)) },
-    { name: "shell", ...(await openBanner("?page-action=shell", true)) },
-    { name: "drawer", ...(await openBanner("?page-action=drawer", true)) },
+    { name: "footer", ...(await openBanner("?page-action=footer")) },
+    { name: "shell", ...(await openBanner("?page-action=shell")) },
+    { name: "drawer", ...(await openBanner("?page-action=drawer")) },
   ];
-  const { tab: personTab, contents: person } = await openBanner("", false);
+  const { tab: personTab, contents: person } = await openBanner("", {});
   try {
     const output = (contents: WebContents) =>
       contents.executeJavaScript("document.querySelector('output')?.textContent ?? ''", true);
@@ -6105,8 +5858,7 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
       takeoverTab: "stopped",
       personTab: { output: personOutput, consentScript: personScript },
     };
-    await mkdir(".openbot-build", { recursive: true });
-    await writeFile(".openbot-build/browser-cookie-banner.json", JSON.stringify(report, null, 2));
+    await writeJsonReport(".openbot-build/browser-cookie-banner.json", report);
     if (report.status !== "passed") throw new Error(`A cookie banner was changed: ${JSON.stringify(report)}`);
   } finally {
     await trackStep("close the agent cookie banner tab", () => runCauseEffect(browser.close(agent.tab.id)));
@@ -6122,16 +5874,47 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
 async function openTabWithContents(
   browser: BrowserHost,
   url: string,
-  ownerThreadId: string,
-  ownerAgentId?: string,
+  owner: { threadId?: string; agentId?: string } = { threadId: "smoke-thread", agentId: "smoke-bot" },
 ): Promise<{ tab: Effect.Success<ReturnType<BrowserHost["open"]>>; contents: WebContents }> {
   const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
-  const tab = await trackStep(`open ${url}`, () => runCauseEffect(browser.open(url, ownerThreadId, ownerAgentId)));
+  const tab = await trackStep(`open ${url}`, () => runCauseEffect(browser.open(url, owner.threadId, owner.agentId)));
   const contents = webContents
     .getAllWebContents()
     .find((candidate) => !existingIds.has(candidate.id) && !candidate.isDestroyed());
   if (!contents) throw new Error(`Browser contents were not created for ${url}.`);
   return { tab, contents };
+}
+
+async function clickLiveView(browser: BrowserHost, tabId: string, x: number, y: number): Promise<void> {
+  for (const action of ["move", "down", "up"] as const) {
+    await runCauseEffect(
+      browser.dispatchViewInput(tabId, {
+        type: "pointer",
+        action,
+        x,
+        y,
+        button: "left",
+        clickCount: action === "move" ? 0 : 1,
+        deltaX: 0,
+        deltaY: 0,
+        modifiers: 0,
+      }),
+    );
+  }
+}
+
+function smokeUploads(browser: BrowserHost): BrowserUploads {
+  return new BrowserUploads({
+    browser,
+    attachments: {
+      openSources: (_agentId, paths) =>
+        attachmentCall(() =>
+          Promise.all(paths.map(async (path) => ({ path, handle: await open(path, constants.O_RDONLY) }))),
+        ),
+    },
+    isStopping: () => false,
+    hasTakeover: () => false,
+  });
 }
 
 function callBrowserTool(
@@ -6203,11 +5986,14 @@ async function runIdentityScenario(browser: BrowserHost, origin: string): Promis
   const second = await checkBrowserIdentity(browser, secondTab.id);
   await runIdentityFrameProbe(browser, origin);
   const requestedHints = await runRequestedHintsProbe(browser, origin);
-  await mkdir(".openbot-build", { recursive: true });
-  await writeFile(
-    ".openbot-build/browser-identity.json",
-    JSON.stringify({ initial, reloaded, navigated, second, requestedHints, requests: recordedIdentityAgents }, null, 2),
-  );
+  await writeJsonReport(".openbot-build/browser-identity.json", {
+    initial,
+    reloaded,
+    navigated,
+    second,
+    requestedHints,
+    requests: recordedIdentityAgents,
+  });
   process.stdout.write("BrowserHost: matching page, reload, navigation, and second-tab identity passed.\n");
 }
 
@@ -6336,24 +6122,21 @@ async function runIdentityFrameProbe(browser: BrowserHost, origin: string): Prom
 }
 
 async function runAmazonLiveProbe(browser: BrowserHost): Promise<void> {
-  const { tab, contents } = await openTabWithContents(
-    browser,
-    "https://www.amazon.com.br/s?k=disco+de+vinil",
-    "smoke-thread",
-    "smoke-bot",
-  );
+  const { tab, contents } = await openTabWithContents(browser, "https://www.amazon.com.br/s?k=disco+de+vinil");
   try {
     const product = "a[href*=\\'/dp/\\']";
-    await waitForLive(
+    await waitFor(
       async () => (await contents.executeJavaScript(`!!document.querySelector('${product}')`, true)) === true,
       "an Amazon product link",
+      30_000,
     );
     const productUrl = await contents.executeJavaScript(`document.querySelector('${product}').href`, true);
     if (!isString(productUrl)) throw new Error("Amazon did not list a product.");
     await runCauseEffect(browser.loadUrl(tab.id, productUrl));
-    await waitForLive(
+    await waitFor(
       async () => contents.mainFrame.framesInSubtree.some((frame) => frame.url.includes("amazon-adsystem.com")),
       "the Amazon ad frame",
+      30_000,
     );
     const evaluated = await callBrowserTool(browser, "evaluate", {
       tabId: tab.id,
@@ -6367,15 +6150,6 @@ async function runAmazonLiveProbe(browser: BrowserHost): Promise<void> {
   } finally {
     await runCauseEffect(browser.close(tab.id));
   }
-}
-
-async function waitForLive(check: () => Promise<boolean>, waitedFor: string): Promise<void> {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    if (await check().catch(() => false)) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`Timed out waiting for ${waitedFor}.`);
 }
 
 async function runGoogleLiveProbe(browser: BrowserHost): Promise<void> {
@@ -6431,7 +6205,7 @@ async function runGoogleLiveProbe(browser: BrowserHost): Promise<void> {
 
 async function runXLiveProbe(browser: BrowserHost): Promise<void> {
   const xTab = await runCauseEffect(browser.open("https://x.com/", "x-live-smoke", "x-live-smoke", true));
-  let loginPage = await waitForXSnapshot(browser, xTab.id, (snapshot) => {
+  let loginPage = await waitForLiveSnapshot(browser, xTab.id, "X", (snapshot) => {
     const normalized = snapshot.text.toLowerCase();
     return (
       normalized.includes("refuse non-essential cookies") ||
@@ -6448,7 +6222,7 @@ async function runXLiveProbe(browser: BrowserHost): Promise<void> {
     element.name.toLowerCase().includes("refuse non-essential cookies"),
   );
   if (!refuseCookies && normalized.includes("refuse non-essential cookies")) {
-    loginPage = await waitForXSnapshot(browser, xTab.id, (snapshot) =>
+    loginPage = await waitForLiveSnapshot(browser, xTab.id, "X", (snapshot) =>
       snapshot.elements.some((element) => element.name.toLowerCase().includes("refuse non-essential cookies")),
     );
     refuseCookies = loginPage.elements.find((element) =>
@@ -6460,9 +6234,10 @@ async function runXLiveProbe(browser: BrowserHost): Promise<void> {
     loginPage = await runCauseEffect(
       browser.act(xTab.id, loginPage.revision, { type: "click", ref: refuseCookies.ref }),
     );
-    loginPage = await waitForXSnapshot(
+    loginPage = await waitForLiveSnapshot(
       browser,
       xTab.id,
+      "X",
       (snapshot) =>
         !snapshot.text.toLowerCase().includes("refuse non-essential cookies") &&
         snapshot.elements.some(
@@ -6480,7 +6255,7 @@ async function runXLiveProbe(browser: BrowserHost): Promise<void> {
     const signIn = loginPage.elements.find((element) => element.name.toLowerCase() === "sign in");
     if (!signIn) throw new Error(`X did not show a sign-in control: ${loginPage.text.slice(0, 500)}`);
     loginPage = await runCauseEffect(browser.act(xTab.id, loginPage.revision, { type: "click", ref: signIn.ref }));
-    loginPage = await waitForXSnapshot(browser, xTab.id, (snapshot) =>
+    loginPage = await waitForLiveSnapshot(browser, xTab.id, "X", (snapshot) =>
       snapshot.elements.some((element) => element.tag === "input" && !element.disabled),
     );
   }
@@ -6493,27 +6268,16 @@ async function runWhatsAppLiveProbe(browser: BrowserHost): Promise<void> {
   const whatsappTab = await runCauseEffect(
     browser.open("https://web.whatsapp.com/", "whatsapp-live-smoke", "whatsapp-live-smoke", true),
   );
-  const deadline = Date.now() + 30_000;
-  let page = await runCauseEffect(browser.snapshot(whatsappTab.id));
-  while (Date.now() < deadline) {
-    const normalized = page.text.toLowerCase();
-    if (
-      normalized.includes("works with google chrome") ||
-      normalized.includes("update google chrome") ||
-      normalized.includes("phone number") ||
-      normalized.includes("scan")
-    ) {
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    page = await runCauseEffect(browser.snapshot(whatsappTab.id));
-  }
+  const page = await waitForLiveSnapshot(
+    browser,
+    whatsappTab.id,
+    "WhatsApp",
+    ({ text }) => /works with google chrome|update google chrome|phone number|scan/u.test(text.toLowerCase()),
+    30_000,
+  );
   const normalized = page.text.toLowerCase();
   if (normalized.includes("works with google chrome") || normalized.includes("update google chrome")) {
     throw new Error(`WhatsApp rejected the embedded browser: ${page.url} ${page.text.slice(0, 500)}`);
-  }
-  if (!normalized.includes("phone number") && !normalized.includes("scan")) {
-    throw new Error(`WhatsApp returned an unexpected page: ${page.url} ${page.text.slice(0, 500)}`);
   }
   process.stdout.write("BrowserHost: WhatsApp login page loaded without a browser block.\n");
 }
@@ -6522,20 +6286,16 @@ async function runCanvaLiveProbe(browser: BrowserHost): Promise<void> {
   const canvaTab = await runCauseEffect(
     browser.open("https://www.canva.com/presentations/", "canva-live-smoke", "canva-live-smoke", true),
   );
-  const deadline = Date.now() + 30_000;
-  let page = await runCauseEffect(browser.snapshot(canvaTab.id));
-  while (Date.now() < deadline) {
-    const normalized = page.text.toLowerCase();
-    if (normalized.includes("update your browser") || normalized.includes("presentation")) break;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    page = await runCauseEffect(browser.snapshot(canvaTab.id));
-  }
+  const page = await waitForLiveSnapshot(
+    browser,
+    canvaTab.id,
+    "Canva",
+    ({ text }) => /update your browser|presentation/u.test(text.toLowerCase()),
+    30_000,
+  );
   const normalized = page.text.toLowerCase();
   if (normalized.includes("update your browser")) {
     throw new Error(`Canva rejected the embedded browser: ${page.url} ${page.text.slice(0, 500)}`);
-  }
-  if (!normalized.includes("presentation")) {
-    throw new Error(`Canva returned an unexpected page: ${page.url} ${page.text.slice(0, 500)}`);
   }
   process.stdout.write("BrowserHost: Canva presentations page loaded without a browser block.\n");
 }
@@ -6589,37 +6349,36 @@ async function runFramerLiveProbe(browser: BrowserHost, panelBounds: BrowserBoun
   }
 }
 
-async function waitForXSnapshot(
+type LiveSnapshot = Effect.Success<ReturnType<BrowserHost["snapshot"]>>;
+
+async function waitForLiveSnapshot(
   browser: BrowserHost,
   tabId: string,
-  predicate: (snapshot: Effect.Success<ReturnType<BrowserHost["snapshot"]>>) => boolean,
-): Promise<Effect.Success<ReturnType<BrowserHost["snapshot"]>>> {
-  const deadline = Date.now() + 20_000;
+  site: string,
+  predicate: (snapshot: LiveSnapshot) => boolean,
+  timeoutMs = 20_000,
+): Promise<LiveSnapshot> {
+  const deadline = Date.now() + timeoutMs;
   let snapshot = await runCauseEffect(browser.snapshot(tabId));
   while (Date.now() < deadline) {
     if (predicate(snapshot)) return snapshot;
     await new Promise((resolve) => setTimeout(resolve, 250));
     snapshot = await runCauseEffect(browser.snapshot(tabId));
   }
-  throw new Error(`Timed out waiting for X: ${snapshot.url} ${snapshot.text.slice(0, 500)}`);
+  throw new Error(`Timed out waiting for ${site}: ${snapshot.url} ${snapshot.text.slice(0, 500)}`);
 }
 
-async function waitForGoogleSnapshot(
+function waitForGoogleSnapshot(
   browser: BrowserHost,
   tabId: string,
-  predicate: (snapshot: Effect.Success<ReturnType<BrowserHost["snapshot"]>>) => boolean,
-): Promise<Effect.Success<ReturnType<BrowserHost["snapshot"]>>> {
-  const deadline = Date.now() + 20_000;
-  let snapshot = await runCauseEffect(browser.snapshot(tabId));
-  while (Date.now() < deadline) {
+  predicate: (snapshot: LiveSnapshot) => boolean,
+): Promise<LiveSnapshot> {
+  return waitForLiveSnapshot(browser, tabId, "the Google sign-in step", (snapshot) => {
     if (snapshot.text.toLowerCase().includes("type the text you hear or see")) {
       throw new Error("Google requested a CAPTCHA. Complete the sign-in check manually.");
     }
-    if (predicate(snapshot)) return snapshot;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    snapshot = await runCauseEffect(browser.snapshot(tabId));
-  }
-  throw new Error("Timed out waiting for the Google sign-in step.");
+    return predicate(snapshot);
+  });
 }
 
 async function expectFailure(operation: () => Promise<unknown>, message: RegExp): Promise<void> {
@@ -6631,23 +6390,10 @@ interface FinishedDownload {
   path: string;
 }
 
-function nextDownloadDone(contents: WebContents, step: string): Promise<FinishedDownload> {
-  const { session } = contents;
-  return new Promise((resolve, reject) => {
-    const started = (_event: ElectronEvent, item: DownloadItem, source: WebContents) => {
-      if (source !== contents) return;
-      session.off("will-download", started);
-      item.once("done", (_doneEvent, state) => {
-        clearTimeout(timer);
-        resolve({ state, path: item.getSavePath() });
-      });
-    };
-    const timer = setTimeout(() => {
-      session.off("will-download", started);
-      reject(new Error(`Timed out waiting for ${step}.`));
-    }, 30_000);
-    session.on("will-download", started);
-  });
+async function nextDownloadDone(contents: WebContents, step: string): Promise<FinishedDownload> {
+  const [download] = await trackDownloads(contents, 1, step).done;
+  if (!download) throw new Error(`No download finished for ${step}.`);
+  return download;
 }
 
 function trackDownloads(
@@ -6706,9 +6452,9 @@ async function trackStep<T>(step: string, run: () => Promise<T>): Promise<T> {
   }
 }
 
-async function waitFor(check: () => Promise<boolean>, waitedFor: string): Promise<void> {
+async function waitFor(check: () => Promise<boolean>, waitedFor: string, timeoutMs = 5_000): Promise<void> {
   await trackStep(`wait for ${waitedFor}`, async () => {
-    const deadline = Date.now() + 5_000;
+    const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       try {
         if (await check()) return;

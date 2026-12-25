@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { z } from "zod";
+import { argument as option } from "../script-arguments";
 import { hostingCopy, MACHINE_HOSTING } from "./pool-machine";
 
 const logger = createOpenBotLogger("pool-move-e2e");
@@ -58,11 +59,6 @@ function record(phase: string, step: string, pass: boolean, evidence: unknown) {
     report = z.object({ steps: z.array(z.any()) }).parse(JSON.parse(readFileSync(REPORT, "utf8")));
   } catch {}
   writeFileSync(REPORT, `${JSON.stringify({ steps: [...report.steps, steps.at(-1)] }, null, 2)}\n`);
-}
-
-function option(name: string): string | undefined {
-  const prefix = `--${name}=`;
-  return process.argv.find((argument) => argument.startsWith(prefix))?.slice(prefix.length);
 }
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;

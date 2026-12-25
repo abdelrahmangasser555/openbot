@@ -124,15 +124,9 @@ export function snapshotProcesses(rows: ProcessTableRow[]): ProcessSnapshot[] {
   return rows.map((row) => ({ pid: row.pid, type: classifyChromiumProcess(row.command), cpuSeconds: row.cpuSeconds }));
 }
 
-interface ProcessCpuSeconds {
-  pid: number;
-  type: ChromiumProcessType;
-  cpuSeconds: number;
-}
-
-function cpuSecondsBetween(before: ProcessSnapshot[], after: ProcessSnapshot[]): ProcessCpuSeconds[] {
+function cpuSecondsBetween(before: ProcessSnapshot[], after: ProcessSnapshot[]): ProcessSnapshot[] {
   const start = new Map(before.map((process) => [process.pid, process]));
-  const used: ProcessCpuSeconds[] = [];
+  const used: ProcessSnapshot[] = [];
   for (const process of after) {
     const previous = start.get(process.pid);
     if (!previous) continue;
@@ -187,7 +181,7 @@ export function summarize(samples: CpuSample[], label: string): CpuReport {
   };
 }
 
-function round(value: number): number {
+export function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
 

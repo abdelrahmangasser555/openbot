@@ -7,10 +7,10 @@ import {
   CUA_DRIVER_TARGETS,
   type CuaDriverLock,
   type CuaDriverTarget,
-  cuaDriverTargets,
   parseCuaDriverLock,
 } from "./cua-driver-lock";
 import { sha256 } from "./remote-desktop-runtime-release";
+import { noteUnassertedTargets } from "./unasserted-runtime-targets";
 
 const REPOSITORY = "https://github.com/trycua/cua";
 
@@ -73,13 +73,6 @@ if (import.meta.main) {
   if (!version) throw new Error("Usage: bun scripts/pin-cua-driver.ts <version>");
   const pin = await pinCuaDriver(version);
   process.stdout.write(`${JSON.stringify({ cuaDriver: pin }, null, 2)}\n`);
-  for (const target of cuaDriverTargets) {
-    if (
-      `${CUA_DRIVER_TARGETS[target].platform}-${CUA_DRIVER_TARGETS[target].architecture}` !==
-      `${process.platform}-${process.arch}`
-    ) {
-      process.stdout.write(`This host cannot run the ${target} binary, so its version is not asserted.\n`);
-    }
-  }
+  noteUnassertedTargets();
   process.stdout.write('Copy the "cuaDriver" block above into native-runtime.lock.json.\n');
 }

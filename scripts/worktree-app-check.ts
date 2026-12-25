@@ -7,14 +7,10 @@ import type { Page } from "playwright-core";
 import { developmentUserDataName, readDevelopmentInstanceId } from "../src/main/development-profile";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords } from "./dev-automation/instance-registry";
-
-export function checkArgument(key: string) {
-  const marker = `--${key}=`;
-  return process.argv.find((arg) => arg.startsWith(marker))?.slice(marker.length);
-}
+import { argument } from "./script-arguments";
 
 function appForCheck(command: string) {
-  const requested = checkArgument("instance");
+  const requested = argument("instance");
   const target = readDevelopmentInstanceId(requested);
   assertMutationAllowed({
     command,

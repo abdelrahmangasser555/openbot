@@ -7,24 +7,18 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentEvent } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
-import type { OpenBotToolResponse } from "../src/backend/agent/routine-tools";
 import { AgentStore } from "../src/backend/agent-store";
 import { AgentWaitStore } from "../src/backend/agent-waits/agent-wait-store";
 import { AgentWaits, AWAIT_EVENT_TOOL, CLOSE_WAIT_TOOL, LIST_WAITS_TOOL } from "../src/backend/agent-waits/agent-waits";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { type E2eStep, makeStep } from "./e2e-report";
+import { toolResponseBody } from "./tool-response";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "agent-waits-tools-e2e");
 const TURN_ID = "agent-waits-e2e-turn";
-
-interface Step {
-  name: string;
-  passed: boolean;
-  detail?: unknown;
-  error?: string;
-}
 
 interface ListedWait {
   waitId: string;
@@ -34,28 +28,9 @@ interface ListedWait {
   hasRequestText: boolean;
 }
 
-const report: { passed: boolean; steps: Step[] } = { passed: false, steps: [] };
+const report: { passed: boolean; steps: E2eStep[] } = { passed: false, steps: [] };
 
-async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
-  process.stdout.write(`- ${name}\n`);
-  try {
-    const value = await run();
-    report.steps.push({ name, passed: true, detail: value });
-    return value;
-  } catch (error) {
-    report.steps.push({ name, passed: false, error: error instanceof Error ? error.message : String(error) });
-    throw error;
-  }
-}
-
-function body(response: OpenBotToolResponse | null): { success: boolean; value: DynamicRecord } {
-  assert.ok(response, "AgentWaits answers the tool.");
-  const item = response.contentItems[0];
-  assert.ok(item && item.type === "inputText", "The answer is text.");
-  const value = JSON.parse(item.text);
-  assert.ok(isDynamicRecord(value), "The answer is a JSON object.");
-  return { success: response.success, value };
-}
+const step = makeStep(report.steps);
 
 const root = await mkdtemp(join(tmpdir(), "openbot-agent-waits-"));
 const database = new OpenBotDatabase(join(root, "state"));
@@ -82,7 +57,7 @@ const waits = new AgentWaits({
 });
 
 function call(agentId: string, tool: string, args: unknown) {
-  return body(
+  return toolResponseBody(
     waits.handleTool(
       {
         threadId: `thread-${agentId}`,

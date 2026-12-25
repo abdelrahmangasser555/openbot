@@ -114,6 +114,7 @@ try {
     args:
       | { query: string; after?: string; limit?: number; cursor?: string }
       | { cursor: string; limit?: number }
+      | { limit: number }
       | { messageId: string; includeWorkSteps?: boolean },
   ) => {
     const response = await runCauseEffect(history.call(agent.id, threadId, tool, args));
@@ -184,10 +185,7 @@ try {
     assert.ok(error instanceof z.ZodError, `${tool} did not refuse the arguments.`);
     return error.issues[0]?.path.join(".");
   };
-  const newestRead = await runCauseEffect(history.call(agent.id, threadId, "history_read", { limit: 1 }));
-  const newestReadItem = newestRead.contentItems[0];
-  assert.ok(newestReadItem?.type === "inputText");
-  const { nextCursor: readCursor } = JSON.parse(newestReadItem.text);
+  const { cursor: readCursor } = await page("history_read", { limit: 1 });
   assert.ok(typeof readCursor === "string");
   const cursorRefusals = {
     otherWords: await refusalOf("history_search", { query: "youart", cursor: searchCursor }),

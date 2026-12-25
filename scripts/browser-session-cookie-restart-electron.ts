@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { AgentBrowserProfile } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
-import { app, BrowserWindow, type Cookie, session, type WebContents, webContents } from "electron";
+import { app, BrowserWindow, type Cookie, session } from "electron";
 import { z } from "zod";
 import { BrowserHost } from "../src/backend/browser-host";
 import { SESSION_COOKIE_LIFETIME_SECONDS } from "../src/backend/browser-session-cookies";
@@ -16,6 +16,8 @@ import {
   hiddenFixtureWindow,
   launchFixture,
   listenOnLoopback,
+  loadedContents,
+  writeFixtureReport,
 } from "./browser-electron-fixture";
 
 const { fixtureRoot, reportPath } = fixturePaths();
@@ -189,23 +191,8 @@ async function cookieNamed(partition: string, name: string): Promise<Cookie> {
   return cookie;
 }
 
-function loadedContents(host: BrowserHost, url: string): Promise<WebContents> {
-  return new Promise((resolve) => {
-    const check = () => {
-      const contents = webContents.getAllWebContents().find((item) => item.getURL() === url && !item.isLoading());
-      if (!contents) return false;
-      unsubscribe();
-      resolve(contents);
-      return true;
-    };
-    const unsubscribe = host.onChanged(() => void check());
-    check();
-  });
-}
-
 async function writeReport(status: string, extra: ReportDetails = {}): Promise<void> {
-  await mkdir(dirname(reportPath), { recursive: true });
-  await writeFile(reportPath, `${JSON.stringify({ status, runId, cases, ...extra }, null, 2)}\n`);
+  await writeFixtureReport(reportPath, { status, runId, cases, ...extra });
 }
 
 function recordCase(name: string): void {

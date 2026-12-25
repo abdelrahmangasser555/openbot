@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -131,10 +132,6 @@ const clickSteps = (fake: string): DriverRequest => ({
   name: "run_steps",
   args: { fake, steps: [{ tool: "click", args: { x: 10, y: 10 } }] },
 });
-
-function assert(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
-}
 
 async function main(): Promise<void> {
   if (process.platform !== "linux") {

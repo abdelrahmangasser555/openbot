@@ -7,7 +7,7 @@ import { isMissingProviderSessionError } from "../src/backend/agent/thread-items
 import { type AgentClient, MissingPiSessionError } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
-import { installFakeAgent, readJsonl, runTurn, startThread, stopClients } from "./provider-fakes/host";
+import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, waitForProvider } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-session-loss-e2e");
 const MODEL = "fake/model";
@@ -38,15 +38,7 @@ async function liveProcess(session: string): Promise<number | null> {
   return owners.map((entry) => entry.pid).find((pid) => !exited.has(pid)) ?? null;
 }
 
-async function waitFor<T>(what: string, ready: () => Promise<T | null>): Promise<T> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const value = await ready();
-    if (value !== null) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out: ${what}.`);
-    await new Promise((settle) => setTimeout(settle, 25));
-  }
-}
+const waitForState = (what: string, ready: () => Promise<true | null>) => waitForProvider(what, ready, 10_000);
 
 async function rejection(operation: Promise<unknown>): Promise<Error> {
   try {
@@ -93,7 +85,7 @@ try {
   const lost = await rejection(runTurn(client, first, { model: MODEL, timeoutMs: 20_000 }));
   assert.ok(lost instanceof MissingPiSessionError, `A lost session file is a missing session, not: ${String(lost)}`);
   assert.equal(isMissingProviderSessionError(lost, "pi"), true);
-  await waitFor("the process of the lost session to exit", async () =>
+  await waitForState("the process of the lost session to exit", async () =>
     (await liveProcess(first)) === null ? true : null,
   );
   assert.equal(existsSync(first), false, "Closing the lost session does not leave an empty session file.");

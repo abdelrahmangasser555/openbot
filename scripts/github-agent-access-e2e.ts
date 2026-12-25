@@ -16,8 +16,8 @@ import {
   type McpServerConfig,
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { linkedServerSender, readJsonl, waitForProvider } from "./provider-fakes/host";
+import { mcpServerConfig } from "./mcp-e2e-support";
+import { idleAgentBrowser, linkedServerSender, readJsonl, waitForProvider } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/github-agent-access-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-github-agent-access-"));
@@ -240,28 +240,6 @@ const report: {
   tasks: [],
 };
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
 const github = createServer((request, response) => {
   const chunks: Buffer[] = [];
   request.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -286,19 +264,11 @@ for (const provider of PROVIDERS) await writeFile(executables[provider], FAKES[p
 await new Promise<void>((listening) => github.listen(0, "127.0.0.1", listening));
 const address = github.address();
 assert.ok(address && typeof address === "object", "The stand-in GitHub server has no port.");
-const githubServer: McpServerConfig = {
+const githubServer = mcpServerConfig({
   id: GITHUB_CONNECTOR_MCP_SERVER_ID,
   name: GITHUB_CONNECTOR_MCP_SERVER_NAME,
-  transport: "http",
-  enabled: true,
-  command: "",
-  args: [],
-  env: [],
-  envPassthrough: [],
-  workingDirectory: "",
   url: `http://127.0.0.1:${address.port}/mcp`,
-  headers: [],
-};
+});
 
 const computerUseServer: McpServerConfig = {
   ...githubServer,
@@ -314,7 +284,7 @@ assert.equal(await runCauseEffect(access.load()), true);
 const agents = new AgentService({
   store,
   mailbox,
-  browser,
+  browser: idleAgentBrowser,
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => !PROVIDERS.some((tested) => tested === provider)),
   busyMessageMode: () => "queue",

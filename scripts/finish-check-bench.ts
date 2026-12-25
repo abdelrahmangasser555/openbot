@@ -1970,14 +1970,8 @@ const providers: Provider[] =
 const modelArgument = optionValue("model");
 const parallelCalls = Math.max(1, Number(optionValue("parallel") ?? 1) || 1);
 const reportName = modelArgument ? `report-${modelArgument.replace(/[^\w.-]/g, "-")}.json` : "report.json";
-const runCount = Math.max(
-  1,
-  Number(process.argv.find((argument) => argument.startsWith("--runs="))?.split("=")[1] ?? 1) || 1,
-);
-const caseNames = process.argv
-  .find((argument) => argument.startsWith("--cases="))
-  ?.split("=")[1]
-  ?.split(",");
+const runCount = Math.max(1, Number(optionValue("runs") ?? 1) || 1);
+const caseNames = optionValue("cases")?.split(",");
 const selectedCases = caseNames ? CASES.filter((testCase) => caseNames.includes(testCase.name)) : CASES;
 
 interface Run {

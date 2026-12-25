@@ -110,13 +110,7 @@ function requireTextFlag(flags: Flags): string {
 }
 
 function readTimeout(flags: Flags): number {
-  const raw = flagValue(flags, "timeout");
-  if (raw === null) return DEFAULT_TIMEOUT_MS;
-  const timeout = Number(raw);
-  if (!Number.isInteger(timeout) || timeout <= 0 || timeout > 120_000) {
-    throw new Error("--timeout must be an integer of 1..120000 ms.");
-  }
-  return timeout;
+  return readMilliseconds(flags, "timeout", DEFAULT_TIMEOUT_MS, 1, 120_000);
 }
 
 function readPageSelector(flags: Flags): string | null {

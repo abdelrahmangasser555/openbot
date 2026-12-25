@@ -473,10 +473,7 @@ const withoutTextDecoder = await loadCurrentWithoutTextDecoder();
 const releasedCache: CacheApi<SplitRead> = required(released.createWorkspaceCache(SCOPE));
 const currentCache: CacheApi<SplitRead> = required(current.createWorkspaceCache(SCOPE));
 
-const formatOne = await loadCopiedModule<LegacyRead>(
-  execFileSync("git", ["show", `${FORMAT_ONE_COMMIT}:${CACHE_SOURCE}`], { cwd: ROOT, encoding: "utf8" }),
-  "format-one",
-);
+const formatOne = await loadReleasedModule<LegacyRead>(FORMAT_ONE_COMMIT, "format-one");
 
 const timings: Record<
   | "releasedRead"

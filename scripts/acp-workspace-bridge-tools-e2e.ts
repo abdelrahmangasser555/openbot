@@ -20,7 +20,6 @@ import { AttentionRegistry } from "../src/backend/agent/attention-registry";
 import { openBotTool, toolActivity, toolUsage, toThreadItem } from "../src/backend/agent/thread-items";
 import { checkAgentFolders, confinedReadsAllowed } from "../src/backend/agent/workspace-sandbox";
 import type { AgentClient } from "../src/backend/agent-client";
-import { runCauseEffect } from "../src/backend/effect-boundary";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -28,7 +27,16 @@ import {
   getString,
   type ThreadItem,
 } from "../src/backend/protocol";
-import { installFakeAgent, readJsonl, runTurn, stopClients } from "./provider-fakes/host";
+import { mcpServerConfig } from "./mcp-e2e-support";
+import {
+  idleAttentionOptions,
+  installFakeAgent,
+  readJsonl,
+  runTurn,
+  startThread,
+  stopClients,
+  writeProviderReport,
+} from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-workspace-bridge-tools-e2e");
 
@@ -131,19 +139,13 @@ const KIMI_CLI_CARD_CALLS = [
 
 const KIMI_CLI_CALLS = [...KIMI_CLI_CARDLESS_CALLS, ...KIMI_CLI_CARD_CALLS];
 
-const USER_MCP_SERVER: McpServerConfig = {
+const USER_MCP_SERVER = mcpServerConfig({
   id: "github",
   name: "GitHub",
   transport: "stdio",
-  enabled: true,
   command: "/bin/sh",
   args: ["-c", "sleep 120"],
-  env: [],
-  envPassthrough: [],
-  workingDirectory: "",
-  url: "",
-  headers: [],
-};
+});
 
 const {
   mcpServersLoadWithSession: _waitsForMcpServers,
@@ -405,27 +407,18 @@ function copilotApprovals(name: string): AnswerRequest {
   const { agent, sharedRoot } = copilotFolders(name);
   let asking: AgentClient | undefined;
   const registry = new AttentionRegistry({
+    ...idleAttentionOptions,
     conversation: {
       agentForThread: () => agent.id,
       publicThreadId: (_agentId, threadId) => threadId,
       ensureSnapshot: (agentId, threadId) => ({ agentId, threadId, activeTurnId: null, revision: 0, messages: [] }),
       emitConversation: () => {},
     },
-    browser: {
-      listTabs: () => [],
-      toolCanUseTab: () => false,
-      beginTakeover: () => Effect.succeed(false),
-      endTakeover: () => {},
-    },
-    hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
-    routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
     workspaceSandboxed: () => true,
     confinedReadsAllowed: (_agentId, _threadId, paths) => confinedReadsAllowed(agent, sharedRoot, paths),
     emit: (event) => {
       if (event.type === "approval") asking?.respond(event.approval.requestId, { permissions: {}, scope: "turn" });
     },
-    emitError: () => {},
-    emitRuntimeSnapshot: () => {},
   });
   return (client, request) => {
     asking = client;
@@ -549,11 +542,7 @@ async function run(
     answer(client, request);
   });
   client.start();
-  const response = await runCauseEffect(
-    client.request("thread/start", { cwd: workspace, dynamicTools: DYNAMIC_TOOLS }, (value) => value),
-  );
-  const threadId = getString(getRecord(response, "thread"), "id");
-  assert.ok(threadId, "thread/start answers a thread id.");
+  const threadId = await startThread(client, { cwd: workspace, dynamicTools: DYNAMIC_TOOLS });
   const turn = await runTurn(client, threadId, { timeoutMs: 20_000 });
   const outcomes = Object.fromEntries(
     (await readJsonl<{ event: string; text: string; outcome: string }>(log))
@@ -564,8 +553,6 @@ async function run(
 }
 
 try {
-  await mkdir(OUT, { recursive: true });
-
   const confined = await run("confined", true);
   report.confined = confined;
   assert.equal(confined.status, "completed", "The confined turn completes.");
@@ -837,7 +824,7 @@ try {
   process.exitCode = 1;
 } finally {
   await stopClients(clients);
-  await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  const output = await writeProviderReport(OUT, report);
   await rm(root, { recursive: true, force: true });
-  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  process.stdout.write(output);
 }

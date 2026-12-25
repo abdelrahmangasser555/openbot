@@ -45,13 +45,12 @@ import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository
 import { gc } from "bun";
 import { Effect, Scope } from "effect";
 import { deliveryPromptInput } from "../src/backend/agent/delivery-content";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore, type MessagingOrigin } from "../src/backend/mailbox-store";
 import { chunkMarkdown } from "../src/backend/messaging/messaging-chunks";
-import { type MessagingCredentials, MessagingService } from "../src/backend/messaging/messaging-service";
+import { MessagingService } from "../src/backend/messaging/messaging-service";
 import { MessagingStatusPosts } from "../src/backend/messaging/messaging-status-posts";
 import type { MessagingLink } from "../src/backend/messaging/messaging-store";
 import { WhatsAppRefusedError } from "../src/backend/messaging/messaging-types";
@@ -75,6 +74,10 @@ import { createRoutineResults, resultText } from "../src/backend/routine-results
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { parseStartWhatsAppLinkInput, parseWhatsAppSenderInput } from "../src/main/ipc/messaging-inputs";
 import { decodeWhatsAppOverviewReply } from "../src/preload/messaging-decoding";
+import { type E2eStep, makeStep } from "./e2e-report";
+import { memoryCredentials } from "./messaging-e2e-support";
+import { idleAgentBrowser as browser } from "./provider-fakes/host";
+import { waitFor } from "./wait-for";
 
 const reactionsOnly = process.argv.includes("--reactions-only");
 const unlinkOnly = process.argv.includes("--unlink-only");
@@ -134,14 +137,7 @@ let clockOffset = 0;
 let clockStep = 0;
 let hostLocale: TranslatedLocale = "en";
 
-interface Step {
-  name: string;
-  passed: boolean;
-  detail?: unknown;
-  error?: string;
-}
-
-const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
+const report: { steps: E2eStep[]; passed: boolean; unverified: string[] } = {
   steps: [],
   passed: false,
   unverified: [
@@ -151,31 +147,14 @@ const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
   ],
 };
 
+const reactionStep = makeStep(report.steps, { log: false });
+
 async function step(name: string, run: () => Promise<unknown>): Promise<void> {
   if (!reactionsOnly) await reactionStep(name, run);
 }
 
-async function reactionStep(name: string, run: () => Promise<unknown>): Promise<void> {
-  const entry: Step = { name, passed: false };
-  report.steps.push(entry);
-  try {
-    entry.detail = await run();
-    entry.passed = true;
-  } catch (error) {
-    entry.error = error instanceof Error ? error.message : String(error);
-    throw error;
-  }
-}
-
-async function until<T>(read: () => T | null | undefined | false, label: string, timeoutMs = 10_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out: ${label}.`);
-    await new Promise((resume) => setTimeout(resume, 25));
-  }
-}
+const until = <T>(read: () => T | null | undefined | false, label: string, timeoutMs = 10_000): Promise<T> =>
+  waitFor(label, read, timeoutMs);
 
 interface Sent {
   jid: string;
@@ -444,6 +423,31 @@ function message(input: {
   };
 }
 
+type InboundContext = Parameters<typeof whatsAppInbound>[1];
+
+function inboundContext({
+  rules,
+  ...overrides
+}: Partial<Omit<InboundContext, "rules">> & { rules?: Partial<InboundContext["rules"]> }): InboundContext {
+  return {
+    me: { number: OWNER, lid: null },
+    now: Date.now(),
+    rules: {
+      ownNumber: true,
+      contacts: new Map(),
+      groups: new Set(),
+      readOnly: new Set(),
+      everyMessage: new Set(),
+      ...rules,
+    },
+    chats: new WhatsAppChatState(),
+    isOwnPost: () => false,
+    threadOf: () => null,
+    numberForLid: async () => null,
+    ...overrides,
+  };
+}
+
 async function checkFailureOnOtherHost(notice: Sent): Promise<void> {
   const { jid, id, content } = notice;
   assert.ok("text" in content && typeof content.text === "string");
@@ -455,21 +459,11 @@ async function checkFailureOnOtherHost(notice: Sent): Promise<void> {
     threadKey: "dm",
     buttons: [{ action: "accept", label: "Approve", token: "approval" }],
   });
-  const context = {
+  const context = inboundContext({
     me: { number: OWNER, lid: `${OWNER_LID}@lid` },
-    now: Date.now(),
-    rules: {
-      ownNumber: true,
-      contacts: new Map<string, string>(),
-      groups: new Set([GROUP]),
-      readOnly: new Set<string>(),
-      everyMessage: new Set([GROUP]),
-    },
+    rules: { groups: new Set([GROUP]), everyMessage: new Set([GROUP]) },
     chats,
-    isOwnPost: () => false,
-    threadOf: () => null,
-    numberForLid: async () => null,
-  };
+  });
   const incoming = {
     chat: jid,
     text: content.text,
@@ -480,45 +474,19 @@ async function checkFailureOnOtherHost(notice: Sent): Promise<void> {
   assert.equal(typed?.type, jid === GROUP ? "message" : "action");
 }
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
-function memoryCredentials(): MessagingCredentials & { keys(): string[] } {
-  const values = new Map<string, Record<string, string>>();
-  return {
-    keys: () => [...values.keys()],
-    status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
-    get: (connectionId) => values.get(connectionId) ?? null,
-    set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
-    clear: (connectionId) => Effect.sync(() => void values.delete(connectionId)),
-    retain: (connectionIds) =>
-      Effect.sync(() => {
-        for (const key of values.keys()) if (!connectionIds.has(key)) values.delete(key);
-      }),
-  };
-}
-
 const credentials = memoryCredentials();
 const phone = new FakePhone();
+
+const makeSignalRepository = () => {
+  throw new Error("Not used by the fake socket.");
+};
+
+function linkedStore(name: string, device = 9, now?: () => number): WhatsAppAuthStore {
+  const store = WhatsAppAuthStore.open({ path: join(root, name), key: newStoreKey(), ...(now ? { now } : {}) });
+  store.creds.me = { id: `${OWNER}:${device}@s.whatsapp.net` };
+  store.saveCreds();
+  return store;
+}
 
 interface Booted {
   agents: AgentService;
@@ -540,9 +508,7 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
   const runtime = new WhatsAppRuntime({
     root: whatsappRoot,
     createSocket: phone.create,
-    makeSignalRepository: () => {
-      throw new Error("Not used by the fake socket.");
-    },
+    makeSignalRepository,
     fetchVersion: async () => phone.liveVersions.shift() ?? null,
     now: () => {
       clockOffset += clockStep;
@@ -658,8 +624,8 @@ async function readHistory(
   return JSON.parse(text);
 }
 
-async function postAs(agents: AgentService, agentId: string, place: string, text: string): Promise<void> {
-  const result = await runCauseEffect(
+const postResult = (agents: AgentService, agentId: string, place: string, text: string) =>
+  runCauseEffect(
     agents.messaging.outboundTool(
       agentId,
       { threadId: `thread-${agentId}`, turnId: `turn-${agentId}` },
@@ -668,6 +634,9 @@ async function postAs(agents: AgentService, agentId: string, place: string, text
       () => Effect.succeed([]),
     ),
   );
+
+async function postAs(agents: AgentService, agentId: string, place: string, text: string): Promise<void> {
+  const result = await postResult(agents, agentId, place, text);
   assert.ok(result.success, result.contentItems[0]?.text);
 }
 
@@ -1201,15 +1170,7 @@ async function run() {
           "One post asked WhatsApp more than once about the same contact.",
         );
         phone.lookupFails = false;
-        const refused = await runCauseEffect(
-          agents.messaging.outboundTool(
-            sales.id,
-            { threadId: `thread-${sales.id}`, turnId: `turn-${sales.id}` },
-            "messaging_post",
-            { connection: connectionId(agents), place: jid, text: "Nobody gets this." },
-            () => Effect.succeed([]),
-          ),
-        );
+        const refused = await postResult(agents, sales.id, jid, "Nobody gets this.");
         const text = refused.contentItems[0]?.text ?? "";
         assert.ok(text.includes("OpenBot sent nothing"), `The agent was not told that the post failed: ${text}`);
         assert.ok(text.includes("country code"), "The agent was not told about the country code.");
@@ -1258,15 +1219,7 @@ async function run() {
             name: "Noa",
           });
           const lookupsBefore = phone.lookups.length;
-          const refused = await runCauseEffect(
-            agents.messaging.outboundTool(
-              sales.id,
-              { threadId: `thread-${sales.id}`, turnId: `turn-${sales.id}` },
-              "messaging_post",
-              { connection: connectionId(agents), place: localJid, text: "Nobody gets this." },
-              () => Effect.succeed([]),
-            ),
-          );
+          const refused = await postResult(agents, sales.id, localJid, "Nobody gets this.");
           const text = refused.contentItems[0]?.text ?? "";
           assert.ok(text.includes("OpenBot sent nothing"), `The agent was not told that the post failed: ${text}`);
           assert.ok(text.includes("country code"), "The agent was not told about the country code.");
@@ -1501,6 +1454,63 @@ async function run() {
       return { posts: working() - before, custom, reset: true };
     });
 
+    const openAdapter = async () => {
+      const values = credentials.get(connectionId(agents));
+      assert.ok(values);
+      const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
+        connectionId: "whatsapp-e2e",
+        rateLimited: () => {},
+      });
+      await runCauseEffect(adapter.identify());
+      return adapter;
+    };
+    const ownerTexts = () =>
+      phone.sent.flatMap((sent) =>
+        sent.jid === OWNER_JID && "text" in sent.content && typeof sent.content.text === "string"
+          ? [sent.content.text]
+          : [],
+      );
+    const refill = async (link: MessagingLink, label: string) => {
+      for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; index += 1) {
+        const again = message({ chat: OWNER_JID, fromMe: true, text: `${label} ${index}` });
+        phone.current().receive([again]);
+        await until(() => received(agents, OWNER_JID, again.key.id ?? ""), `${label} ${index}`);
+      }
+    };
+    const completeTurn = async (
+      link: MessagingLink,
+      deliveryId: string,
+      turnId: string,
+      answer: string,
+      fileName?: string,
+    ) => {
+      await runCauseEffect(mailbox.markStarting(deliveryId));
+      const scope = Effect.runSync(Scope.make());
+      const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
+      agents.messaging.event({ type: "turn-started", ...turn }, scope);
+      const file = fileName
+        ? await runCauseEffect(
+            mailbox.storeGeneratedAttachment({
+              bytes: new TextEncoder().encode(`The text of ${fileName}`),
+              name: fileName,
+              mimeType: "text/plain",
+            }),
+          )
+        : null;
+      const snapshot = database.readConversation(link.agentId, link.threadId);
+      snapshot.messages.push({
+        id: `${turnId}:answer`,
+        turnId,
+        author: "assistant",
+        text: answer,
+        createdAt: new Date().toISOString(),
+        status: "completed",
+        ...(file ? { attachments: [file] } : {}),
+      });
+      database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
+      await runCauseEffect(mailbox.markTerminal(deliveryId, "completed", null));
+      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+    };
     const failRequest = async (link: MessagingLink, turnId: string, error: string) => {
       const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
       assert.ok(request, "No request waits in the chat.");
@@ -1516,22 +1526,16 @@ async function run() {
     await step("failed turn: the chat gets the catalog reason, never the provider's own text (#11303)", async () => {
       const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER_JID, "dm");
       assert.ok(link, "No conversation for the owner's chat.");
-      const texts = () =>
-        phone.sent.flatMap((sent) =>
-          sent.jid === OWNER_JID && "text" in sent.content && typeof sent.content.text === "string"
-            ? [sent.content.text]
-            : [],
-        );
       const failTurn = (turnId: string, error: string) => failRequest(link, turnId, error);
       const signIn = sourceText("error.provider.signInExpired", { provider: "Claude" });
       await failTurn("turn-sign-in-expired", signIn);
-      await until(() => texts().includes(signIn), "the sign-in reason");
+      await until(() => ownerTexts().includes(signIn), "the sign-in reason");
       const general = sourceText("status.messaging.failed");
-      const generalPosts = () => texts().filter((text) => text === general).length;
+      const generalPosts = () => ownerTexts().filter((text) => text === general).length;
       const before = generalPosts();
       await failTurn("turn-provider-text", "Claude Code failed: /home/ana/.claude/settings.json is not valid.");
       await until(() => generalPosts() > before, "the general text");
-      assert.ok(!texts().some((text) => text.includes("/home/ana")), "The provider's own text reached WhatsApp.");
+      assert.ok(!ownerTexts().some((text) => text.includes("/home/ana")), "The provider's own text reached WhatsApp.");
       const failNewTurn = async (turnId: string, error: string) => {
         const request = message({ chat: OWNER_JID, fromMe: true, text: `request for ${turnId}` });
         phone.current().receive([request]);
@@ -1540,9 +1544,9 @@ async function run() {
       };
       const endpointStall = sourceText("error.agent.turnStalled", { provider: "My Lab" });
       await failNewTurn("turn-endpoint-stalled", endpointStall);
-      await until(() => texts().includes(endpointStall), "the stall reason that names the endpoint (#28693)");
+      await until(() => ownerTexts().includes(endpointStall), "the stall reason that names the endpoint (#28693)");
       const stalled = sourceText("status.messaging.stalled");
-      const stalledPosts = () => texts().filter((text) => text === stalled).length;
+      const stalledPosts = () => ownerTexts().filter((text) => text === stalled).length;
       const beforePathName = stalledPosts();
       await failNewTurn(
         "turn-path-named-stall",
@@ -1556,7 +1560,7 @@ async function run() {
       );
       await until(() => stalledPosts() > beforeStep, "the stall text without the step detail");
       assert.ok(
-        !texts().some((text) => text.includes("/Users/ana")),
+        !ownerTexts().some((text) => text.includes("/Users/ana")),
         "A local path reached WhatsApp in a stall reason.",
       );
       const custom = "yes";
@@ -1591,11 +1595,7 @@ async function run() {
           false,
           `Another OpenBot's reason was a request: ${otherReason.message?.conversation ?? ""}`,
         );
-      for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; index += 1) {
-        const again = message({ chat: OWNER_JID, fromMe: true, text: `request again ${index}` });
-        phone.current().receive([again]);
-        await until(() => received(agents, OWNER_JID, again.key.id ?? ""), `request again ${index}`);
-      }
+      await refill(link, "request again");
       return { reason: signIn, general };
     });
 
@@ -1604,41 +1604,16 @@ async function run() {
       assert.ok(link, "No conversation for the owner's chat.");
       const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
       assert.ok(request, "No request waits in the owner's chat.");
-      await runCauseEffect(mailbox.markStarting(request.delivery.id));
-      const scope = Effect.runSync(Scope.make());
-      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-answer-with-address" };
-      agents.messaging.event({ type: "turn-started", ...turn }, scope);
       const answer =
         "Write to kontakt@example.pl or open https://wa.me/48500100200?text=Hi%20there. password=hunter2, key sk-ant-api03-e2efakekey";
-      const snapshot = database.readConversation(link.agentId, link.threadId);
-      snapshot.messages.push({
-        id: `${turn.turnId}:answer`,
-        turnId: turn.turnId,
-        author: "assistant",
-        text: answer,
-        createdAt: new Date().toISOString(),
-        status: "completed",
-      });
-      database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
-      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
-      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+      await completeTurn(link, request.delivery.id, "turn-answer-with-address", answer);
       const expected =
         "Write to kontakt@example.pl or open https://wa.me/48500100200?text=Hi%20there. password=hunter2, key [redacted]";
-      const texts = () =>
-        phone.sent.flatMap((sent) =>
-          sent.jid === OWNER_JID && "text" in sent.content && typeof sent.content.text === "string"
-            ? [sent.content.text]
-            : [],
-        );
-      await until(() => texts().some((text) => text.includes("kontakt")), "the answer");
-      const posted = texts().find((text) => text.includes("kontakt"));
+      await until(() => ownerTexts().some((text) => text.includes("kontakt")), "the answer");
+      const posted = ownerTexts().find((text) => text.includes("kontakt"));
       assert.equal(posted, expected, "The answer changed on its way to WhatsApp.");
-      assert.ok(!texts().some((text) => text.includes("e2efakekey")), "An API key reached WhatsApp.");
-      for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; index += 1) {
-        const again = message({ chat: OWNER_JID, fromMe: true, text: `answer request again ${index}` });
-        phone.current().receive([again]);
-        await until(() => received(agents, OWNER_JID, again.key.id ?? ""), `answer request again ${index}`);
-      }
+      assert.ok(!ownerTexts().some((text) => text.includes("e2efakekey")), "An API key reached WhatsApp.");
+      await refill(link, "answer request again");
       return { posted };
     });
 
@@ -1662,39 +1637,7 @@ async function run() {
               messageId === undefined || mailbox.messagingOrigin(entry.delivery.id)?.platformMessageId === messageId,
           );
         assert.ok(request, "No request waits in the owner's chat.");
-        await runCauseEffect(mailbox.markStarting(request.delivery.id));
-        const scope = Effect.runSync(Scope.make());
-        const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
-        agents.messaging.event({ type: "turn-started", ...turn }, scope);
-        const file = fileName
-          ? await runCauseEffect(
-              mailbox.storeGeneratedAttachment({
-                bytes: new TextEncoder().encode(`The text of ${fileName}`),
-                name: fileName,
-                mimeType: "text/plain",
-              }),
-            )
-          : null;
-        const snapshot = database.readConversation(link.agentId, link.threadId);
-        snapshot.messages.push({
-          id: `${turnId}:answer`,
-          turnId,
-          author: "assistant",
-          text: answer,
-          createdAt: new Date().toISOString(),
-          status: "completed",
-          ...(file ? { attachments: [file] } : {}),
-        });
-        database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
-        await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
-        agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
-      };
-      const refill = async (label: string) => {
-        for (let index = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; index += 1) {
-          const again = message({ chat: OWNER_JID, fromMe: true, text: `${label} ${index}` });
-          phone.current().receive([again]);
-          await until(() => received(agents, OWNER_JID, again.key.id ?? ""), `${label} ${index}`);
-        }
+        await completeTurn(link, request.delivery.id, turnId, answer, fileName);
       };
 
       const answer = "Your report is ready.";
@@ -1792,7 +1735,7 @@ async function run() {
         phone.noDeviceList = null;
         await runCauseEffect(messaging.setWhatsAppWorkingMessage(OWNER, true));
       }
-      await refill("refused after close again");
+      await refill(link, "refused after close again");
       return { notice: notice?.text, posts: posts(answer), afterClose: notices().at(-1)?.text };
     });
 
@@ -1809,22 +1752,7 @@ async function run() {
         assert.ok(request, "No request waits in the owner's chat.");
         const requestId = mailbox.messagingOrigin(request.delivery.id)?.platformMessageId;
         assert.ok(requestId, "The request has no WhatsApp message.");
-        await runCauseEffect(mailbox.markStarting(request.delivery.id));
-        const scope = Effect.runSync(Scope.make());
-        const turn = { agentId: link.agentId, threadId: link.threadId, turnId: `turn-quiet-${index}` };
-        agents.messaging.event({ type: "turn-started", ...turn }, scope);
-        const snapshot = database.readConversation(link.agentId, link.threadId);
-        snapshot.messages.push({
-          id: `${turn.turnId}:answer`,
-          turnId: turn.turnId,
-          author: "assistant",
-          text: answer,
-          createdAt: new Date().toISOString(),
-          status: "completed",
-        });
-        database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
-        await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
-        agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+        await completeTurn(link, request.delivery.id, `turn-quiet-${index}`, answer);
         await until(
           () =>
             phone.sent.some(
@@ -1854,11 +1782,7 @@ async function run() {
           !sentTexts.some((text) => text.includes("NO_REPLY") || text.includes("[[no-update]]")),
           "The quiet token reached WhatsApp.",
         );
-        for (let attempt = 1; mailbox.unresolvedMessagingDeliveries(link.linkId).length < 2; attempt += 1) {
-          const again = message({ chat: OWNER_JID, fromMe: true, text: `quiet request again ${index}-${attempt}` });
-          phone.current().receive([again]);
-          await until(() => received(agents, OWNER_JID, again.key.id ?? ""), `quiet request again ${index}-${attempt}`);
-        }
+        await refill(link, `quiet request again ${index}`);
       });
 
     await step("messaging_post refuses a text that is only a quiet token (#36715)", async () => {
@@ -2140,13 +2064,7 @@ async function run() {
     await step(
       "group quotes: a post quotes only a message that OpenBot knows, with its author and text (#28229)",
       async () => {
-        const values = credentials.get(connectionId(agents));
-        assert.ok(values);
-        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-          connectionId: "whatsapp-e2e",
-          rateLimited: () => {},
-        });
-        await runCauseEffect(adapter.identify());
+        const adapter = await openAdapter();
         const author = `${FRIEND}@s.whatsapp.net`;
         phone.members = [{ id: author }];
         await runCauseEffect(messaging.listWhatsAppGroups(OWNER));
@@ -2216,22 +2134,7 @@ async function run() {
       const requestId = mailbox.messagingOrigin(request.delivery.id)?.platformMessageId;
       assert.ok(requestId, "The group request has no WhatsApp message.");
       const sentBefore = phone.sent.length;
-      await runCauseEffect(mailbox.markStarting(request.delivery.id));
-      const scope = Effect.runSync(Scope.make());
-      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-group-no-reply" };
-      agents.messaging.event({ type: "turn-started", ...turn }, scope);
-      const snapshot = database.readConversation(link.agentId, link.threadId);
-      snapshot.messages.push({
-        id: `${turn.turnId}:answer`,
-        turnId: turn.turnId,
-        author: "assistant",
-        text: "NO_REPLY",
-        createdAt: new Date().toISOString(),
-        status: "completed",
-      });
-      database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
-      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
-      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+      await completeTurn(link, request.delivery.id, "turn-group-no-reply", "NO_REPLY");
       await until(
         () =>
           phone.sent.some(
@@ -2298,13 +2201,12 @@ async function run() {
         await fail("turn-group-provider", "Private provider detail");
         await until(() => notices().length === 2, "the English group notice");
         assert.deepEqual(notices(), [pt, en]);
-        const input = { platform: "whatsapp", workspaceId: OWNER } as const;
-        const { texts } = await runCauseEffect(messaging.statusMessages(input));
+        const { texts } = await runCauseEffect(messaging.statusMessages(OWNER_STATUS));
         const custom = "Vou tentar mais tarde.";
-        await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...texts, failed: custom } }));
+        await runCauseEffect(messaging.statusMessages({ ...OWNER_STATUS, texts: { ...texts, failed: custom } }));
         await fail("turn-group-custom", "Private provider detail");
         await until(() => notices().length === 3, "the custom group notice");
-        await runCauseEffect(messaging.statusMessages({ ...input, texts }));
+        await runCauseEffect(messaging.statusMessages({ ...OWNER_STATUS, texts }));
         await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, true));
         const personalId = await fail("turn-group-personal", signIn);
         await until(
@@ -2331,22 +2233,7 @@ async function run() {
         .unresolvedMessagingDeliveries(link.linkId)
         .find((entry) => mailbox.messagingOrigin(entry.delivery.id)?.platformMessageId === messageId);
       assert.ok(request, "No request waits in the chat.");
-      await runCauseEffect(mailbox.markStarting(request.delivery.id));
-      const scope = Effect.runSync(Scope.make());
-      const turn = { agentId: link.agentId, threadId: link.threadId, turnId };
-      agents.messaging.event({ type: "turn-started", ...turn }, scope);
-      const snapshot = database.readConversation(link.agentId, link.threadId);
-      snapshot.messages.push({
-        id: `${turnId}:answer`,
-        turnId,
-        author: "assistant",
-        text: answer,
-        createdAt: new Date().toISOString(),
-        status: "completed",
-      });
-      database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
-      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
-      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+      await completeTurn(link, request.delivery.id, turnId, answer);
     };
 
     await reactionStep(
@@ -3167,13 +3054,7 @@ async function run() {
         assert.ok(agents.messaging.history.saveFilePath(id, GROUP, "IN-FILE", `${GROUP}|IN-FILE`, copy, 4));
         const withPath = await readHistory(agents, { place: GROUP, query: "plan" });
         assert.deepEqual(withPath.messages[0]?.files, [{ name: "plan.pdf", path: copy }]);
-        const values = credentials.get(id);
-        assert.ok(values);
-        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-          connectionId: "whatsapp-e2e",
-          rateLimited: () => {},
-        });
-        await runCauseEffect(adapter.identify());
+        const adapter = await openAdapter();
         const destination = join(root, "downloaded-plan.pdf");
         await runCauseEffect(
           adapter.download(
@@ -3365,10 +3246,9 @@ async function run() {
           quotedId: first.key.id ?? "",
           quotedParticipant: first.key.participant ?? "",
         });
-        const input = { platform: "whatsapp", workspaceId: OWNER } as const;
-        const { texts } = await runCauseEffect(messaging.statusMessages(input));
+        const { texts } = await runCauseEffect(messaging.statusMessages(OWNER_STATUS));
         const failed = "Vou tentar mais tarde.";
-        await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...texts, failed } }));
+        await runCauseEffect(messaging.statusMessages({ ...OWNER_STATUS, texts: { ...texts, failed } }));
         const custom = message({
           chat: GROUP,
           participant: "48600100903@s.whatsapp.net",
@@ -3383,7 +3263,7 @@ async function run() {
         });
         phone.current().receive([notice, quotedNotice, custom, translated, second]);
         await until(() => received(agents, GROUP, second.key.id ?? ""), "the second unmentioned group message");
-        await runCauseEffect(messaging.statusMessages({ ...input, texts }));
+        await runCauseEffect(messaging.statusMessages({ ...OWNER_STATUS, texts }));
         for (const post of [notice, quotedNotice, custom, translated])
           assert.ok(!received(agents, GROUP, post.key.id ?? ""), "A failure notice started a request.");
         const link = agents.messaging.store.linkByKey(id, GROUP, "dm");
@@ -3472,22 +3352,11 @@ async function run() {
     await step(
       "LID mention: with no saved LID, a mention of the linked number's LID starts work (#15921)",
       async () => {
-        const context = {
-          me: { number: OWNER, lid: null },
-          now: Date.now(),
-          rules: {
-            ownNumber: true,
-            contacts: new Map<string, string>(),
-            groups: new Set([GROUP]),
-            readOnly: new Set<string>(),
-            everyMessage: new Set<string>(),
-          },
-          chats: new WhatsAppChatState(),
-          isOwnPost: () => false,
-          threadOf: () => null,
+        const context = inboundContext({
+          rules: { groups: new Set([GROUP]) },
           numberForLid: async (lid: string) =>
             lid === `${OWNER_LID}@lid` ? OWNER : lid === LID_FRIEND_CHAT ? LID_FRIEND : null,
-        };
+        });
         const listMention = await whatsAppInbound(
           message({
             chat: GROUP,
@@ -3529,21 +3398,10 @@ async function run() {
       "message kinds: wrapped text, stickers, places and polls read as text, control kinds are skipped, other kinds are labeled in the history only (#25818)",
       async () => {
         const chats = new WhatsAppChatState();
-        const context = {
-          me: { number: OWNER, lid: null },
-          now: Date.now(),
-          rules: {
-            ownNumber: true,
-            contacts: new Map([[FRIEND, "Friend"]]),
-            groups: new Set([GROUP]),
-            readOnly: new Set([GROUP]),
-            everyMessage: new Set<string>(),
-          },
+        const context = inboundContext({
+          rules: { contacts: new Map([[FRIEND, "Friend"]]), groups: new Set([GROUP]), readOnly: new Set([GROUP]) },
           chats,
-          isOwnPost: () => false,
-          threadOf: () => null,
-          numberForLid: async () => null,
-        };
+        });
         const longQuestion = `Which day suits you ${"best ".repeat(30)}?`;
         const longOptions = Array.from({ length: 12 }, (_, index) => `Option ${index + 1} on a normal weekday`);
         const kinds: Record<string, proto.IMessage> = {
@@ -3748,13 +3606,7 @@ async function run() {
     });
 
     await step("LID contacts: posts, edits and reactions to a contact with a LID go to the LID chat", async () => {
-      const values = credentials.get(connectionId(agents));
-      assert.ok(values);
-      const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-        connectionId: "whatsapp-e2e",
-        rateLimited: () => {},
-      });
-      await runCauseEffect(adapter.identify());
+      const adapter = await openAdapter();
       const target = { platformChannelId: `${LID_FRIEND}@s.whatsapp.net`, replyThreadId: null };
       const sentFrom = phone.sent.length;
       const status = await runCauseEffect(adapter.post(target, { text: "Working on it" }));
@@ -3795,13 +3647,7 @@ async function run() {
         const saved = message({ chat: accountJid, text: "oi, tudo bem?" });
         phone.current().receive([saved]);
         await until(() => received(agents, accountJid, saved.key.id ?? ""), "the message of the saved contact");
-        const values = credentials.get(connectionId(agents));
-        assert.ok(values);
-        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-          connectionId: "whatsapp-e2e",
-          rateLimited: () => {},
-        });
-        await runCauseEffect(adapter.identify());
+        const adapter = await openAdapter();
         await runCauseEffect(
           adapter.postAnswer({ platformChannelId: accountJid, replyThreadId: null }, "Resposta", null),
         );
@@ -3815,16 +3661,7 @@ async function run() {
         const ids = messaging.whatsappOverview().accounts[0]?.allowedSenders.map((sender) => sender.id) ?? [];
         assert.ok(ids.includes(BRAZIL_ACCOUNT), "The contact was not saved in the form that WhatsApp has.");
         assert.ok(!ids.includes(BRAZIL_TYPED), "The contact was saved as typed.");
-        const posted = await runCauseEffect(
-          agents.messaging.outboundTool(
-            "agent-whatsapp-e2e",
-            { threadId: "thread-whatsapp-e2e", turnId: "turn-whatsapp-e2e" },
-            "messaging_post",
-            { connection: connectionId(agents), place: "+55 31 9 8888-7777", text: "Lembrete" },
-            () => Effect.succeed([]),
-          ),
-        );
-        assert.ok(posted.success, posted.contentItems[0]?.text);
+        await postAs(agents, "agent-whatsapp-e2e", "+55 31 9 8888-7777", "Lembrete");
         await until(() => phone.textsTo(accountJid).includes("Lembrete"), "the post to the typed number");
         return { saved: BRAZIL_ACCOUNT, postedTo: accountJid };
       },
@@ -3836,21 +3673,16 @@ async function run() {
         const accountJid = `${MEXICO_ACCOUNT}@s.whatsapp.net`;
         const probe = async (readOnly: boolean) => {
           const chats = new WhatsAppChatState();
-          const inbound = await whatsAppInbound(message({ chat: accountJid, text: "hola" }), {
-            me: { number: OWNER, lid: null },
-            now: Date.now(),
-            rules: {
-              ownNumber: true,
-              contacts: new Map([[MEXICO_TYPED, "Ada"]]),
-              groups: new Set<string>(),
-              readOnly: new Set(readOnly ? [MEXICO_TYPED] : []),
-              everyMessage: new Set<string>(),
-            },
-            chats,
-            isOwnPost: () => false,
-            threadOf: () => null,
-            numberForLid: async () => null,
-          });
+          const inbound = await whatsAppInbound(
+            message({ chat: accountJid, text: "hola" }),
+            inboundContext({
+              rules: {
+                contacts: new Map([[MEXICO_TYPED, "Ada"]]),
+                readOnly: new Set(readOnly ? [MEXICO_TYPED] : []),
+              },
+              chats,
+            }),
+          );
           return { inbound, saved: chats.recent(accountJid, null, 10).length };
         };
         const readOnly = await probe(true);
@@ -3864,13 +3696,7 @@ async function run() {
         const saved = message({ chat: accountJid, text: "hola, ¿cómo estás?" });
         phone.current().receive([saved]);
         await until(() => received(agents, accountJid, saved.key.id ?? ""), "the message of the saved contact");
-        const values = credentials.get(connectionId(agents));
-        assert.ok(values);
-        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-          connectionId: "whatsapp-e2e",
-          rateLimited: () => {},
-        });
-        await runCauseEffect(adapter.identify());
+        const adapter = await openAdapter();
         await runCauseEffect(
           adapter.postAnswer({ platformChannelId: accountJid, replyThreadId: null }, "Respuesta", null),
         );
@@ -3889,16 +3715,7 @@ async function run() {
           history.messages.some((entry) => entry.text === "hola, ¿cómo estás?"),
           "The history of the contact does not show the message.",
         );
-        const posted = await runCauseEffect(
-          agents.messaging.outboundTool(
-            "agent-whatsapp-e2e",
-            { threadId: "thread-whatsapp-e2e", turnId: "turn-whatsapp-e2e" },
-            "messaging_post",
-            { connection: connectionId(agents), place: "+52 55 1234 5678", text: "Recordatorio" },
-            () => Effect.succeed([]),
-          ),
-        );
-        assert.ok(posted.success, posted.contentItems[0]?.text);
+        await postAs(agents, "agent-whatsapp-e2e", "+52 55 1234 5678", "Recordatorio");
         await until(() => phone.textsTo(accountJid).includes("Recordatorio"), "the post to the typed number");
         return { saved: MEXICO_ACCOUNT, postedTo: accountJid, readOnlySaved: readOnly.saved };
       },
@@ -3979,21 +3796,7 @@ async function run() {
             { action: "decline", label: "Deny", token: "t-decline" },
           ],
         });
-        const context = {
-          me: { number: OWNER, lid: `${OWNER_LID}@lid` },
-          now: Date.now(),
-          rules: {
-            ownNumber: true,
-            contacts: new Map<string, string>(),
-            groups: new Set<string>(),
-            readOnly: new Set<string>(),
-            everyMessage: new Set<string>(),
-          },
-          chats,
-          isOwnPost: () => false,
-          threadOf: () => null,
-          numberForLid: async () => null,
-        };
+        const context = inboundContext({ me: { number: OWNER, lid: `${OWNER_LID}@lid` }, chats });
         const quoted = await whatsAppInbound(
           message({ chat: OWNER_JID, fromMe: true, text: "1", quotedId: "MENU1", quotedParticipant: OWNER_JID }),
           context,
@@ -4152,21 +3955,11 @@ async function run() {
     await step(
       "quotes: a reply to the owner's own message keeps its quote, and only an agent post counts as OpenBot's (#31292)",
       async () => {
-        const context = {
+        const context = inboundContext({
           me: { number: OWNER, lid: `${OWNER_LID}@lid` },
-          now: Date.now(),
-          rules: {
-            ownNumber: true,
-            contacts: new Map<string, string>([[FRIEND, "Friend"]]),
-            groups: new Set<string>([GROUP]),
-            readOnly: new Set<string>(),
-            everyMessage: new Set<string>(),
-          },
-          chats: new WhatsAppChatState(),
+          rules: { contacts: new Map([[FRIEND, "Friend"]]), groups: new Set([GROUP]) },
           isOwnPost: (messageId: string) => messageId === "AGENT-POST",
-          threadOf: () => null,
-          numberForLid: async () => null,
-        };
+        });
         const quoteOf = async (input: Parameters<typeof message>[0]) => {
           const event = await whatsAppInbound(message(input), context);
           assert.equal(event?.type, "message", "A reply did not reach the agent.");
@@ -4225,13 +4018,7 @@ async function run() {
     );
 
     await step("adapter: a post outside the allowed chats is refused, and a late edit becomes a new post", async () => {
-      const values = credentials.get(connectionId(agents));
-      assert.ok(values);
-      const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-        connectionId: "whatsapp-e2e",
-        rateLimited: () => {},
-      });
-      await runCauseEffect(adapter.identify());
+      const adapter = await openAdapter();
       const refused = await Effect.runPromise(
         Effect.result(
           adapter.postAnswer({ platformChannelId: "48611111111@s.whatsapp.net", replyThreadId: null }, "hi", null),
@@ -4266,13 +4053,7 @@ async function run() {
     });
 
     await step("adapter: a post that the server refuses in its ack fails, and is not reported as sent", async () => {
-      const values = credentials.get(connectionId(agents));
-      assert.ok(values);
-      const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-        connectionId: "whatsapp-e2e",
-        rateLimited: () => {},
-      });
-      await runCauseEffect(adapter.identify());
+      const adapter = await openAdapter();
       const contactJid = `${STRANGER}@s.whatsapp.net`;
       phone.refused.set(contactJid, "463");
       try {
@@ -4308,13 +4089,7 @@ async function run() {
     });
 
     await step("adapter: an answer that mentions a person is a new post that notifies them", async () => {
-      const values = credentials.get(connectionId(agents));
-      assert.ok(values);
-      const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-        connectionId: "whatsapp-e2e",
-        rateLimited: () => {},
-      });
-      await runCauseEffect(adapter.identify());
+      const adapter = await openAdapter();
       const target = { platformChannelId: OWNER_JID, replyThreadId: null };
       const sentFrom = phone.sent.length;
       const quiet = await runCauseEffect(adapter.post(target, { text: "Working on it…" }));
@@ -4345,13 +4120,7 @@ async function run() {
     await step(
       "adapter: a group mention by phone number or LID notifies the member with the group's id (#26278)",
       async () => {
-        const values = credentials.get(connectionId(agents));
-        assert.ok(values);
-        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
-          connectionId: "whatsapp-e2e",
-          rateLimited: () => {},
-        });
-        await runCauseEffect(adapter.identify());
+        const adapter = await openAdapter();
         phone.members = [
           { id: `${MEMBER_LID}@lid`, phoneNumber: `${MEMBER}@s.whatsapp.net` },
           { id: `${HIDDEN_LID}@lid` },
@@ -5375,15 +5144,11 @@ async function run() {
     "a socket that stops handling messages reconnects by itself, and stops after three stalls in an hour",
     async () => {
       let clock = Date.now();
-      const store = WhatsAppAuthStore.open({ path: join(root, "stall.db"), key: newStoreKey(), now: () => clock });
-      store.creds.me = { id: `${OWNER}:7@s.whatsapp.net` };
-      store.saveCreds();
+      const store = linkedStore("stall.db", 7, () => clock);
       const session = new WhatsAppSession({
         store,
         createSocket: phone.create,
-        makeSignalRepository: () => {
-          throw new Error("Not used by the fake socket.");
-        },
+        makeSignalRepository,
         fetchVersion: async () => null,
         now: () => clock,
       });
@@ -5434,15 +5199,11 @@ async function run() {
     "a socket that never opens counts as a failed attempt, also a minute after the last open (#17021)",
     async () => {
       let clock = Date.now();
-      const store = WhatsAppAuthStore.open({ path: join(root, "offline.db"), key: newStoreKey(), now: () => clock });
-      store.creds.me = { id: `${OWNER}:8@s.whatsapp.net` };
-      store.saveCreds();
+      const store = linkedStore("offline.db", 8, () => clock);
       const session = new WhatsAppSession({
         store,
         createSocket: phone.create,
-        makeSignalRepository: () => {
-          throw new Error("Not used by the fake socket.");
-        },
+        makeSignalRepository,
         fetchVersion: async () => null,
         now: () => clock,
       });
@@ -5564,16 +5325,6 @@ async function checkKeptOrchestrator(): Promise<void> {
 }
 
 async function checkConnectFailures(): Promise<void> {
-  const linkedStore = (name: string) => {
-    const store = WhatsAppAuthStore.open({ path: join(root, name), key: newStoreKey() });
-    store.creds.me = { id: `${OWNER}:9@s.whatsapp.net` };
-    store.saveCreds();
-    return store;
-  };
-  const makeSignalRepository = () => {
-    throw new Error("Not used by the fake socket.");
-  };
-
   await step("a WhatsApp link cancelled during the version request leaves its closed store alone", async () => {
     const version = Promise.withResolvers<[number, number, number]>();
     const store = linkedStore("cancelled.db");

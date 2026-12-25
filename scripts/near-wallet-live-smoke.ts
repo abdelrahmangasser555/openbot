@@ -16,12 +16,11 @@ import { createAgentApi } from "@near-intents-agent-api/sdk";
 import { type NearWalletStatus, parseNearDepositInput, parseNearWalletCreateInput } from "@openbot/contracts/ipc";
 import { NEAR_WALLET_SIGNING_PAGE_PATH } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { Effect, Result } from "effect";
-import { z } from "zod";
 import { NearWalletService } from "../src/main/near-wallet-service";
 import { NearOwnerSigning } from "../src/main/near-wallet-signing";
 import { NearWalletStore } from "../src/main/near-wallet-store";
 import type { SecretCipher } from "../src/main/provider-credential-store";
-import { KeyedNearGateway } from "./near-wallet-fake-api";
+import { type Fragment, fragmentSchema, KeyedNearGateway } from "./near-wallet-fake-api";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/near-wallet-live");
 const PAGE_ORIGIN = "https://api.openbot.run";
@@ -30,20 +29,6 @@ const TEST_WALLET_EXTERNAL_ID = "openbot-mainnet-test-wallet";
 const FIRST_BUDGET_USD = "5";
 const NEXT_BUDGET_USD = "6";
 const WAIT_MS = 180_000;
-
-const fragmentSchema = z.object({
-  nonce: z.string(),
-  kind: z.enum(["register", "sign"]),
-  action: z.string(),
-  port: z.number().int().positive(),
-  intent: z
-    .object({
-      standard: z.literal("webauthn"),
-      payload: z.object({ challenge: z.string(), rpId: z.string() }),
-    })
-    .optional(),
-});
-type Fragment = z.infer<typeof fragmentSchema>;
 
 interface Step {
   name: string;
@@ -78,6 +63,7 @@ class SoftwarePasskey {
     const fragment = fragmentSchema.parse(
       JSON.parse(Buffer.from(url.slice(prefix.length), "base64url").toString("utf8")),
     );
+    assert.ok(fragment.port, "the development fragment names the loopback port");
     this.signedActions.push(fragment.action);
     const data = Buffer.from(JSON.stringify(this.#answer(fragment))).toString("base64url");
     const response = await fetch(

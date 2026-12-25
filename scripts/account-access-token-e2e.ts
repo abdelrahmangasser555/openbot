@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { redactPostText, redactText } from "@openbot/logging";
@@ -13,6 +11,8 @@ import { RemoteTeamDirectoryClient } from "@openbot/team-client/remote-directory
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { CentralAuthManager } from "../src/main/central-auth-manager";
+import { startAccountServer } from "./account-server";
+import { type E2eCheck, makeRecord } from "./e2e-report";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "account-access-token");
@@ -55,10 +55,8 @@ interface FakeAccountService {
   stop(): void;
 }
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const checks: E2eCheck[] = [];
+const check = makeRecord(checks);
 
 const services: FakeAccountService[] = [];
 
@@ -85,23 +83,8 @@ async function loadMobileAccountFetch(): Promise<MobileAccountFetchModule> {
   return module;
 }
 
-function spawnServer(): Promise<{ child: ChildProcess; port: number }> {
-  const child = spawn(process.execPath, [SERVER], { stdio: ["ignore", "pipe", "inherit"] });
-  return new Promise((resolvePort, reject) => {
-    const timer = setTimeout(() => reject(new Error("The account server did not start.")), START_LIMIT_MS);
-    child.once("exit", (code) => reject(new Error(`The account server stopped with code ${code}.`)));
-    if (!child.stdout) return reject(new Error("The account server has no output."));
-    createInterface({ input: child.stdout }).once("line", (line) => {
-      clearTimeout(timer);
-      const port = Number(JSON.parse(line).port);
-      if (!Number.isInteger(port)) return reject(new Error("The account server has no port."));
-      resolvePort({ child, port });
-    });
-  });
-}
-
 async function startService(initial: ServiceControl): Promise<FakeAccountService> {
-  const { child, port } = await spawnServer();
+  const { child, port } = await startAccountServer(SERVER, [], START_LIMIT_MS);
   const url = `http://127.0.0.1:${port}`;
   const service: FakeAccountService = {
     url,

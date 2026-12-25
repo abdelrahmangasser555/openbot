@@ -577,8 +577,19 @@ async function runDevelopmentServices(
       });
     });
     if (spec.name === "api")
-      await waitForDevelopmentApi(spec.env.OPENBOT_API_PORT, child, holdAppsForApiReply ? apiReplies : apiPortIsOpen);
-    if (spec.name === "remote") await waitForDevelopmentRemote(spec.env.REMOTE_HEALTH_PORT, child);
+      await waitForDevelopmentService(
+        "Auth API",
+        spec.env.OPENBOT_API_PORT,
+        child,
+        holdAppsForApiReply ? apiReplies : apiPortIsOpen,
+      );
+    if (spec.name === "remote")
+      await waitForDevelopmentService(
+        "Signal service",
+        spec.env.REMOTE_HEALTH_PORT,
+        child,
+        healthReplies("/health/ready"),
+      );
   };
 
   const testClient = specs.find((spec) => spec.name === "test-client");
@@ -633,7 +644,8 @@ async function runDevelopmentServices(
     });
     const api = specs.find((spec) => spec.name === "api");
     const apiProcess = processes.get("api");
-    if (api && apiProcess) await waitForDevelopmentApi(api.env.OPENBOT_API_PORT, apiProcess, apiReplies);
+    if (api && apiProcess)
+      await waitForDevelopmentService("Auth API", api.env.OPENBOT_API_PORT, apiProcess, apiReplies);
   } catch (error) {
     await stopAll("SIGTERM");
     throw error;
@@ -728,46 +740,33 @@ function apiPortIsOpen(port: number): Promise<boolean> {
   });
 }
 
-async function apiReplies(port: number): Promise<boolean> {
-  try {
-    const response = await fetch(`http://127.0.0.1:${port}/health/live`, { signal: AbortSignal.timeout(1_000) });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
+const healthReplies =
+  (path: string) =>
+  async (port: number): Promise<boolean> => {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(1_000) });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  };
+const apiReplies = healthReplies("/health/live");
 
-async function waitForDevelopmentApi(
+async function waitForDevelopmentService(
+  name: "Auth API" | "Signal service",
   portValue: string | undefined,
   child: ChildProcess,
   isReady: (port: number) => Promise<boolean>,
 ): Promise<void> {
   const port = readPort(portValue);
-  if (!port) throw new Error("The development API port is missing.");
+  if (!port) throw new Error(`The development ${name} port is missing.`);
   const deadline = Date.now() + SERVICE_START_LIMIT_MS;
   while (Date.now() < deadline) {
-    if (hasStopped(child)) throw new Error("The development Auth API stopped before it became ready.");
+    if (hasStopped(child)) throw new Error(`The development ${name} stopped before it became ready.`);
     if (await isReady(port)) return;
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
   }
-  throw new Error(`The development Auth API did not become ready on port ${port}.`);
-}
-
-async function waitForDevelopmentRemote(portValue: string | undefined, child: ChildProcess): Promise<void> {
-  const port = readPort(portValue);
-  if (!port) throw new Error("The development Signal health port is missing.");
-  const deadline = Date.now() + SERVICE_START_LIMIT_MS;
-  while (Date.now() < deadline) {
-    if (hasStopped(child)) throw new Error("The development Signal service stopped before it became ready.");
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/health/ready`, {
-        signal: AbortSignal.timeout(1_000),
-      });
-      if (response.ok) return;
-    } catch {}
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
-  }
-  throw new Error(`The development Signal service did not become ready on port ${port}.`);
+  throw new Error(`The development ${name} did not become ready on port ${port}.`);
 }
 
 export async function findAvailablePort(
@@ -812,11 +811,14 @@ function isAddressPortAvailable(port: number, host: "127.0.0.1" | "::1"): Promis
   });
 }
 
-function readPort(value: string | undefined): number | undefined {
+export function readPort(
+  value: string | undefined,
+  message = "Development ports must be integers from 1024 to 65535.",
+): number | undefined {
   if (value === undefined || value.trim() === "") return undefined;
   const port = Number(value);
   if (!Number.isInteger(port) || port < 1_024 || port > 65_535) {
-    throw new Error("Development ports must be integers from 1024 to 65535.");
+    throw new Error(message);
   }
   return port;
 }

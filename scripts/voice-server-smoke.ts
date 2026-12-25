@@ -1,24 +1,13 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  AUTOMATIC_VOICE_LANGUAGE,
-  type OpenBotDesktopApi,
-  VOICE_MODELS,
-  type VoiceLanguage,
-} from "@openbot/contracts/ipc";
+import { AUTOMATIC_VOICE_LANGUAGE, VOICE_MODELS, type VoiceLanguage } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { encodeVoiceServerWav } from "@openbot/contracts/voice-server";
 import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { Page } from "playwright-core";
-import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
-import { readDevInstanceRecords } from "./dev-automation/instance-registry";
-
-declare global {
-  interface Window {
-    openbot: OpenBotDesktopApi;
-  }
-}
+import { connectChannelE2e } from "./channel-e2e-support";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/voice-server-smoke");
 const t = translateFor("en");
@@ -49,36 +38,13 @@ interface ServerRequest {
   body: unknown;
 }
 
-const instances = readDevInstanceRecords().filter(
-  (record) => record.service === "app" && resolve(record.projectRoot) === resolve(process.cwd()),
-);
-assert.equal(instances.length, 1, "Start one dev app for this worktree first.");
-const instance = instances[0];
-assert.ok(instance);
-assertMutationAllowed({
-  command: "voice-server-smoke",
-  allowMutations: process.argv.includes("--allow-mutations"),
-  instanceNamed: true,
-  target: instance.instanceId,
-});
+const { page, close } = await connectChannelE2e("voice-server-smoke");
 const logger = createOpenBotLogger("voice-server-smoke");
 
 function wav(samples: Int16Array, sampleRate: number): Uint8Array<ArrayBuffer> {
-  const buffer = Buffer.alloc(44 + samples.byteLength);
-  buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + samples.byteLength, 4);
-  buffer.write("WAVEfmt ", 8);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20);
-  buffer.writeUInt16LE(1, 22);
-  buffer.writeUInt32LE(sampleRate, 24);
-  buffer.writeUInt32LE(sampleRate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write("data", 36);
-  buffer.writeUInt32LE(samples.byteLength, 40);
-  Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).copy(buffer, 44);
-  return Uint8Array.from(buffer);
+  return Uint8Array.from(
+    encodeVoiceServerWav(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), sampleRate),
+  );
 }
 
 function tone(count: number, sampleRate: number): Int16Array {
@@ -370,11 +336,6 @@ async function checkServerWithoutVoiceList(page: Page) {
 }
 
 mkdirSync(OUT, { recursive: true });
-const session = await connectToDevApp(instance.remoteDebuggingPort, logger, {
-  expectedRendererPort: instance.rendererPort,
-  ownerPid: instance.pid,
-});
-const page = session.page;
 page.setDefaultTimeout(15_000);
 let serverReplaced = false;
 let readRepliesBefore: boolean | null = null;
@@ -736,7 +697,7 @@ try {
         if (settings.readReplies) await window.openbot.voice.setSpeechSettings({ ...settings, readReplies: false });
       })
       .catch(() => undefined);
-  await session.close();
+  await close();
   await fake.stop(true);
 }
 

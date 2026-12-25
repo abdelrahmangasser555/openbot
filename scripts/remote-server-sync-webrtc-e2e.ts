@@ -9,7 +9,6 @@ import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
   type AgentEvent,
-  type ChannelSummary,
   type ConversationMessage,
   type ConversationPage,
   type ConversationSnapshot,
@@ -39,11 +38,9 @@ import {
 } from "@openbot/contracts/team-protocol/webrtc-framing";
 import { reconcilePendingRequests } from "@openbot/team-client/runtime-attention";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "@openbot/team-client/webrtc-framing";
-import { plugin } from "bun";
 import { Effect } from "effect";
 import type Ws from "ws";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -52,8 +49,20 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import { ClientComputerHub } from "../src/main/client-computer-hub";
-import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 import type { TeamWebRtcLinkReading } from "../src/main/team-webrtc-bridge";
+import { type E2eStep, makeStep } from "./e2e-report";
+import { stubElectron } from "./electron-stub";
+import { idleAgentBrowser, idleTeamBrowser } from "./provider-fakes/host";
+import {
+  channelUpserts,
+  conversationMessages,
+  countHttpCall,
+  httpCallCount,
+  ids,
+  openWaits,
+  recordSync,
+  until,
+} from "./remote-sync-e2e-support";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/remote-server-sync-webrtc-e2e");
 const APP_VERSION = "0.0.0-e2e";
@@ -65,60 +74,13 @@ const HOST_FINGERPRINTS = { localFingerprint: "host-fingerprint", remoteFingerpr
 
 delete process.env.ELECTRON_RENDERER_URL;
 
-plugin({
-  name: "remote-server-sync-webrtc-electron-boundary",
-  setup(build) {
-    class Inert {}
-    build.module("electron", () => ({
-      loader: "object",
-      exports: {
-        app: { getPath: () => tmpdir(), getVersion: () => APP_VERSION, isPackaged: false, on: () => undefined },
-        BrowserWindow: class extends Inert {
-          static getAllWindows() {
-            return [];
-          }
-        },
-        MessageChannelMain: class extends Inert {},
-        Notification: class extends Inert {
-          static isSupported() {
-            return false;
-          }
-        },
-        clipboard: {},
-        desktopCapturer: {},
-        dialog: {},
-        ipcMain: { handle: () => undefined, removeHandler: () => undefined, on: () => undefined },
-        nativeImage: {},
-        net: {},
-        powerMonitor: { on: () => undefined },
-        safeStorage: { isEncryptionAvailable: () => false },
-        screen: { getAllDisplays: () => [] },
-        session: {},
-        shell: { openExternal: async () => undefined },
-        systemPreferences: {},
-        webContents: { getAllWebContents: () => [] },
-      },
-    }));
-  },
-});
+stubElectron("remote-server-sync-webrtc-electron-boundary", APP_VERSION);
 
 const realFetch = globalThis.fetch;
-const httpCalls = new Map<string, number>();
-
-function callKey(port: string | number, method: string, path: string): string {
-  return `${port} ${method} ${path}`;
-}
-
-function httpCallCount(port: string | number, method: string, path: string): number {
-  return httpCalls.get(callKey(port, method, path)) ?? 0;
-}
 
 globalThis.fetch = Object.assign(
   (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
-    const url = new URL(input instanceof Request ? input.url : String(input));
-    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    const call = callKey(url.port, method, url.pathname);
-    httpCalls.set(call, (httpCalls.get(call) ?? 0) + 1);
+    countHttpCall(input, init);
     return realFetch(input, init);
   },
   { preconnect: realFetch.preconnect },
@@ -137,14 +99,7 @@ type Manager = InstanceType<typeof RemoteServerManager>;
 type HostPeer = InstanceType<typeof TeamWebRtcHostPeer>;
 type Channel = "rpc" | "events" | "files" | "desktop";
 
-interface Step {
-  name: string;
-  passed: boolean;
-  detail?: unknown;
-  error?: string;
-}
-
-const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
+const report: { passed: boolean; unverified: string[]; steps: E2eStep[] } = {
   passed: false,
   unverified: [
     "The RTCPeerConnection, ICE, DTLS and Signal. Two loopback bridges carry the data channel frames in memory; the frames, the end-to-end authentication, the host peer and the client transport are the production code.",
@@ -154,29 +109,7 @@ const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
   steps: [],
 };
 
-async function step<T>(
-  name: string,
-  run: () => Promise<T>,
-  describe: (value: T) => unknown = (value) => value,
-): Promise<T> {
-  process.stdout.write(`- ${name}\n`);
-  let deadline: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const value = await Promise.race([
-      run(),
-      new Promise<never>((_, reject) => {
-        deadline = setTimeout(() => reject(new Error(`No result within ${STEP_DEADLINE_MS} ms.`)), STEP_DEADLINE_MS);
-      }),
-    ]);
-    report.steps.push({ name, passed: true, detail: describe(value) });
-    return value;
-  } catch (error) {
-    report.steps.push({ name, passed: false, error: error instanceof Error ? error.message : String(error) });
-    throw error;
-  } finally {
-    clearTimeout(deadline);
-  }
-}
+const step = makeStep(report.steps, { deadlineMs: STEP_DEADLINE_MS });
 
 function eventFrame(data: string | ArrayBuffer): TeamProtocolV2EventFrame | null {
   if (!isString(data)) return null;
@@ -564,115 +497,15 @@ class LoopbackLink {
   }
 }
 
-function recordSync(manager: Manager): SyncServerMessage[] {
-  const received: SyncServerMessage[] = [];
-  const receive = manager.sync.receive.bind(manager.sync);
-  manager.sync.receive = (serverId, message) => {
-    received.push(message);
-    receive(serverId, message);
-  };
-  return received;
-}
-
 function payloadType(frame: TeamProtocolV2EventFrame): string | null {
   return frame.type === "event" && isDynamicRecord(frame.payload) && isString(frame.payload.type)
     ? frame.payload.type
     : null;
 }
 
-const openWaits = new Set<() => void>();
-
-function until<T>(manager: Manager, read: () => T | null | undefined): Promise<T> {
-  return new Promise((resolveValue) => {
-    const stop = () => {
-      manager.off("changed", check);
-      manager.off("syncChanged", check);
-      clearInterval(poll);
-      openWaits.delete(stop);
-    };
-    const check = () => {
-      const value = read();
-      if (value === null || value === undefined) return;
-      stop();
-      resolveValue(value);
-    };
-    manager.on("changed", check);
-    manager.on("syncChanged", check);
-    const poll = setInterval(check, 25);
-    openWaits.add(stop);
-    check();
-  });
-}
-
-function ids(channels: readonly ChannelSummary[]): string[] {
-  return channels.map((channel) => channel.id).sort();
-}
-
-function channelUpserts(messages: readonly SyncServerMessage[]): { keys: string[]; deletes: string[] } {
-  const changes = messages.flatMap((message) =>
-    message.type === "sync-changes" && message.collection === CHANNELS ? [message] : [],
-  );
-  return {
-    keys: changes.flatMap((message) => message.upserts.map((upsert) => upsert.key)).sort(),
-    deletes: changes.flatMap((message) => message.deletes),
-  };
-}
-
 const root = await mkdtemp(join(tmpdir(), "openbot-remote-sync-webrtc-"));
 const userData = join(root, "user-data");
 const unused = () => Effect.die(new Error("Not used by this check."));
-const agentBrowser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-const teamBrowser: TeamApiBrowser = {
-  listTabs: () => [],
-  getControlState: () => ({ sessions: [] }),
-  open: unused,
-  activate: unused,
-  navigate: unused,
-  reload: unused,
-  stop: unused,
-  clearSiteData: unused,
-  answerPermission: unused,
-  takeUserControl: unused,
-  startTeach: unused,
-  stopTeach: () => [],
-  releaseUserControl: () => {},
-  releaseUserControlHeldBy: () => {},
-  releaseUserControlRefused: () => {},
-  close: unused,
-  capturePreview: unused,
-  setVisible: unused,
-  getDisplayState: () => ({ tabs: [], activeTabId: null }),
-  loadUrl: unused,
-  isPrivate: () => false,
-  startView: unused,
-  dispatchViewInput: unused,
-  copyViewSelection: unused,
-  answerViewDialog: unused,
-  answerViewFileChooser: unused,
-  importSignIn: unused,
-  answerHttpSignIn: unused,
-  changeElementNotes: unused,
-  takeElementNotes: unused,
-};
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
   decrypt: (value: Buffer) => value.toString("utf8"),
@@ -758,7 +591,12 @@ try {
           avatarHue: null,
         }),
       );
-      const service = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
+      const service = new AgentService({
+        store: agentStore,
+        mailbox,
+        browser: idleAgentBrowser,
+        sidebarLayout: sidebar,
+      });
       agents = service;
       await runCauseEffect(team.configure("E2E WebRTC Host", OWNER.username, OWNER.password));
       const ownerId = team.getOwnerMemberId();
@@ -784,7 +622,7 @@ try {
         store: team,
         agents: service,
         mailbox,
-        browser: teamBrowser,
+        browser: idleTeamBrowser,
         agentTasks: service,
         sidebarLayout: sidebar,
         appVersion: APP_VERSION,
@@ -1052,19 +890,7 @@ try {
   const hostService = agents;
   assert.ok(hostService, "The host has no agent service.");
   const baseTime = Date.now();
-  let messageClock = 0;
-  const conversationMessage = (id: string, author: "user" | "assistant", text: string): ConversationMessage => {
-    messageClock += 1;
-    return {
-      id,
-      author,
-      text,
-      createdAt: new Date(baseTime + messageClock * 1000).toISOString(),
-      status: "completed",
-      reactions: [],
-      reaction: null,
-    };
-  };
+  const conversationMessage = conversationMessages(baseTime);
   const writeAgentMessages = (changedMessages: ConversationMessage[]) => {
     const threadId = agentStore.ensureThreadIdNow(agentId);
     database.persistConversationChanges({

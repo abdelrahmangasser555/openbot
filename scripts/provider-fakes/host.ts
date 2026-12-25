@@ -1,17 +1,22 @@
+import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { dirname, resolve } from "node:path";
 import { Effect } from "effect";
+import type { AttentionRegistryOptions } from "../../src/backend/agent/attention-registry";
 import type { MemoryContext } from "../../src/backend/agent/developer-instructions";
 import { mcpTaskSenderId } from "../../src/backend/agent/mcp-task-access";
+import type { ProviderHooks } from "../../src/backend/agent/provider-runtime";
 import type { AgentBrowserHost } from "../../src/backend/agent/turn-lifecycle";
 import type { AgentClient } from "../../src/backend/agent-client";
 import type { ClaudeAgentClient } from "../../src/backend/claude-client";
 import { runCauseEffect } from "../../src/backend/effect-boundary";
 import { type AppServerNotification, getRecord, getString, isRecord } from "../../src/backend/protocol";
 import type { CustomProviderCipher } from "../../src/main/custom-provider-store";
+import type { TeamApiBrowser } from "../../src/main/team-api/dependencies";
 import { completeLines } from "../complete-lines";
+import { waitFor } from "../wait-for";
 
 export async function prepareLoginShell(home: string, profile: string) {
   for (const file of [".profile", ".bash_profile", ".zprofile", ".zshrc"]) {
@@ -51,20 +56,23 @@ export async function writeProviderReport<T extends TestResult>(
   return output;
 }
 
-export async function waitForProvider<T>(
+export const waitForProvider = <T>(
   condition: string,
   sample: () => T | undefined | null | false | Promise<T | undefined | null | false>,
   timeout = 30_000,
   interval = 25,
-): Promise<T> {
-  const start = performance.now();
-  do {
-    const value = await sample();
-    if (value) return value;
-    await new Promise<void>((resolve) => setTimeout(resolve, interval));
-  } while (performance.now() - start <= timeout);
-  throw new Error(`Timed out waiting for ${condition}.`);
-}
+): Promise<T> => waitFor(condition, sample, timeout, interval);
+
+export const waitForEntry = (
+  log: string,
+  match: (entry: { event: string; sessionId?: string; text?: string }) => boolean,
+  timeoutMs = 10_000,
+): Promise<true> =>
+  waitForProvider(
+    "the expected request in the fake agent log",
+    async () => (await readJsonl<Parameters<typeof match>[0]>(log)).some(match),
+    timeoutMs,
+  );
 
 type QueryFactory = NonNullable<ConstructorParameters<typeof ClaudeAgentClient>[1]>;
 
@@ -102,6 +110,33 @@ export function modelStreamServer(respond: (body: string) => { id: string; type:
   });
 }
 
+export const modelMessage = (text: string) => ({
+  type: "message",
+  role: "assistant",
+  id: "m",
+  content: [{ type: "output_text", text }],
+});
+
+export async function listenLocally(server: Server) {
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  assert(address && typeof address === "object");
+  return {
+    port: address.port,
+    close: () =>
+      new Promise<void>((done) => {
+        server.closeAllConnections();
+        server.close(() => done());
+      }),
+  };
+}
+
+export function deadline(what: string, ms: number): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(() => reject(new Error(`No answer for ${what} in ${ms} ms.`)), ms).unref();
+  });
+}
+
 export async function installFakeAgent(
   executable: string,
   agent: string,
@@ -123,6 +158,15 @@ export async function readJsonl<T>(path: string): Promise<T[]> {
     .map((line) => JSON.parse(line));
 }
 
+export function isProcessRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const xorCipher: CustomProviderCipher = {
   canPersist: () => true,
   encrypt: (value) => Buffer.from(Buffer.from(value, "utf8").map((byte) => byte ^ 0x5a)),
@@ -138,6 +182,7 @@ export interface ThreadStartParams {
   computerUse?: boolean;
   developerInstructions?: string;
   memoryContext?: MemoryContext;
+  openbotAgentId?: string;
 }
 
 export async function startThread(client: AgentClient, params: ThreadStartParams): Promise<string> {
@@ -226,7 +271,18 @@ export async function stopClients(clients: readonly AgentClient[]): Promise<void
   await Promise.all(clients.map((client) => runCauseEffect(client.stop()).catch(() => undefined)));
 }
 
-const unusedInCheck = () => Effect.die(new Error("Not used by this check."));
+export async function refusalOf(run: Promise<unknown>, accepted = "the answer was accepted"): Promise<string> {
+  const outcome = await run.then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+  assert.ok(outcome !== null, accepted);
+  return outcome;
+}
+
+export const steerRefusal = (steer: Promise<string | null>) => refusalOf(steer, "The steer must be refused.");
+
+export const unusedInCheck = () => Effect.die(new Error("Not used by this check."));
 
 export const idleAgentBrowser: AgentBrowserHost = {
   listTabs: () => [],
@@ -248,3 +304,65 @@ export const idleAgentBrowser: AgentBrowserHost = {
   unshareThread: () => undefined,
   agentTab: () => null,
 };
+
+export const idleTeamBrowser: TeamApiBrowser = {
+  listTabs: () => [],
+  getControlState: () => ({ sessions: [] }),
+  open: unusedInCheck,
+  activate: unusedInCheck,
+  navigate: unusedInCheck,
+  reload: unusedInCheck,
+  stop: unusedInCheck,
+  clearSiteData: unusedInCheck,
+  answerPermission: unusedInCheck,
+  takeUserControl: unusedInCheck,
+  startTeach: unusedInCheck,
+  stopTeach: () => [],
+  releaseUserControl: () => {},
+  releaseUserControlHeldBy: () => {},
+  releaseUserControlRefused: () => {},
+  close: unusedInCheck,
+  capturePreview: unusedInCheck,
+  setVisible: unusedInCheck,
+  getDisplayState: () => ({ tabs: [], activeTabId: null }),
+  loadUrl: unusedInCheck,
+  isPrivate: () => false,
+  startView: unusedInCheck,
+  dispatchViewInput: unusedInCheck,
+  copyViewSelection: unusedInCheck,
+  answerViewDialog: unusedInCheck,
+  answerViewFileChooser: unusedInCheck,
+  importSignIn: unusedInCheck,
+  answerHttpSignIn: unusedInCheck,
+  changeElementNotes: unusedInCheck,
+  takeElementNotes: unusedInCheck,
+};
+
+export const idleProviderHooks = (root: string): ProviderHooks => ({
+  bindClient: () => undefined,
+  onProvidersReady: () => Effect.void,
+  onProviderLost: () => undefined,
+  onClientStopped: () => Effect.void,
+  isStopping: () => false,
+  isProviderBusy: () => false,
+  isAgentBusy: () => false,
+  isProviderAssigned: () => true,
+  onAgentClientLost: () => Effect.void,
+  sharedRoot: () => resolve(root, "shared"),
+  onProviderResumed: () => undefined,
+  onProviderActivated: () => Effect.void,
+  captureConfigRevision: () => 0,
+});
+
+export const idleAttentionOptions = {
+  browser: {
+    listTabs: () => [],
+    toolCanUseTab: () => false,
+    beginTakeover: () => Effect.succeed(false),
+    endTakeover: () => {},
+  },
+  hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
+  routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+  emitError: () => {},
+  emitRuntimeSnapshot: () => {},
+} satisfies Partial<AttentionRegistryOptions>;

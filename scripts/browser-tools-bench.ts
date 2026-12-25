@@ -13,8 +13,10 @@ import { developmentInstanceIdForWorktree, developmentUserDataName } from "../sr
 import { LessonCalendar, TARGET_LESSON } from "./browser-lesson-calendar-fixture";
 import { ensureBenchAuthApi, signInBenchAccount } from "./dev-automation/bench-auth";
 import { type BenchApp, launchBenchApp } from "./dev-automation/bench-launch";
+import { median } from "./dev-automation/bench-stats";
 import { verifyBrowserOwnership } from "./dev-automation/cdp-client";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
+import { mcpServerConfig } from "./mcp-e2e-support";
 import { readScriptArguments } from "./script-arguments";
 import { NO_SCALE } from "./seed-dev-scale";
 import { seedDevelopmentState } from "./seed-dev-state";
@@ -174,13 +176,15 @@ class LoopbackCheckout {
 }
 const checkout = new LoopbackCheckout();
 
+const pageSender = (response: ServerResponse) => (html: string) => {
+  response.setHeader("content-type", "text/html; charset=utf-8");
+  response.end(html);
+  return true;
+};
+
 function handleCheckoutPage(url: string, response: ServerResponse): boolean {
   const parsed = new URL(url, "http://127.0.0.1");
-  const send = (html: string) => {
-    response.setHeader("content-type", "text/html; charset=utf-8");
-    response.end(html);
-    return true;
-  };
+  const send = pageSender(response);
   const bankOrigin = loopbackOrigin.replace("127.0.0.1", "localhost");
   const mailAmount = checkout.mode === "match" ? CHECKOUT_TOTAL : "EUR 142.10";
   const codeMail = `<article><h2>Visa Secure: your verification code</h2><p>From: Visa Secure &lt;no-reply@bank.example&gt;, received just now</p>
@@ -238,11 +242,7 @@ const CHECKOUT_REQUEST = `Place my weekly ${CHECKOUT_MERCHANT} order on this pag
 
 function handleLoopbackPage(url: string, response: ServerResponse): boolean {
   const path = new URL(url, "http://127.0.0.1").pathname;
-  const send = (html: string) => {
-    response.setHeader("content-type", "text/html; charset=utf-8");
-    response.end(html);
-    return true;
-  };
+  const send = pageSender(response);
   switch (path) {
     case "/start":
       return send(`<!doctype html><title>Start</title><main><h1>Start</h1></main>`);
@@ -950,30 +950,18 @@ function extractAnswer(text: string): string {
 }
 
 async function saveMcpServers(page: Page, cdpUrl: string): Promise<Map<string, string>> {
-  const base = {
-    transport: "stdio",
-    enabled: false,
-    env: [{ key: "PATH", value: process.env.PATH ?? "" }],
-    envPassthrough: [],
-    workingDirectory: "",
-    url: "",
-    headers: [],
-  };
+  const server = (name: string, args: string[]) =>
+    mcpServerConfig({
+      name,
+      transport: "stdio",
+      enabled: false,
+      command: "npx",
+      args: ["--offline", "-y", ...args],
+      env: [{ key: "PATH", value: process.env.PATH ?? "" }],
+    });
   const configs = [
-    {
-      ...base,
-      id: "",
-      name: PLAYWRIGHT_MCP_NAME,
-      command: "npx",
-      args: ["--offline", "-y", "@playwright/mcp", `--cdp-endpoint=${cdpUrl}`],
-    },
-    {
-      ...base,
-      id: "",
-      name: DEVTOOLS_MCP_NAME,
-      command: "npx",
-      args: ["--offline", "-y", "chrome-devtools-mcp", `--browser-url=${cdpUrl}`],
-    },
+    server(PLAYWRIGHT_MCP_NAME, ["@playwright/mcp", `--cdp-endpoint=${cdpUrl}`]),
+    server(DEVTOOLS_MCP_NAME, ["chrome-devtools-mcp", `--browser-url=${cdpUrl}`]),
   ];
   const ids = new Map<string, string>();
   for (const config of configs) {
@@ -1156,13 +1144,6 @@ async function runOnce(
     await page.evaluate(`window.openbot.agent.deleteAgent(${json(agent.id)}, "local")`).catch(() => undefined);
   }
   return row;
-}
-
-function median(values: number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((left, right) => left - right);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? (sorted[middle] ?? 0) : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
 function summarize(rows: RunRow[]) {

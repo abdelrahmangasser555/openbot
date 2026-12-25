@@ -1,14 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import {
-  createServer,
-  request as httpRequest,
-  type IncomingMessage,
-  type Server,
-  type ServerResponse,
-} from "node:http";
+import { createServer, request as httpRequest, type Server } from "node:http";
 import { resolve } from "node:path";
-import type { McpServerConfig } from "@openbot/contracts/ipc";
+import { text } from "node:stream/consumers";
 import { MCP_SIGN_IN_RETURN_URLS } from "@openbot/contracts/mcp-sign-in-return";
 import { translateFor } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
@@ -19,10 +13,13 @@ import {
   MCP_OAUTH_RELAY_URL,
   McpOAuth,
   type McpOAuthRecord,
+  type McpSignIn,
   mcpOAuthAccountKey,
 } from "../src/backend/mcp-oauth-provider";
 import { inspectMcpServer } from "../src/backend/mcp-probe";
 import { startMcpOAuthRedirectServer } from "../src/main/mcp-oauth-redirect-server";
+import { listenOnLoopback } from "./electron-fixture";
+import { answerMcp, json, mcpServerConfig, memoryOAuthStorage, rpcRequest } from "./mcp-e2e-support";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/mcp-sign-in-client-refused-e2e");
 const ACCESS_TOKEN = "e2e-access-token";
@@ -33,8 +30,6 @@ const registrationRequest = z.object({
   scope: z.string().optional(),
   redirect_uris: z.array(z.string()),
 });
-const rpcRequest = z.object({ id: z.union([z.number(), z.string()]).optional(), method: z.string() });
-
 interface FakeServer {
   url: string;
   registrations: (string | null)[];
@@ -71,17 +66,6 @@ const report: { passed: boolean; cases: Case[]; listener?: ListenerCase; failure
   cases: [],
   failures: [],
 };
-
-async function body(request: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-function json(response: ServerResponse, status: number, value: unknown, headers: Record<string, string> = {}): void {
-  response.writeHead(status, { "content-type": "application/json", ...headers });
-  response.end(JSON.stringify(value));
-}
 
 const REGISTRATION_REFUSALS = {
   revenueCat: {
@@ -172,7 +156,7 @@ export async function fakeServer(
           ...(scopes.server ? { scopes_supported: scopes.server } : {}),
         });
       if (request.method === "POST" && path === "/register") {
-        const asked = registrationRequest.parse(JSON.parse(await body(request)));
+        const asked = registrationRequest.parse(JSON.parse(await text(request)));
         state.registrations.push(asked.token_endpoint_auth_method ?? null);
         state.registrationScopes.push(asked.scope ?? null);
         const id = `e2e-client-${state.registrations.length}`;
@@ -217,7 +201,7 @@ export async function fakeServer(
         });
       }
       if (request.method === "POST" && path === "/token") {
-        const form = new URLSearchParams(await body(request));
+        const form = new URLSearchParams(await text(request));
         state.redirects.push(`token ${form.get("redirect_uri")}`);
         const withSecret = request.headers.authorization !== undefined || form.has("client_secret");
         state.tokenRequestsWithSecret.push(withSecret);
@@ -259,38 +243,17 @@ export async function fakeServer(
             "www-authenticate": `Bearer error="insufficient_scope", scope="mcp", resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`,
           },
         );
-      const message = rpcRequest.parse(JSON.parse(await body(request)));
-      if (message.id === undefined) {
-        response.writeHead(202).end();
-        return;
-      }
-      if (message.method === "initialize")
-        return json(response, 200, {
-          jsonrpc: "2.0",
-          id: message.id,
-          result: {
-            protocolVersion: "2025-06-18",
-            capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: "client-refused", version: "1" },
-          },
-        });
-      if (message.method === "tools/list") {
+      const message = rpcRequest.parse(JSON.parse(await text(request)));
+      if (message.method === "tools/list")
         while (anonymousCall && state.pagesOpened.length === 0) await new Promise((done) => setImmediate(done));
-        return json(response, 200, {
-          jsonrpc: "2.0",
-          id: message.id,
-          result: { tools: [{ name: "list_projects", description: "list", inputSchema: { type: "object" } }] },
-        });
-      }
-      return json(response, 200, { jsonrpc: "2.0", id: message.id, error: { code: -32601, message: "unknown" } });
+      return answerMcp(response, message, "client-refused", [
+        { name: "list_projects", description: "list", inputSchema: { type: "object" } },
+      ]);
     })().catch((error: unknown) => {
       response.writeHead(500).end(String(error));
     });
   });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const address = server.address();
-  assert.ok(address !== null && typeof address === "object", "the server listens on a TCP port");
-  base = `http://127.0.0.1:${address.port}`;
+  base = `http://127.0.0.1:${await listenOnLoopback(server)}`;
   return {
     url: `${base}/mcp`,
     ...state,
@@ -298,21 +261,7 @@ export async function fakeServer(
   };
 }
 
-function httpConfig(url: string): McpServerConfig {
-  return {
-    id: "client-refused",
-    name: "client_refused",
-    transport: "http",
-    enabled: true,
-    command: "",
-    args: [],
-    env: [],
-    envPassthrough: [],
-    workingDirectory: "",
-    url,
-    headers: [],
-  };
-}
+const httpConfig = (url: string) => mcpServerConfig({ id: "client-refused", name: "client_refused", url });
 
 async function runCase(
   name: string,
@@ -399,11 +348,7 @@ async function runCase(
       },
     });
   const oauth: McpOAuth = new McpOAuth({
-    storage: {
-      read: (resource) => records.get(resource) ?? null,
-      write: (resource, record) => Effect.sync(() => void records.set(resource, record)),
-      clear: (resource) => Effect.sync(() => void records.delete(resource)),
-    },
+    storage: memoryOAuthStorage(records),
     openExternal: async (page) => {
       server.pagesOpened.push(page);
       server.redirects.push(`page ${new URL(page).searchParams.get("redirect_uri")}`);
@@ -460,6 +405,15 @@ async function runCase(
     await server.close();
   }
 }
+
+const signInError = (signIn: McpSignIn): Promise<string | null> =>
+  runCauseEffect(
+    Effect.gen(function* () {
+      if (!(yield* signIn.begin())) return "the sign-in did not open a page";
+      yield* signIn.complete();
+      return null;
+    }),
+  ).catch((failure: unknown) => (failure instanceof Error ? failure.message : String(failure)));
 
 const NEW_RELIC_MCP_URL = "https://mcp.newrelic.com/mcp/";
 const NEW_RELIC_ISSUER = "https://oauth2.service.newrelic.com";
@@ -572,11 +526,7 @@ async function newRelicCase(
           : {}),
       });
     const oauth: McpOAuth = new McpOAuth({
-      storage: {
-        read: (resource) => records.get(resource) ?? null,
-        write: (resource, record) => Effect.sync(() => void records.set(resource, record)),
-        clear: (resource) => Effect.sync(() => void records.delete(resource)),
-      },
+      storage: memoryOAuthStorage(records),
       openExternal: async (page) => {
         if (!openedHere) throw new Error("A relayed sign-in opened a page on the host.");
         await relayed(page);
@@ -605,13 +555,7 @@ async function newRelicCase(
       for (attempt = 0; attempt < attempts; attempt++) {
         const signIn = openedHere ? oauth.signIn(mcpUrl) : oauth.signIn(mcpUrl, relayed, offeredRedirect);
         assert.ok(signIn, "the New Relic sign-in starts");
-        const error = await runCauseEffect(
-          Effect.gen(function* () {
-            if (!(yield* signIn.begin())) return "the sign-in did not open a page";
-            yield* signIn.complete();
-            return null;
-          }),
-        ).catch((failure: unknown) => (failure instanceof Error ? failure.message : String(failure)));
+        const error = await signInError(signIn);
         results.push({ toolCount: 0, error });
         if (storedTokens && attempt < attempts - 1)
           keptTokens.push(records.get(key)?.tokens?.access_token === "earlier-token");
@@ -873,11 +817,7 @@ async function heyGenCase(
       discovery: { authorizationServerUrl: issuer },
     });
   const oauth: McpOAuth = new McpOAuth({
-    storage: {
-      read: (resource) => records.get(resource) ?? null,
-      write: (resource, record) => Effect.sync(() => void records.set(resource, record)),
-      clear: (resource) => Effect.sync(() => void records.delete(resource)),
-    },
+    storage: memoryOAuthStorage(records),
     openExternal: async () => {
       throw new Error("A relayed sign-in opened a page on the host.");
     },
@@ -905,13 +845,7 @@ async function heyGenCase(
       offeredRedirect,
     );
     assert.ok(signIn, "the sign-in starts");
-    const error = await runCauseEffect(
-      Effect.gen(function* () {
-        if (!(yield* signIn.begin())) return "the sign-in did not open a page";
-        yield* signIn.complete();
-        return null;
-      }),
-    ).catch((failure: unknown) => (failure instanceof Error ? failure.message : String(failure)));
+    const error = await signInError(signIn);
     if (renew && error === null) await runCauseEffect(oauth.accessToken(mcpUrl));
     return {
       name,
@@ -1229,83 +1163,69 @@ async function main(): Promise<void> {
       report.cases.push(registration);
     }
 
-    const dropbox = await runCase("registration-forbidden-except-callback", ["none"], 1, {
-      registrationForbidden: "dropbox",
-    });
-    check(dropbox, dropbox.attempts[0]?.error === null, `the sign-in failed: ${dropbox.attempts[0]?.error}`);
-    check(dropbox, dropbox.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
-    check(
-      dropbox,
-      dropbox.redirects.join() === [`register ${callback}`, `page ${callback}`, `token ${callback}`].join(),
-      `the addresses were ${dropbox.redirects.join()}`,
-    );
-    check(dropbox, dropbox.storedClient, "no client is stored after the sign-in");
-    check(dropbox, dropbox.signedIn, "no token is stored after the sign-in");
-    report.cases.push(dropbox);
+    const signedInAt = (address: string) => [`register ${address}`, `page ${address}`, `token ${address}`];
+    const addressCases: { name: string; options: Parameters<typeof runCase>[3]; expected: string[] }[] = [
+      {
+        name: "registration-forbidden-except-callback",
+        options: { registrationForbidden: "dropbox" },
+        expected: signedInAt(callback),
+      },
+      {
+        name: "registration-with-no-port-used-again",
+        options: { registrationForbidden: "dropbox", storedClient: "e2e-dropbox-client" },
+        expected: signedInAt(callback).slice(1),
+      },
+      {
+        name: "unfinished-client-registers-callback",
+        options: { storedClient: "e2e-unfinished-client", storedClientRedirects: [loopback] },
+        expected: signedInAt(callback),
+      },
+      {
+        name: "lost-sign-in-keeps-its-address",
+        options: { storedClient: "e2e-lost-client", storedClientRedirects: [loopback], storedClientLost: true },
+        expected: signedInAt(loopback).slice(1),
+      },
+      {
+        name: "opened-elsewhere-keeps-mcp-auth",
+        options: {
+          storedClient: "e2e-unfinished-callback-client",
+          storedClientRedirects: [callback],
+          relayDeepLink: null,
+        },
+        expected: signedInAt(loopback),
+      },
+      {
+        name: "opened-elsewhere-after-lost-callback-sign-in",
+        options: {
+          storedClient: "e2e-lost-callback-client",
+          storedClientRedirects: [callback],
+          storedClientLost: true,
+          relayDeepLink: null,
+        },
+        expected: signedInAt(loopback),
+      },
+      {
+        name: "registration-replaces-address-except-callback",
+        options: { registrationForbidden: "namecheap" },
+        expected: signedInAt(callback),
+      },
+      {
+        name: "opened-elsewhere-registration-replaces-address",
+        options: { registrationForbidden: "namecheap", relayDeepLink: null },
+        expected: [`register ${loopback}`, ...signedInAt(callback)],
+      },
+    ];
+    for (const { name, options, expected } of addressCases) {
+      const entry = await runCase(name, ["none"], 1, options);
+      check(entry, entry.attempts[0]?.error === null, `the sign-in failed: ${entry.attempts[0]?.error}`);
+      check(entry, entry.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
+      check(entry, entry.redirects.join() === expected.join(), `the addresses were ${entry.redirects.join()}`);
+      check(entry, entry.storedClient, "no client is stored after the sign-in");
+      check(entry, entry.signedIn, "no token is stored after the sign-in");
+      report.cases.push(entry);
+    }
 
-    const dropboxStored = await runCase("registration-with-no-port-used-again", ["none"], 1, {
-      registrationForbidden: "dropbox",
-      storedClient: "e2e-dropbox-client",
-    });
-    check(
-      dropboxStored,
-      dropboxStored.attempts[0]?.error === null,
-      `the sign-in failed: ${dropboxStored.attempts[0]?.error}`,
-    );
-    check(
-      dropboxStored,
-      dropboxStored.redirects.join() === [`page ${callback}`, `token ${callback}`].join(),
-      `the addresses were ${dropboxStored.redirects.join()}`,
-    );
-    check(dropboxStored, dropboxStored.signedIn, "no token is stored after the sign-in");
-    report.cases.push(dropboxStored);
-
-    const unfinished = await runCase("unfinished-client-registers-callback", ["none"], 1, {
-      storedClient: "e2e-unfinished-client",
-      storedClientRedirects: ["http://127.0.0.1:28417/mcp-auth"],
-    });
-    check(unfinished, unfinished.attempts[0]?.error === null, `the sign-in failed: ${unfinished.attempts[0]?.error}`);
-    check(
-      unfinished,
-      unfinished.redirects.join() === [`register ${callback}`, `page ${callback}`, `token ${callback}`].join(),
-      `the addresses were ${unfinished.redirects.join()}`,
-    );
-    check(unfinished, unfinished.signedIn, "no token is stored after the sign-in");
-    report.cases.push(unfinished);
-
-    const lost = await runCase("lost-sign-in-keeps-its-address", ["none"], 1, {
-      storedClient: "e2e-lost-client",
-      storedClientRedirects: [loopback],
-      storedClientLost: true,
-    });
-    check(lost, lost.attempts[0]?.error === null, `the sign-in failed: ${lost.attempts[0]?.error}`);
-    check(
-      lost,
-      lost.redirects.join() === [`page ${loopback}`, `token ${loopback}`].join(),
-      `the addresses were ${lost.redirects.join()}`,
-    );
-    check(lost, lost.signedIn, "no token is stored after the sign-in");
-    report.cases.push(lost);
-
-    const openedElsewhere = await runCase("opened-elsewhere-keeps-mcp-auth", ["none"], 1, {
-      storedClient: "e2e-unfinished-callback-client",
-      storedClientRedirects: [callback],
-      relayDeepLink: null,
-    });
-    check(
-      openedElsewhere,
-      openedElsewhere.attempts[0]?.error === null,
-      `the sign-in failed: ${openedElsewhere.attempts[0]?.error}`,
-    );
-    check(
-      openedElsewhere,
-      openedElsewhere.redirects.join() === [`register ${loopback}`, `page ${loopback}`, `token ${loopback}`].join(),
-      `the addresses were ${openedElsewhere.redirects.join()}`,
-    );
-    check(openedElsewhere, openedElsewhere.signedIn, "no token is stored after the sign-in");
-    report.cases.push(openedElsewhere);
-
-    const newRelicSignIn = [`register ${callback}`, `page ${callback}`, `token ${callback}`];
+    const newRelicSignIn = signedInAt(callback);
     const newRelicCases = [
       { entry: await newRelicCase("new-relic-opened-elsewhere-registers-callback", {}), expected: newRelicSignIn },
       {
@@ -1729,55 +1649,6 @@ async function main(): Promise<void> {
       check(entry, (entry.attempts[0]?.error === null) === !refused, `the result was ${entry.attempts[0]?.error}`);
       report.cases.push(entry);
     }
-
-    const lostElsewhere = await runCase("opened-elsewhere-after-lost-callback-sign-in", ["none"], 1, {
-      storedClient: "e2e-lost-callback-client",
-      storedClientRedirects: [callback],
-      storedClientLost: true,
-      relayDeepLink: null,
-    });
-    check(
-      lostElsewhere,
-      lostElsewhere.attempts[0]?.error === null,
-      `the sign-in failed: ${lostElsewhere.attempts[0]?.error}`,
-    );
-    check(
-      lostElsewhere,
-      lostElsewhere.redirects.join() === [`register ${loopback}`, `page ${loopback}`, `token ${loopback}`].join(),
-      `the addresses were ${lostElsewhere.redirects.join()}`,
-    );
-    check(lostElsewhere, lostElsewhere.signedIn, "no token is stored after the sign-in");
-    report.cases.push(lostElsewhere);
-
-    const namecheap = await runCase("registration-replaces-address-except-callback", ["none"], 1, {
-      registrationForbidden: "namecheap",
-    });
-    check(namecheap, namecheap.attempts[0]?.error === null, `the sign-in failed: ${namecheap.attempts[0]?.error}`);
-    check(
-      namecheap,
-      namecheap.redirects.join() === [`register ${callback}`, `page ${callback}`, `token ${callback}`].join(),
-      `the addresses were ${namecheap.redirects.join()}`,
-    );
-    check(namecheap, namecheap.signedIn, "no token is stored after the sign-in");
-    report.cases.push(namecheap);
-
-    const namecheapElsewhere = await runCase("opened-elsewhere-registration-replaces-address", ["none"], 1, {
-      registrationForbidden: "namecheap",
-      relayDeepLink: null,
-    });
-    check(
-      namecheapElsewhere,
-      namecheapElsewhere.attempts[0]?.error === null,
-      `the sign-in failed: ${namecheapElsewhere.attempts[0]?.error}`,
-    );
-    check(
-      namecheapElsewhere,
-      namecheapElsewhere.redirects.join() ===
-        [`register ${loopback}`, `register ${callback}`, `page ${callback}`, `token ${callback}`].join(),
-      `the addresses were ${namecheapElsewhere.redirects.join()}`,
-    );
-    check(namecheapElsewhere, namecheapElsewhere.signedIn, "no token is stored after the sign-in");
-    report.cases.push(namecheapElsewhere);
 
     const forbidden = await runCase("registration-forbidden", ["none"], 1, { registrationForbidden: "forbidden" });
     check(

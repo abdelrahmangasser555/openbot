@@ -205,24 +205,35 @@ function configure(patch: Partial<FollowUpSettings> = {}, member = owner, recent
   const { revision, settings } = snapshot(member);
   return service.change(member, { kind: "settings", revision, settings: { ...settings, ...patch }, recent });
 }
-function append(text: string, member = owner, agentId = "ada", overrides: Partial<ConversationMessage> = {}) {
+function saveUserMessage(
+  db: OpenBotDatabase,
+  id: string,
+  text: string,
+  agentId: string,
+  sender?: string,
+  overrides: Partial<ConversationMessage> = {},
+) {
   const message: ConversationMessage = {
-    id: `m${++serial}`,
+    id,
     author: "user",
     source: "user",
     status: "completed",
     createdAt: iso(now),
     text,
-    senderMember: { id: member, name: member },
+    ...(sender ? { senderMember: { id: sender, name: sender } } : {}),
     ...overrides,
   };
-  database.appendConversationMessage({
+  db.appendConversationMessage({
     agentId,
     threadId: `main-${agentId}`,
     message,
     activeTurnId: null,
     eventType: "message.created",
   });
+  return message;
+}
+function append(text: string, member = owner, agentId = "ada", overrides: Partial<ConversationMessage> = {}) {
+  const message = saveUserMessage(database, `m${++serial}`, text, agentId, member, overrides);
   service.completed(agentId, [message]);
   return message;
 }
@@ -774,22 +785,7 @@ try {
     const pause = { ...fresh, revision: 2, enabled: false };
     const resume = { ...fresh, revision: 3 };
     const send = (db: OpenBotDatabase, server: FollowUps, id: string, text: string, agentId = "ada") => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: owner, name: owner },
-      };
-      db.appendConversationMessage({
-        agentId,
-        threadId: `main-${agentId}`,
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(db, id, text, agentId, owner);
       server.completed(agentId, [message]);
     };
     const check = async (host: FollowUps) => runCauseEffect(host.processDue(new Date(now), () => true));
@@ -1125,21 +1121,8 @@ try {
     assert.equal(north.list(owner).settings.enabled, false);
     pass("A changed mailbox owner removes access even if checks are paused");
     north.status(localMember, defaultFollowUpPreferences("Europe/Paris"));
-    const localMessage: ConversationMessage = {
-      id: "local-chat",
-      author: "user",
-      source: "user",
-      status: "completed",
-      createdAt: iso(now),
-      text: "I will contact the hotel.",
+    const localMessage = saveUserMessage(firstDb, "local-chat", "I will contact the hotel.", "ada", localMember, {
       senderMember: { id: localMember, name: other },
-    };
-    firstDb.appendConversationMessage({
-      agentId: "ada",
-      threadId: "main-ada",
-      message: localMessage,
-      activeTurnId: null,
-      eventType: "message.created",
     });
     north.completed("ada", [localMessage]);
     assert.equal(north.list(localMember).pending, 1);
@@ -1979,22 +1962,7 @@ try {
     spare = true;
     reviewHook = () => {};
     const say = (id: string, text: string, agentId: string) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: owner, name: owner },
-      };
-      parkedDb.appendConversationMessage({
-        agentId,
-        threadId: `main-${agentId}`,
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(parkedDb, id, text, agentId, owner);
       host.completed(agentId, [message]);
     };
     const start = host.list(owner);
@@ -2675,32 +2643,8 @@ try {
       }
       assert.fail("The background check does not reach the time");
     };
-    const say = (
-      id: string,
-      text: string,
-      agentId = "ada",
-      member = owner,
-      extra: Partial<ConversationMessage> = {},
-    ) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: member, name: member },
-        ...extra,
-      };
-      controlsDb.appendConversationMessage({
-        agentId,
-        threadId: `main-${agentId}`,
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
-      return message;
-    };
+    const say = (id: string, text: string, agentId = "ada", member = owner, extra: Partial<ConversationMessage> = {}) =>
+      saveUserMessage(controlsDb, id, text, agentId, member, extra);
     const ask = (id: string, text: string, agentId = "ada", member = owner) =>
       host.completed(agentId, [say(id, text, agentId, member)]);
     const update = (patch: Partial<FollowUpSettings>, member = owner) => {
@@ -3424,22 +3368,7 @@ try {
     reviewResult = () => undefined;
     let host = open(damagedDb);
     const ask = async (id: string, text: string) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        senderMember: { id: owner, name: owner },
-      };
-      damagedDb.appendConversationMessage({
-        agentId: "ada",
-        threadId: "main-ada",
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(damagedDb, id, text, "ada", owner);
       host.completed("ada", [message]);
       for (let round = 0; round < 5 && host.list(owner).pending; round++) {
         now += HOUR;
@@ -3556,22 +3485,7 @@ try {
     const hostRule = (actorId: string, accountlessServer: boolean) => (member: string) =>
       followUpMemberActive(member, actorId, member === owner ? { disabled: false } : null, accountlessServer);
     const say = (server: FollowUps, id: string, text: string, sender?: string) => {
-      const message: ConversationMessage = {
-        id,
-        author: "user",
-        source: "user",
-        status: "completed",
-        createdAt: iso(now),
-        text,
-        ...(sender ? { senderMember: { id: sender, name: sender } } : {}),
-      };
-      accountlessDb.appendConversationMessage({
-        agentId: "ada",
-        threadId: "main-ada",
-        message,
-        activeTurnId: null,
-        eventType: "message.created",
-      });
+      const message = saveUserMessage(accountlessDb, id, text, "ada", sender);
       server.completed("ada", [message]);
     };
     const check = async (server: FollowUps) => {

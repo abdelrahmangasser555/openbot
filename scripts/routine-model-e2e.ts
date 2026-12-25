@@ -13,10 +13,12 @@ import {
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import type { AgentClient, AgentProvider, DiagnosticOrigin } from "../src/backend/agent-client";
-import type { AppServerNotification, AppServerRequest, ResponseDecoder } from "../src/backend/protocol";
+import type { AgentClient, AgentProvider } from "../src/backend/agent-client";
+import type { ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
+import type { AgentClientEvents } from "./provider-fakes/agent-stand-in";
+import { idleAgentBrowser } from "./provider-fakes/host";
+import { waitFor as waitWithLimit } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/routine-model-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-model-"));
@@ -31,6 +33,7 @@ mkdirSync(home, { recursive: true });
 await writeFile(process.env.OPENBOT_CODEX_PATH, "#!/bin/sh\necho 'codex-cli 0.178.0'\n", { mode: 0o755 });
 await writeFile(process.env.OPENBOT_CLAUDE_PATH, "#!/bin/sh\necho '2.1.326 (Claude Code)'\n", { mode: 0o755 });
 
+const WAIT_LIMIT_MS = 6_000;
 const LONG_TIMER_MS = 60_000;
 const longTimers = new Set<() => void>();
 const realSetTimeout = globalThis.setTimeout;
@@ -63,13 +66,6 @@ const EFFORTS = {
   supportedReasoningEfforts: ["low", "medium", "high"].map((reasoningEffort) => ({ reasoningEffort })),
 };
 
-interface ClientEvents {
-  notification: [notification: AppServerNotification];
-  request: [request: AppServerRequest];
-  exit: [error: Error];
-  diagnostic: [message: string, origin?: DiagnosticOrigin];
-}
-
 interface Turn {
   client: StandIn;
   provider: AgentProvider;
@@ -90,7 +86,7 @@ let holdText: string | null = null;
 let limitTimers: Array<() => void> = [];
 let sequence = 0;
 
-class StandIn extends EventEmitter<ClientEvents> implements AgentClient {
+class StandIn extends EventEmitter<AgentClientEvents> implements AgentClient {
   readonly contextCompaction = "events";
   running = false;
 
@@ -193,37 +189,8 @@ class StandIn extends EventEmitter<ClientEvents> implements AgentClient {
   }
 }
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 6_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 10));
-  }
-}
+const waitFor = <T>(label: string, read: () => T | null | undefined | false) =>
+  waitWithLimit(label, read, WAIT_LIMIT_MS, 10);
 
 const clients = new Map<AgentProvider, StandIn>();
 const everyClient: StandIn[] = [];
@@ -236,7 +203,7 @@ async function startService() {
   const service = new AgentService({
     store,
     mailbox,
-    browser,
+    browser: idleAgentBrowser,
     preferredProvider: "codex",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex" && provider !== "claude"),
     clientFactory: (provider) => {

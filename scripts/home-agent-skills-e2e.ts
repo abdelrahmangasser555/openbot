@@ -15,6 +15,7 @@ import { LocalSkillLibrary } from "../src/main/local-skill-library";
 import { localSkillTools } from "../src/main/local-skill-tools";
 import { listFolderSkills, listHomeFolderSkills, MAX_LISTED_SKILLS } from "../src/main/skill-folder-discovery";
 import { SkillMarketplaceService } from "../src/main/skill-marketplace-service";
+import { waitForProvider } from "./provider-fakes/host";
 
 const SIGN_IN_TOKEN = "e2e-sign-in-token";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/home-agent-skills-e2e");
@@ -207,24 +208,12 @@ try {
     clients.push(client);
     client.start();
     await runCauseEffect(client.request("thread/start", { cwd: workspace, persistSession: false }, (value) => value));
-    const text = await new Promise<string>((done, fail) => {
-      let expired = false;
-      const deadline = setTimeout(() => {
-        expired = true;
-        fail(new Error("The Claude process did not start."));
-      }, 10_000);
-      const poll = () =>
-        readFile(recorded, "utf8").then(
-          (value) => {
-            clearTimeout(deadline);
-            done(value);
-          },
-          () => {
-            if (!expired) setTimeout(poll, 50);
-          },
-        );
-      poll();
-    });
+    const text = await waitForProvider(
+      "the Claude process to start",
+      () => readFile(recorded, "utf8").catch(() => null),
+      10_000,
+      50,
+    );
     return text.split("\n");
   }
   const flagValues = (argv: string[], flag: string) =>

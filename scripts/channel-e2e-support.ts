@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { isAgentProvider } from "@openbot/contracts/agent-providers";
+import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/agent-providers";
 import type {
   AgentSummary,
   Channel,
@@ -13,10 +13,13 @@ import type {
   OpenBotDesktopApi,
   UpdateAgentInput,
 } from "@openbot/contracts/ipc";
+import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { Locator, Page } from "playwright-core";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
 import { type DevInstanceRecord, readDevInstanceRecords } from "./dev-automation/instance-registry";
+
+export { argument } from "./script-arguments";
 
 declare global {
   interface Window {
@@ -27,9 +30,6 @@ declare global {
 export const WAIT_MS = 180_000;
 export const LONG_PROMPT = "Write a numbered list of 300 short facts about rivers, one per line. Do not use tools.";
 export const SHORT_PROMPT = "Reply with the single word ready. Do not use tools.";
-
-export const argument = (name: string) =>
-  process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(`--${name}=`.length);
 
 export const threadMenuButton = (page: Page): Locator => page.locator(".agent-threads-menu-button");
 
@@ -82,6 +82,40 @@ export async function waitFor<T>(
     if (Date.now() > deadline) throw new Error(`Timed out: ${label}. Last value: ${JSON.stringify(last)}`);
     await page.waitForTimeout(250);
   }
+}
+
+export async function readConcurrentAgent(page: Page, agentId: string): Promise<ClientAgentSummary> {
+  const agent = await page.evaluate(async (id) => {
+    const found = (await window.openbot.agent.listAgents()).find((candidate) => candidate.id === id);
+    if (!found) throw new Error(`Unknown agent: ${id}`);
+    return found;
+  }, agentId);
+  assert.ok(isAgentProvider(agent.provider), `The agent ${agentId} has a provider that this build does not know.`);
+  assert.ok(
+    agentProviderDescriptor(agent.provider).concurrentTurns,
+    `${agent.provider} runs one turn at a time. Choose an agent on another provider.`,
+  );
+  return agent;
+}
+
+export async function openAgent(page: Page, name: string, timeout: number): Promise<void> {
+  const english = translateFor("en");
+  await page
+    .getByRole("navigation", { name: english("sidebar.nav.label") })
+    .getByRole("button", { name: new RegExp(`^${RegExp.escape(name)}[,.]`) })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: english("conversation.threads.new"), exact: true })
+    .first()
+    .waitFor({ timeout });
+}
+
+export async function interruptOwnChat(page: Page, agentId: string): Promise<void> {
+  const queue = await page.evaluate((id) => window.openbot.agent.listQueue(id), agentId).catch(() => null);
+  for (const { turnId, status } of queue?.deliveries ?? [])
+    if (turnId && (status === "starting" || status === "running"))
+      await page.evaluate((input) => window.openbot.agent.interrupt(input), { agentId, turnId }).catch(() => undefined);
 }
 
 export class ChannelClient {

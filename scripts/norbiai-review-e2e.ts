@@ -4,9 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parse } from "yaml";
-
-type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-type JsonObject = { [key: string]: JsonValue };
+import { isJsonObject, type JsonObject, type JsonValue, toJsonValue } from "./norbiai-review";
 
 type ScenarioResult = {
   name: string;
@@ -40,28 +38,6 @@ const PROMPT_SOURCE = join(REPO_ROOT, ".github", "norbiai-review-prompt.md");
 const ENGLISH = "packages/i18n/src/messages/en/common.ts";
 const FRENCH = "packages/i18n/src/messages/fr/common.ts";
 const CHINESE = "packages/i18n/src/messages/zh-Hant/mobile/app.ts";
-
-function isJsonObject(value: JsonValue | undefined): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function toJsonValue(value: unknown): JsonValue | undefined {
-  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map(toJsonValue).filter((entry): entry is JsonValue => entry !== undefined);
-  }
-  if (typeof value === "object") {
-    const record: JsonObject = {};
-    for (const [key, entry] of Object.entries(value)) {
-      const converted = toJsonValue(entry);
-      if (converted !== undefined) record[key] = converted;
-    }
-    return record;
-  }
-  return undefined;
-}
 
 function parseJsonObject(raw: string): JsonObject {
   const parsed = toJsonValue(JSON.parse(raw));

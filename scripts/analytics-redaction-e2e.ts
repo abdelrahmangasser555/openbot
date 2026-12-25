@@ -1,22 +1,16 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
-import { LOCAL_SERVER_ID, type OpenBotDesktopApi } from "@openbot/contracts/ipc";
+import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
-import type { Page } from "playwright-core";
 import { z } from "zod";
-import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
-import { readDevInstanceRecords } from "./dev-automation/instance-registry";
-
-declare global {
-  interface Window {
-    openbot: OpenBotDesktopApi;
-  }
-}
+import { connectChannelE2e } from "./channel-e2e-support";
+import { mcpServerConfig } from "./mcp-e2e-support";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/analytics-redaction-e2e");
 const portFlag = process.argv.find((argument) => argument.startsWith("--capture-port="));
@@ -103,11 +97,6 @@ const CORS = {
   "access-control-allow-headers": "*",
   "access-control-allow-methods": "POST, OPTIONS",
 };
-async function readBody(request: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  return Buffer.concat(chunks).toString("utf8");
-}
 
 async function listenOnLoopback(port: number, server: () => Server): Promise<{ port: number; servers: Server[] }> {
   const servers: Server[] = [];
@@ -131,7 +120,7 @@ const capture = await listenOnLoopback(CAPTURE_PORT, () =>
       response.writeHead(204, CORS).end();
       return;
     }
-    void readBody(request).then((body) => {
+    void text(request).then((body) => {
       const headers = JSON.stringify(request.headers);
       captured.push({ method: request.method ?? "", url: request.url ?? "", headers, body, ...readEvent(body) });
       response.writeHead(200, { ...CORS, "content-type": "application/json" }).end("{}");
@@ -154,24 +143,8 @@ async function waitForEvent(name: string, match: (event: Captured) => boolean = 
   }
 }
 
-const instances = readDevInstanceRecords().filter(
-  (record) => record.service === "app" && resolve(record.projectRoot) === resolve(process.cwd()),
-);
-assert.equal(instances.length, 1, "Start one dev app for this worktree first.");
-const instance = instances[0];
-assert.ok(instance);
-assertMutationAllowed({
-  command: "analytics-redaction-e2e",
-  allowMutations: process.argv.includes("--allow-mutations"),
-  instanceNamed: true,
-  target: instance.instanceId,
-});
 const logger = createOpenBotLogger("analytics-redaction-e2e");
-const session = await connectToDevApp(instance.remoteDebuggingPort, logger, {
-  expectedRendererPort: instance.rendererPort,
-  ownerPid: instance.pid,
-});
-const page: Page = session.page;
+const { page, close } = await connectChannelE2e("analytics-redaction-e2e");
 
 const appInfo = await page.evaluate(() => window.openbot.getAppInfo());
 assert.equal(
@@ -201,26 +174,16 @@ try {
   if (!trackingBefore.enabled) await page.evaluate(() => window.openbot.setAnalyticsPreference({ enabled: true }));
 
   const mcpServers = await page.evaluate(
-    ({ marker, server }) =>
-      window.openbot.agent.saveMcpServer(
-        {
-          config: {
-            id: "",
-            name: `e2e_${marker}`,
-            transport: "http",
-            enabled: true,
-            command: "",
-            args: [],
-            env: [{ key: "E2E_TOKEN", value: `${marker}env` }],
-            envPassthrough: [],
-            workingDirectory: "",
-            url: `http://user:${marker}pw@127.0.0.1:9/mcp?token=${marker}query`,
-            headers: [{ key: "Authorization", value: `Bearer ${marker}header` }],
-          },
-        },
-        server,
-      ),
-    { marker: MARKER, server: LOCAL_SERVER_ID },
+    ({ config, server }) => window.openbot.agent.saveMcpServer({ config }, server),
+    {
+      config: mcpServerConfig({
+        name: `e2e_${MARKER}`,
+        env: [{ key: "E2E_TOKEN", value: `${MARKER}env` }],
+        url: `http://user:${MARKER}pw@127.0.0.1:9/mcp?token=${MARKER}query`,
+        headers: [{ key: "Authorization", value: `Bearer ${MARKER}header` }],
+      }),
+      server: LOCAL_SERVER_ID,
+    },
   );
   const mcpServerId = mcpServers.find((server) => server.name === `e2e_${MARKER}`)?.id;
   assert.ok(mcpServerId, "The saved MCP server is not in the list.");
@@ -501,7 +464,7 @@ try {
       2,
     )}\n`,
   );
-  await session.close();
+  await close();
   for (const server of [...capture.servers, ...localPage.servers]) server.close();
 }
 const failed = results.filter((result) => !result.passed);

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { argument } from "./script-arguments";
 import { updateStoryArgs } from "./storybook-args";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/chat-length-hold-e2e");
-const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(`--${name}=`.length);
-const storybook = option("storybook");
+const storybook = argument("storybook");
 assert.ok(storybook, "Pass --storybook=<url> with the URL that bun run storybook:static reports.");
 const CHAT = "conversation-conversation--thinking";
 const THREAD = "conversation-agent-thread-steps--steps-become-answer";

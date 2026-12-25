@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -12,6 +13,7 @@ import { Effect } from "effect";
 import { CuaDriverActionTap } from "../src/main/cua-driver-action-tap";
 import { CuaDriverRuntime } from "../src/main/cua-driver-runtime";
 import { CUA_DRIVER_TARGETS, cuaDriverInstallRoot, cuaDriverTarget } from "./cua-driver-lock";
+import { waitFor } from "./wait-for";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build/computer-use-lost-socket");
@@ -103,18 +105,6 @@ interface Rig {
   skew: (ms: number) => void;
   permission: (answer: PermissionAnswer) => void;
   close: () => Promise<void>;
-}
-
-function assert(condition: boolean, message: string): void {
-  if (!condition) throw new Error(message);
-}
-
-async function until(condition: () => boolean, message: string): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`Timed out: ${message}`);
-    await delay(10);
-  }
 }
 
 function connects(address: string): Promise<void> {
@@ -281,11 +271,11 @@ async function backgroundChecks(): Promise<Record<string, boolean>> {
     socketOf(runtime.mcpServerForProviders(OTHER_AGENT));
     const observeWaits = async (repairs: number, message: string) => {
       const before = rig.waits();
-      await until(() => rig.waits() >= before + 3, "the background check did not run");
+      await waitFor("the background check to run", () => rig.waits() >= before + 3, 10_000, 10);
       assert(rig.repairs() === repairs, message);
     };
     const repaired = async (repairs: number) => {
-      await until(() => rig.repairs() === repairs && rig.spawns() === repairs + 1, `repair ${repairs}`);
+      await waitFor(`repair ${repairs}`, () => rig.repairs() === repairs && rig.spawns() === repairs + 1, 10_000, 10);
       await Effect.runPromise(runtime.state());
       assert(rig.repairs() === repairs, "The driver restarted again after a repair.");
     };
@@ -363,9 +353,11 @@ async function captureChecks(): Promise<Record<string, boolean>> {
       assert(rig.captureRestarts() === restarts && rig.spawns() === restarts + 1, message);
     };
     const restarted = async (restarts: number) => {
-      await until(
-        () => rig.captureRestarts() === restarts && rig.spawns() === restarts + 1,
+      await waitFor(
         `capture restart ${restarts}`,
+        () => rig.captureRestarts() === restarts && rig.spawns() === restarts + 1,
+        10_000,
+        10,
       );
       await Effect.runPromise(runtime.state());
       assert(socketOf(runtime.mcpServerForProviders(AGENT)) === address, "The agent address changed.");

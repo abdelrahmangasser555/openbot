@@ -11,12 +11,9 @@ import { refreshThreadOrder } from "../src/backend/database/thread-message-order
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { argument } from "./script-arguments";
 
-function option(name: string): string | undefined {
-  return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
-}
-
-const MESSAGES = Number(option("messages") ?? "28000");
+const MESSAGES = Number(argument("messages") ?? "28000");
 const OUT = resolve(import.meta.dirname, "../.openbot-build/older-history-count-bench");
 const DEPTHS = {
   fromEnd100: 100,

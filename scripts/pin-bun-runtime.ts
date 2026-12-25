@@ -3,10 +3,10 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import type { RuntimeTarget } from "../src/main/provider-runtime-descriptors";
 import { type AgentRuntimeLock, loadAgentRuntimeLock } from "./agent-runtime-lock";
 import { sha256, sha256File } from "./remote-desktop-runtime-release";
-
-export type BunRuntimeTarget = "darwin-arm64" | "darwin-x64" | "linux-x64" | "linux-arm64" | "win32-x64";
+import { noteUnassertedTargets } from "./unasserted-runtime-targets";
 
 const TARGETS = {
   "darwin-arm64": { package: "@oven/bun-darwin-aarch64", executable: "bun" },
@@ -14,9 +14,7 @@ const TARGETS = {
   "linux-x64": { package: "@oven/bun-linux-x64-baseline", executable: "bun" },
   "linux-arm64": { package: "@oven/bun-linux-aarch64", executable: "bun" },
   "win32-x64": { package: "@oven/bun-windows-x64-baseline", executable: "bun.exe" },
-} as const satisfies Record<BunRuntimeTarget, { package: string; executable: string }>;
-
-const TARGET_IDS: readonly BunRuntimeTarget[] = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64", "win32-x64"];
+} as const satisfies Record<RuntimeTarget, { package: string; executable: string }>;
 
 const REGISTRY = "https://registry.npmjs.org";
 const REPOSITORY = "https://github.com/oven-sh/bun";
@@ -42,7 +40,7 @@ export interface BunRuntimePin {
   tag: string;
   license: "MIT";
   licenseSha256: string;
-  artifacts: Record<BunRuntimeTarget, BunArtifactPin>;
+  artifacts: Record<RuntimeTarget, BunArtifactPin>;
 }
 
 interface BunArtifactPin {
@@ -59,8 +57,8 @@ async function pinBunRuntime(requestedVersion = "latest"): Promise<BunRuntimePin
   const umbrella = await fetchParsed(`${REGISTRY}/bun/${requestedVersion}`, umbrellaSchema);
   const version = umbrella.version;
 
-  const pinTarget = (target: BunRuntimeTarget) => pinArtifact(target, version);
-  const artifacts: Record<BunRuntimeTarget, BunArtifactPin> = {
+  const pinTarget = (target: RuntimeTarget) => pinArtifact(target, version);
+  const artifacts: Record<RuntimeTarget, BunArtifactPin> = {
     "darwin-arm64": await pinTarget("darwin-arm64"),
     "darwin-x64": await pinTarget("darwin-x64"),
     "linux-x64": await pinTarget("linux-x64"),
@@ -81,7 +79,7 @@ async function pinBunRuntime(requestedVersion = "latest"): Promise<BunRuntimePin
   };
 }
 
-async function pinArtifact(target: BunRuntimeTarget, version: string): Promise<BunArtifactPin> {
+async function pinArtifact(target: RuntimeTarget, version: string): Promise<BunArtifactPin> {
   const descriptor = TARGETS[target];
   const platform = await fetchParsed(`${REGISTRY}/${descriptor.package}/${version}`, platformSchema);
   if (platform.name !== descriptor.package || platform.version !== version) {
@@ -169,11 +167,7 @@ if (import.meta.main) {
   const pin = await pinBunRuntime(process.argv[2]);
   const lock = await loadAgentRuntimeLock().catch(() => null);
   process.stdout.write(`${JSON.stringify({ bun: pin }, null, 2)}\n`);
-  for (const target of TARGET_IDS) {
-    if (target !== `${process.platform}-${process.arch}`) {
-      process.stdout.write(`This host cannot run the ${target} binary, so its version is not asserted.\n`);
-    }
-  }
+  noteUnassertedTargets();
   if (lock && isPinnedAlready(pin, lock)) {
     process.stdout.write(`native-runtime.lock.json already pins Bun ${pin.version}.\n`);
   } else {

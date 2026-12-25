@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
@@ -13,6 +13,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { RemoteDesktopRuntimePaths } from "../src/main/remote-desktop-runtime-artifact";
 import { RemoteScreenGateway } from "../src/main/remote-screen-gateway";
 import { SunshineMoonlightRuntime } from "../src/main/sunshine-moonlight-runtime";
+import { listenOnLoopback } from "./electron-fixture";
 
 declare global {
   interface Window {
@@ -106,15 +107,6 @@ const viewerReportSchema = z.object({
 });
 type ViewerReport = z.infer<typeof viewerReportSchema>;
 
-function listen(server: Server): Promise<number> {
-  return new Promise((resolveListen) =>
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      resolveListen(typeof address === "object" && address !== null ? address.port : 0);
-    }),
-  );
-}
-
 function createRuntime(platform: "win32" | "linux", stateDirectory: string) {
   return new SunshineMoonlightRuntime({
     paths: UNUSED_PATHS,
@@ -142,7 +134,7 @@ async function startHost(platform: "win32" | "linux", sessionCount: number, stre
     response.writeHead(404);
     response.end();
   });
-  const moonlightPort = await listen(moonlight);
+  const moonlightPort = await listenOnLoopback(moonlight);
   const stateDirectory = await mkdtemp(join(tmpdir(), `openbot-no-picture-e2e-${platform}-`));
   const runtime = createRuntime(platform, stateDirectory);
   const gateway = new RemoteScreenGateway({
@@ -180,7 +172,7 @@ async function startHost(platform: "win32" | "linux", sessionCount: number, stre
     }
     void runCauseEffect(gateway.handleHttp(request, response, url));
   });
-  const origin = `http://127.0.0.1:${await listen(server)}`;
+  const origin = `http://127.0.0.1:${await listenOnLoopback(server)}`;
   const viewerUrls: string[] = [];
   for (let index = 0; index < sessionCount; index += 1) {
     const session = await runCauseEffect(
@@ -220,6 +212,16 @@ const browser = await chromium.launch(
 const isError = (report: ViewerReport | undefined) => report?.state === "error";
 const isNoPicture = (report: ViewerReport | undefined) => isError(report) && report?.noPicture === true;
 
+async function forwardReports(page: Page, onReport: (report: ViewerReport) => void): Promise<void> {
+  await page.exposeBinding("openbotNoPictureE2eReport", (_source, data: unknown) => {
+    const report = viewerReportSchema.safeParse(data);
+    if (report.success) onReport(report.data);
+  });
+  await page.addInitScript(() => {
+    addEventListener("message", (event) => window.openbotNoPictureE2eReport?.(event.data));
+  });
+}
+
 async function watchUntilError(
   viewerUrl: string,
   accept = isError,
@@ -232,15 +234,10 @@ async function watchUntilError(
     const errorReport = Promise.withResolvers<ViewerReport>();
     const reports: ViewerReport[] = [];
     const reported = new EventEmitter();
-    await page.exposeBinding("openbotNoPictureE2eReport", (_source, data: unknown) => {
-      const report = viewerReportSchema.safeParse(data);
-      if (!report.success) return;
-      reports.push(report.data);
+    await forwardReports(page, (report) => {
+      reports.push(report);
       reported.emit("report");
-      if (accept(report.data)) errorReport.resolve(report.data);
-    });
-    await page.addInitScript(() => {
-      addEventListener("message", (event) => window.openbotNoPictureE2eReport?.(event.data));
+      if (accept(report)) errorReport.resolve(report);
     });
     const hostHandledError = page.waitForResponse(
       (response) =>
@@ -276,13 +273,7 @@ async function checkRefusedPage(pageUrl: URL, status: number) {
   const page = await browser.newPage();
   try {
     const reported = Promise.withResolvers<ViewerReport>();
-    await page.exposeBinding("openbotNoPictureE2eReport", (_source, data: unknown) => {
-      const report = viewerReportSchema.safeParse(data);
-      if (report.success) reported.resolve(report.data);
-    });
-    await page.addInitScript(() => {
-      addEventListener("message", (event) => window.openbotNoPictureE2eReport?.(event.data));
-    });
+    await forwardReports(page, reported.resolve);
     assert.equal((await page.goto(pageUrl.toString()))?.status(), status);
     const viewerReport = await reported.promise;
     assert.equal(viewerReport.state, "error", "A refused viewer page tells the app at once.");
@@ -330,13 +321,7 @@ async function watchRelay(
     page.on("load", () => {
       if (page.url().includes("/moonlight/stream.html")) loads += 1;
     });
-    await page.exposeBinding("openbotNoPictureE2eReport", (_source, data: unknown) => {
-      const report = viewerReportSchema.safeParse(data);
-      if (report.success) reports.push(report.data);
-    });
-    await page.addInitScript(() => {
-      addEventListener("message", (event) => window.openbotNoPictureE2eReport?.(event.data));
-    });
+    await forwardReports(page, (report) => reports.push(report));
     const settled = async (count: number) => {
       const deadline = AbortSignal.timeout(20_000);
       while (reports.length < count) {

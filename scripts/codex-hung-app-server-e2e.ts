@@ -1,12 +1,15 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, type McpServerConfig } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { completeLines } from "./complete-lines";
+import { readJsonLines } from "./complete-lines";
+import { mcpServerConfig } from "./mcp-e2e-support";
+import { fakeCodexProgram } from "./provider-fakes/codex-app-server";
+import { idleAgentBrowser as browser, isProcessRunning } from "./provider-fakes/host";
+import { waitFor } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-hung-app-server-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-hung-"));
@@ -20,7 +23,6 @@ const REQUEST_TIMEOUT_MS = 1_000;
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
-process.env.OPENBOT_FAKE_CODEX_LOG = logPath;
 process.env.OPENBOT_FAKE_CODEX_MODES = modesPath;
 mkdirSync(home, { recursive: true });
 
@@ -32,102 +34,58 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { decodeRecordResponse } = await import("../src/backend/protocol");
 
-const FAKE_CODEX = `#!/usr/bin/env node
-const fs = require("node:fs");
-if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.160.1\\n");
-  process.exit(0);
-}
-const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify({ pid: process.pid, ...entry }) + "\\n");
+const FAKE_CODEX = fakeCodexProgram({
+  models: [{ model: "gpt-5.5", displayName: "GPT-5.5" }],
+  logPath,
+  setup: `const fs = require("node:fs");
+const logOwn = (entry) => log({ pid: process.pid, ...entry });
 const mode = (key = process.pid) => {
   try { return JSON.parse(fs.readFileSync(process.env.OPENBOT_FAKE_CODEX_MODES, "utf8"))[key] ?? null; } catch { return null; }
 };
-log({ start: true });
-const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
-let buffer = "";
-let turns = 0;
-let threads = 0;
-process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
-  throw error;
-});
+logOwn({ start: true });
+setInterval(() => {}, 1000);
 const unsubscribed = new Set();
-const write = (message) => {
-  if (message.method && unsubscribed.has(message.params?.threadId)) return;
-  process.stdout.write(JSON.stringify(message) + "\\n");
-};
-const answer = (message) => {
-  const params = message.params || {};
-  switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
-    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "GPT-5.5" }] } });
-    case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
-    case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
-    case "thread/backgroundTerminals/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
-    case "turn/interrupt": return write({ id: message.id, result: {} });
-    case "thread/resume": unsubscribed.delete(params.threadId); return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
-    case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
-    case "thread/archive": return write({ id: message.id, result: {} });
+const notify = (message) => {
+  if (!unsubscribed.has(message.params.threadId)) write(message);
+};`,
+  cases: `    case "thread/start": return reply(message, { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } });
+    case "thread/backgroundTerminals/list": return reply(message, { data: [], nextCursor: null });
+    case "turn/interrupt": return reply(message, {});
+    case "thread/resume": unsubscribed.delete(params.threadId); return reply(message, { thread: { id: params.threadId, turns: [] } });
+    case "thread/archive": return reply(message, {});
     case "thread/turns/list": {
       const lookupMs = mode("lookupMs");
-      if (!lookupMs) return write({ id: message.id, result: { data: [], nextCursor: null } });
+      if (!lookupMs) return reply(message, { data: [], nextCursor: null });
       setTimeout(() => {
-        log({ lookedUp: params.threadId });
+        logOwn({ lookedUp: params.threadId });
         write({ id: message.id, error: { code: -32600, message: "thread not loaded: " + params.threadId } });
       }, lookupMs);
       return;
     }
-    case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
-    case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = JSON.stringify(params.input);
       if (text.includes("Lose the events.")) unsubscribed.add(params.threadId);
       if (text.includes("End before the reply.")) {
-        write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-        write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "completed" } } });
-        return write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
+        notify({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+        notify({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "completed" } } });
+        return reply(message, { turn: { id: turnId, status: "inProgress", items: [] } });
       }
-      write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
-      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      reply(message, { turn: { id: turnId, status: "inProgress", items: [] } });
+      notify({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       if (text.includes("Keep working.")) {
         const item = { type: "commandExecution", id: "command-" + turnId, command: "sleep 60", status: "inProgress" };
-        return write({ method: "item/started", params: { threadId: params.threadId, turnId, item } });
+        return notify({ method: "item/started", params: { threadId: params.threadId, turnId, item } });
       }
       setTimeout(() => {
-        const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
-        write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
-        write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "completed" } } });
+        if (!unsubscribed.has(params.threadId)) finish(params.threadId, turnId);
       }, 50);
       return;
-    }
-    default:
-      return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
-  }
-};
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let newline = buffer.indexOf("\\n");
-  while (newline >= 0) {
-    const line = buffer.slice(0, newline);
-    buffer = buffer.slice(newline + 1);
-    if (line) {
-      const message = JSON.parse(line);
-      const current = mode();
-      log({ method: message.method ?? null, mode: current, threadId: message.params?.threadId });
-      const silent = current === "hung" || (current === "slow" && message.method === "model/list");
-      if (message.method && message.id !== undefined && !silent) answer(message);
-    }
-    newline = buffer.indexOf("\\n");
-  }
+    }`,
+  onMessage: `const current = mode();
+    logOwn({ method: message.method ?? null, mode: current, threadId: message.params?.threadId });
+    if (current === "hung" || (current === "slow" && message.method === "model/list")) continue;`,
 });
-setInterval(() => {}, 1000);
-`;
 
 interface ProtocolLine {
   pid: number;
@@ -181,69 +139,10 @@ const setMode = (key: number | "lookupMs", mode: string | number) => {
   writeFileSync(modesPath, JSON.stringify(modes));
 };
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
-const MCP_SERVER: McpServerConfig = {
-  id: "e2e-mcp",
-  name: "e2e",
-  transport: "stdio",
-  enabled: true,
-  command: process.execPath,
-  args: [],
-  env: [],
-  envPassthrough: [],
-  workingDirectory: "",
-  url: "",
-  headers: [],
-};
+const MCP_SERVER = mcpServerConfig({ id: "e2e-mcp", name: "e2e", transport: "stdio", command: process.execPath });
 
 function protocol(): ProtocolLine[] {
-  try {
-    return completeLines(readFileSync(logPath, "utf8"))
-      .filter(Boolean)
-      .map((line): ProtocolLine => JSON.parse(line));
-  } catch {
-    return [];
-  }
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
+  return readJsonLines(logPath);
 }
 
 const lastStartPid = () => protocol().findLast((line) => line.start)?.pid ?? 0;
@@ -378,8 +277,8 @@ try {
   setMode(clientPid, "hung");
   await Effect.runPromise(Effect.result(client.request("account/read", {}, decodeRecordResponse)));
   await waitFor("the hung process to be ended", () => exitMessage !== null);
-  await waitFor("the hung process to exit", () => !alive(clientPid), 5_000).catch(() => false);
-  report.hungProcess = { exitMessage, alive: alive(clientPid) };
+  await waitFor("the hung process to exit", () => !isProcessRunning(clientPid), 5_000).catch(() => false);
+  report.hungProcess = { exitMessage, alive: isProcessRunning(clientPid) };
 
   await runCauseEffect(agents.initialize());
   const agent = await runCauseEffect(
@@ -461,7 +360,7 @@ try {
     open += line.lookedUp ? -1 : 1;
     mostAtOnce = Math.max(mostAtOnce, open);
   }
-  const processKept = lastStartPid() === slowPid && alive(slowPid);
+  const processKept = lastStartPid() === slowPid && isProcessRunning(slowPid);
   const read = new Set(reads(slowPid).map((line) => line.lookedUp ?? line.threadId)).size;
 
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Fourth message." }));

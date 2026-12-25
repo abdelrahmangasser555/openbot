@@ -1,10 +1,10 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { createServer as createNetServer } from "node:net";
 import { extname, join, relative, resolve } from "node:path";
 import { WebSocket as Socket, WebSocketServer } from "ws";
 import { withoutElectronRuntimeFlags } from "../electron-spawn-env";
+import { freePort } from "../free-port";
 import {
   DEBUGGING_PORT_FILE,
   DEVTOOLS_ENDPOINT_FILE,
@@ -48,17 +48,6 @@ writeFileSync(
   join(profile, "openbot-setup-v2.json"),
   `${JSON.stringify({ version: 2, preferredProvider: provider, completedAt: new Date().toISOString() })}\n`,
 );
-
-function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const probe = createNetServer();
-    probe.once("error", fail);
-    probe.listen(0, RENDERER_HOST, () => {
-      const address = probe.address();
-      probe.close(() => (address && typeof address === "object" ? done(address.port) : fail(new Error("No port."))));
-    });
-  });
-}
 
 const debuggingPort = await freePort();
 const rendererUrl = `http://${RENDERER_HOST}:${rendererPort}`;

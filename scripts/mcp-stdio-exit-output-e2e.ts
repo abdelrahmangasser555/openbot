@@ -7,6 +7,7 @@ import type { McpServerConfig } from "@openbot/contracts/ipc";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { inspectMcpServer } from "../src/backend/mcp-probe";
+import { mcpServerConfig } from "./mcp-e2e-support";
 
 const SECRET = "wp-secret-7f3a9c1e5b";
 
@@ -67,22 +68,17 @@ process.stdin.on("data", (chunk) => {
 `;
 
 function stdioConfig(path: string, mode: string): McpServerConfig {
-  return {
+  return mcpServerConfig({
     id: `exit-${mode}`,
     name: `exit_${mode}`,
     transport: "stdio",
-    enabled: true,
     command: process.execPath,
     args: [path],
     env: [
       { key: "MODE", value: mode },
       { key: "WP_TOKEN", value: SECRET },
     ],
-    envPassthrough: [],
-    workingDirectory: "",
-    url: "",
-    headers: [],
-  };
+  });
 }
 
 interface FakeDocker {

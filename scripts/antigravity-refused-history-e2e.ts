@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { completeLines } from "./complete-lines";
+import { readJsonLines } from "./complete-lines";
+import { idleAgentBrowser } from "./provider-fakes/host";
+import { isIdle, waitFor } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-refused-history-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-refused-history-"));
@@ -129,52 +129,9 @@ interface Step {
 
 const report: { steps: Step[]; passed: boolean; error?: string } = { steps: [], passed: false };
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
-}
-
 const TOOLLESS_JOB = "Tools are unavailable: answer only with text.";
 
-function prompts(): Prompt[] {
-  let text = "";
-  try {
-    text = readFileSync(logPath, "utf8");
-  } catch {
-    return [];
-  }
-  return completeLines(text)
-    .filter(Boolean)
-    .map((line): Prompt => JSON.parse(line))
-    .filter((prompt) => !prompt.text.includes(TOOLLESS_JOB));
-}
+const prompts = () => readJsonLines<Prompt>(logPath).filter((prompt) => !prompt.text.includes(TOOLLESS_JOB));
 
 await mkdir(join(install, "1.5.4", "bin"), { recursive: true });
 await writeFile(fakeAgy, FAKE_AGY, { mode: 0o755 });
@@ -184,18 +141,13 @@ const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const agents = new AgentService({
   store,
   mailbox,
-  browser,
+  browser: idleAgentBrowser,
   preferredProvider: "antigravity",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "antigravity"),
 });
 
 const sessionText = (sessionId: string | undefined) =>
   prompts().find((prompt) => prompt.sessionId === sessionId)?.text ?? "";
-
-const idle = (agentId: string) =>
-  agents
-    .listQueue(agentId)
-    .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
 
 async function send(agentId: string, text: string): Promise<Step> {
   const before = prompts().length;
@@ -204,7 +156,7 @@ async function send(agentId: string, text: string): Promise<Step> {
   assert.ok(deliveryId, `${text}: the message has a delivery`);
   await waitFor(`${text}: the queue to be idle`, () => {
     const status = mailbox.getDelivery(deliveryId)?.delivery.status;
-    return (status === "completed" || status === "failed" || status === "interrupted") && idle(agentId);
+    return (status === "completed" || status === "failed" || status === "interrupted") && isIdle(agents, agentId);
   });
   const step: Step = {
     text,
@@ -216,6 +168,30 @@ async function send(agentId: string, text: string): Promise<Step> {
   };
   report.steps.push(step);
   return step;
+}
+
+async function runsAgain(agentId: string, text: string, message: string) {
+  const step = await send(agentId, text);
+  assert.equal(step.status, "completed", `${message}: ${step.error ?? ""}`);
+  assert.deepEqual(
+    step.prompts.map(({ refused }) => refused),
+    [true, false],
+    "The message ran two times: refused on the old session, then answered.",
+  );
+  assert.notEqual(step.prompts[0]?.sessionId, step.prompts[1]?.sessionId, "It ran on a new session.");
+}
+
+async function failsThenRecovers(
+  agentId: string,
+  refusal: { text: string; failure: string; error: string; shows: string; nextText: string },
+): Promise<Step> {
+  const failed = await send(agentId, refusal.text);
+  assert.equal(failed.status, "failed", refusal.failure);
+  assert.equal(failed.error, refusal.error, refusal.shows);
+  const next = await send(agentId, refusal.nextText);
+  assert.equal(next.status, "completed", `The next message answers: ${next.error ?? ""}`);
+  assert.notEqual(next.prompts[0]?.sessionId, failed.prompts[0]?.sessionId, "The next message runs on a new session.");
+  return next;
 }
 
 try {
@@ -231,7 +207,7 @@ try {
       initialMessage: "Remember the word PELICAN.",
     }),
   );
-  await waitFor("the first turn", () => idle(agent.id));
+  await waitFor("the first turn", () => isIdle(agents, agent.id));
   const first = prompts()[0]?.sessionId;
   assert.ok(first, "The first turn ran on a session.");
 
@@ -263,7 +239,7 @@ try {
   assert.equal(after.prompts[0]?.sessionId, second, "The refusal came on the current session.");
   const next = after.prompts[1]?.sessionId;
   assert.ok(next && next !== first && next !== second, "It continued on a new session.");
-  const handoff = prompts().find((prompt) => prompt.sessionId === next)?.text ?? "";
+  const handoff = sessionText(next);
   assert.ok(handoff.includes("Continue the unfinished task below."), "The new session gets the continuation note.");
   assert.ok(handoff.includes("PELICAN"), "The new session gets the conversation so far.");
 
@@ -284,7 +260,7 @@ try {
   const chattyNext = chatty.prompts[1]?.sessionId;
   assert.equal(chatty.prompts[0]?.sessionId, next, "The refusal came on the current session.");
   assert.ok(chattyNext && ![first, second, next].includes(chattyNext), "It continued on a new session.");
-  const chattyHandoff = prompts().find((prompt) => prompt.sessionId === chattyNext)?.text ?? "";
+  const chattyHandoff = sessionText(chattyNext);
   assert.ok(
     chattyHandoff.includes("Continue the unfinished task below."),
     "The new session gets the continuation note.",
@@ -316,42 +292,21 @@ try {
   const handedOff = await send(agent.id, "Are you back?");
   assert.equal(handedOff.status, "completed", `The message after the too large chat answers: ${handedOff.error ?? ""}`);
 
-  const budget = await send(agent.id, "Inline BUDGET over the limit.");
-  assert.equal(
-    budget.status,
-    "completed",
-    `A chat over the inline media budget runs again and answers: ${budget.error ?? ""}`,
-  );
-  assert.deepEqual(
-    budget.prompts.map(({ refused }) => refused),
-    [true, false],
-    "The message ran two times: refused on the old session, then answered.",
-  );
-  assert.notEqual(budget.prompts[0]?.sessionId, budget.prompts[1]?.sessionId, "It ran on a new session.");
-
-  const budgetTool = await send(agent.id, "Inline BUDGET over the limit with a TOOL step.");
-  assert.equal(budgetTool.status, "failed", "A chat over the inline media budget after a tool step fails the message.");
-  assert.equal(
-    budgetTool.error,
-    sourceText("error.provider.requestTooLarge", { provider: agentProviderName("antigravity") }),
-    "The message shows the too-large-chat text.",
-  );
-  const afterBudget = await send(agent.id, "Are you with me again?");
-  assert.equal(afterBudget.status, "completed", `The next message answers: ${afterBudget.error ?? ""}`);
-  assert.notEqual(
-    afterBudget.prompts[0]?.sessionId,
-    budgetTool.prompts[0]?.sessionId,
-    "The next message runs on a new session.",
+  await runsAgain(
+    agent.id,
+    "Inline BUDGET over the limit.",
+    "A chat over the inline media budget runs again and answers",
   );
 
-  const media = await send(agent.id, "MEDIA in this session.");
-  assert.equal(media.status, "completed", `A refused file in the history runs again and answers: ${media.error ?? ""}`);
-  assert.deepEqual(
-    media.prompts.map(({ refused }) => refused),
-    [true, false],
-    "The message ran two times: refused on the old session, then answered.",
-  );
-  assert.notEqual(media.prompts[0]?.sessionId, media.prompts[1]?.sessionId, "It ran on a new session.");
+  await failsThenRecovers(agent.id, {
+    text: "Inline BUDGET over the limit with a TOOL step.",
+    failure: "A chat over the inline media budget after a tool step fails the message.",
+    error: sourceText("error.provider.requestTooLarge", { provider: agentProviderName("antigravity") }),
+    shows: "The message shows the too-large-chat text.",
+    nextText: "Are you with me again?",
+  });
+
+  await runsAgain(agent.id, "MEDIA in this session.", "A refused file in the history runs again and answers");
 
   const mediaTool = await send(agent.id, "MEDIA with a TOOL step.");
   assert.equal(
@@ -421,131 +376,67 @@ try {
     "The new session gets the name of the refused image.",
   );
 
-  const unsigned = await send(agent.id, "UNSIGNED thinking in this session.");
-  assert.equal(
-    unsigned.status,
-    "completed",
-    `A history with an unsigned thinking block runs again and answers: ${unsigned.error ?? ""}`,
-  );
-  assert.deepEqual(
-    unsigned.prompts.map(({ refused }) => refused),
-    [true, false],
-    "The message ran two times: refused on the old session, then answered.",
-  );
-  assert.notEqual(unsigned.prompts[0]?.sessionId, unsigned.prompts[1]?.sessionId, "It ran on a new session.");
-
-  const modified = await send(agent.id, "MODIFIED thinking in this session.");
-  assert.equal(
-    modified.status,
-    "completed",
-    `A history with a changed thinking block runs again and answers: ${modified.error ?? ""}`,
-  );
-  assert.deepEqual(
-    modified.prompts.map(({ refused }) => refused),
-    [true, false],
-    "The message ran two times: refused on the old session, then answered.",
-  );
-  assert.notEqual(modified.prompts[0]?.sessionId, modified.prompts[1]?.sessionId, "It ran on a new session.");
-
-  const modifiedTool = await send(agent.id, "MODIFIED thinking with a TOOL step.");
-  assert.equal(modifiedTool.status, "failed", "A changed thinking block after a tool step fails the message.");
-  assert.equal(
-    modifiedTool.error,
-    sourceText("error.provider.antigravityHistoryUnreadable"),
-    "The message shows the unreadable-history text.",
-  );
-  const afterModified = await send(agent.id, "Are you still here?");
-  assert.equal(afterModified.status, "completed", `The next message answers: ${afterModified.error ?? ""}`);
-  assert.notEqual(
-    afterModified.prompts[0]?.sessionId,
-    modifiedTool.prompts[0]?.sessionId,
-    "The next message runs on a new session.",
+  await runsAgain(
+    agent.id,
+    "UNSIGNED thinking in this session.",
+    "A history with an unsigned thinking block runs again and answers",
   );
 
-  const unencodable = await send(agent.id, "UNENCODABLE text in this session.");
-  assert.equal(
-    unencodable.status,
-    "completed",
-    `A history that Gemini cannot encode runs again and answers: ${unencodable.error ?? ""}`,
-  );
-  assert.deepEqual(
-    unencodable.prompts.map(({ refused }) => refused),
-    [true, false],
-    "The message ran two times: refused on the old session, then answered.",
-  );
-  assert.notEqual(unencodable.prompts[0]?.sessionId, unencodable.prompts[1]?.sessionId, "It ran on a new session.");
-
-  const unencodableTool = await send(agent.id, "UNENCODABLE text with a TOOL step.");
-  assert.equal(unencodableTool.status, "failed", "An encoding failure after a tool step fails the message.");
-  assert.equal(
-    unencodableTool.error,
-    sourceText("error.provider.antigravityHistoryUnreadable"),
-    "The message shows the unreadable-history text.",
-  );
-  const afterUnencodable = await send(agent.id, "Are you still there?");
-  assert.equal(afterUnencodable.status, "completed", `The next message answers: ${afterUnencodable.error ?? ""}`);
-  assert.notEqual(
-    afterUnencodable.prompts[0]?.sessionId,
-    unencodableTool.prompts[0]?.sessionId,
-    "The next message runs on a new session.",
+  await runsAgain(
+    agent.id,
+    "MODIFIED thinking in this session.",
+    "A history with a changed thinking block runs again and answers",
   );
 
-  const unlinked = await send(agent.id, "UNLINKED schema result in this session.");
-  assert.equal(
-    unlinked.status,
-    "completed",
-    `A tool result that Gemini reads as a file link runs again and answers: ${unlinked.error ?? ""}`,
-  );
-  assert.deepEqual(
-    unlinked.prompts.map(({ refused }) => refused),
-    [true, false],
-    "The message ran two times: refused on the old session, then answered.",
-  );
-  assert.notEqual(unlinked.prompts[0]?.sessionId, unlinked.prompts[1]?.sessionId, "It ran on a new session.");
+  await failsThenRecovers(agent.id, {
+    text: "MODIFIED thinking with a TOOL step.",
+    failure: "A changed thinking block after a tool step fails the message.",
+    error: sourceText("error.provider.antigravityHistoryUnreadable"),
+    shows: "The message shows the unreadable-history text.",
+    nextText: "Are you still here?",
+  });
 
-  const unlinkedTool = await send(agent.id, "UNLINKED schema result with a TOOL step.");
-  assert.equal(unlinkedTool.status, "failed", "A refused tool result after a tool step fails the message.");
-  assert.equal(
-    unlinkedTool.error,
-    sourceText("error.provider.antigravityHistoryUnreadable"),
-    "The message shows the unreadable-history text.",
+  await runsAgain(
+    agent.id,
+    "UNENCODABLE text in this session.",
+    "A history that Gemini cannot encode runs again and answers",
   );
-  const afterUnlinked = await send(agent.id, "Are you still with me?");
-  assert.equal(afterUnlinked.status, "completed", `The next message answers: ${afterUnlinked.error ?? ""}`);
-  assert.notEqual(
-    afterUnlinked.prompts[0]?.sessionId,
-    unlinkedTool.prompts[0]?.sessionId,
-    "The next message runs on a new session.",
-  );
-  const duplicate = await send(agent.id, "DUPLICATE tool result in this session.");
-  assert.equal(
-    duplicate.status,
-    "completed",
-    `A history with two results for one tool call runs again and answers: ${duplicate.error ?? ""}`,
-  );
-  assert.deepEqual(
-    duplicate.prompts.map(({ refused }) => refused),
-    [true, false],
-    "The message ran two times: refused on the old session, then answered.",
-  );
-  assert.notEqual(duplicate.prompts[0]?.sessionId, duplicate.prompts[1]?.sessionId, "It ran on a new session.");
 
-  const duplicateTool = await send(agent.id, "DUPLICATE tool result with a TOOL step.");
-  assert.equal(duplicateTool.status, "failed", "A duplicate tool result after a tool step fails the message.");
-  assert.equal(
-    duplicateTool.error,
-    sourceText("error.provider.duplicateToolResult", { provider: agentProviderName("antigravity") }),
-    "The message shows the duplicate-tool-result text.",
+  await failsThenRecovers(agent.id, {
+    text: "UNENCODABLE text with a TOOL step.",
+    failure: "An encoding failure after a tool step fails the message.",
+    error: sourceText("error.provider.antigravityHistoryUnreadable"),
+    shows: "The message shows the unreadable-history text.",
+    nextText: "Are you still there?",
+  });
+
+  await runsAgain(
+    agent.id,
+    "UNLINKED schema result in this session.",
+    "A tool result that Gemini reads as a file link runs again and answers",
   );
-  const afterDuplicate = await send(agent.id, "Are you with me again?");
-  assert.equal(afterDuplicate.status, "completed", `The next message answers: ${afterDuplicate.error ?? ""}`);
-  assert.notEqual(
-    afterDuplicate.prompts[0]?.sessionId,
-    duplicateTool.prompts[0]?.sessionId,
-    "The next message runs on a new session.",
+
+  await failsThenRecovers(agent.id, {
+    text: "UNLINKED schema result with a TOOL step.",
+    failure: "A refused tool result after a tool step fails the message.",
+    error: sourceText("error.provider.antigravityHistoryUnreadable"),
+    shows: "The message shows the unreadable-history text.",
+    nextText: "Are you still with me?",
+  });
+  await runsAgain(
+    agent.id,
+    "DUPLICATE tool result in this session.",
+    "A history with two results for one tool call runs again and answers",
   );
-  const duplicateHandoff =
-    prompts().find((prompt) => prompt.sessionId === afterDuplicate.prompts[0]?.sessionId)?.text ?? "";
+
+  const afterDuplicate = await failsThenRecovers(agent.id, {
+    text: "DUPLICATE tool result with a TOOL step.",
+    failure: "A duplicate tool result after a tool step fails the message.",
+    error: sourceText("error.provider.duplicateToolResult", { provider: agentProviderName("antigravity") }),
+    shows: "The message shows the duplicate-tool-result text.",
+    nextText: "Are you with me again?",
+  });
+  const duplicateHandoff = sessionText(afterDuplicate.prompts[0]?.sessionId);
   assert.ok(duplicateHandoff.includes("PELICAN"), "The new session gets the conversation so far.");
   for (const attempt of ["first", "second"]) {
     const counted = await send(agent.id, `IMAGES with a TOOL step, ${attempt} request.`);
@@ -563,7 +454,7 @@ try {
       "The tool step ran one time, then the request continued.",
     );
     assert.notEqual(counted.prompts[0]?.sessionId, counted.prompts[1]?.sessionId, "It continued on a new session.");
-    const continued = prompts().find((prompt) => prompt.sessionId === counted.prompts[1]?.sessionId)?.text ?? "";
+    const continued = sessionText(counted.prompts[1]?.sessionId);
     assert.ok(continued.includes("Continue the unfinished task below."), "The new session gets the continuation note.");
     assert.ok(continued.includes("PELICAN"), "The new session gets the conversation so far.");
   }

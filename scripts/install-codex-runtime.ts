@@ -7,16 +7,17 @@ import { z } from "zod";
 import { type AgentRuntimeLock, loadAgentRuntimeLock } from "./agent-runtime-lock";
 import { rejectNonRegularFiles, sha256 } from "./remote-desktop-runtime-release";
 import {
+  bundledRuntimeTarget,
   download,
-  escapeRegExp,
   installValidatedTree,
   isCurrentInstallation,
+  plainArchiveEntries,
+  type RuntimeTarget,
+  runtimePath,
   safeArchivePathParts,
 } from "./runtime-install";
 
 const logger = createOpenBotLogger("install-codex-runtime");
-
-export type CodexRuntimeTarget = "darwin-arm64" | "darwin-x64" | "linux-x64" | "linux-arm64" | "win32-x64";
 
 const packageManifestSchema = z.object({
   layoutVersion: z.literal(1),
@@ -34,11 +35,11 @@ const packageManifestSchema = z.object({
   pathDir: z.literal("codex-path"),
 });
 
-async function installCodexRuntime(target: CodexRuntimeTarget): Promise<void> {
+async function installCodexRuntime(target: RuntimeTarget): Promise<void> {
   const outputRoot = resolve("build/codex");
   const lock = await loadAgentRuntimeLock(process.cwd());
   const artifact = lock.codex.artifacts[target];
-  const targetRoot = codexRuntimePath(outputRoot, target);
+  const targetRoot = runtimePath(outputRoot, target);
 
   if (await isCurrentInstallation(() => verifyCodexRuntime(targetRoot, target, lock))) {
     await writeMetadata(outputRoot, lock);
@@ -81,34 +82,9 @@ const CODEX_MANIFEST_TARGETS = {
   "linux-x64": "x86_64-unknown-linux-musl",
   "linux-arm64": "aarch64-unknown-linux-musl",
   "win32-x64": "x86_64-pc-windows-msvc",
-} as const satisfies Record<CodexRuntimeTarget, string>;
+} as const satisfies Record<RuntimeTarget, string>;
 
-function codexRuntimeTarget(platform: string, architecture: string): CodexRuntimeTarget {
-  const target = `${platform}-${architecture}`;
-  if (
-    target === "darwin-arm64" ||
-    target === "darwin-x64" ||
-    target === "linux-x64" ||
-    target === "linux-arm64" ||
-    target === "win32-x64"
-  )
-    return target;
-  throw new Error(`Unsupported bundled Codex target: ${target}`);
-}
-
-export function codexRuntimePath(root: string, target: CodexRuntimeTarget): string {
-  if (target === "darwin-arm64") return join(root, "mac", "arm64");
-  if (target === "darwin-x64") return join(root, "mac", "x64");
-  if (target === "linux-x64") return join(root, "linux", "x64");
-  if (target === "linux-arm64") return join(root, "linux", "arm64");
-  return join(root, "win", "x64");
-}
-
-export async function verifyCodexRuntime(
-  root: string,
-  target: CodexRuntimeTarget,
-  lock: AgentRuntimeLock,
-): Promise<void> {
+export async function verifyCodexRuntime(root: string, target: RuntimeTarget, lock: AgentRuntimeLock): Promise<void> {
   const artifact = lock.codex.artifacts[target];
   const manifest = packageManifestSchema.parse(JSON.parse(await readFile(join(root, "codex-package.json"), "utf8")));
   const expectedTarget = CODEX_MANIFEST_TARGETS[target];
@@ -121,7 +97,7 @@ export async function verifyCodexRuntime(
   }
   const executable = join(root, ...artifact.executable.split("/"));
   const output = execFileSync(executable, ["--version"], { encoding: "utf8", windowsHide: true }).trim();
-  if (!new RegExp(`(?:codex-cli\\s+)?${escapeRegExp(lock.codex.version)}(?:\\s|$)`, "u").test(output)) {
+  if (!new RegExp(`(?:codex-cli\\s+)?${RegExp.escape(lock.codex.version)}(?:\\s|$)`, "u").test(output)) {
     throw new Error(`Unexpected bundled Codex version: ${output}`);
   }
   await readFile(join(root, "bin", target === "win32-x64" ? "codex-code-mode-host.exe" : "codex-code-mode-host"));
@@ -129,11 +105,7 @@ export async function verifyCodexRuntime(
 }
 
 function validateCodexArchive(archive: string): void {
-  const names = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
-  const details = execFileSync("tar", ["-tvzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
-  if (details.some((line) => !["-", "d"].includes(line.trimStart().charAt(0)))) {
-    throw new Error("The Codex runtime archive contains a link or a special file.");
-  }
+  const names = plainArchiveEntries(archive, "Codex");
   for (const name of names) validateArchivePath(name);
   if (!names.includes("codex-package.json") || !names.some((name) => /^bin\/codex(?:\.exe)?$/u.test(name))) {
     throw new Error("The Codex runtime archive is incomplete.");
@@ -168,5 +140,7 @@ async function writeMetadata(root: string, lock: AgentRuntimeLock): Promise<void
 }
 
 if (import.meta.main) {
-  await installCodexRuntime(codexRuntimeTarget(process.argv[2] ?? process.platform, process.argv[3] ?? process.arch));
+  await installCodexRuntime(
+    bundledRuntimeTarget(process.argv[2] ?? process.platform, process.argv[3] ?? process.arch, "Codex"),
+  );
 }

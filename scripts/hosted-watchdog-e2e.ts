@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { createOpenBotLogger } from "@openbot/logging";
+import { waitFor } from "./wait-for";
 
 const NAME = "hosted-watchdog-e2e";
 const ROOT = resolve(import.meta.dirname, "..");
@@ -67,14 +67,6 @@ function withDeadline<T>(promise: Promise<T>, what: string): Promise<T> {
   });
 }
 
-async function until(check: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + DEADLINE_MS;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error(`${what} did not happen in ${DEADLINE_MS} ms.`);
-    await delay(POLL_MS);
-  }
-}
-
 const sleeping = (watchdog: ChildProcess): boolean =>
   spawnSync("pgrep", ["-P", String(watchdog.pid), "-x", "sleep"], { stdio: "ignore" }).status === 0;
 
@@ -94,7 +86,7 @@ async function startCase(name: string, options: CaseOptions): Promise<Case> {
   const stderr: string[] = [];
   watchdog.stderr?.setEncoding("utf8").on("data", (chunk: string) => stderr.push(chunk));
   const watchdogExit = exitOf(watchdog);
-  await until(() => sleeping(watchdog), `${name}: the first watchdog read`);
+  await waitFor(`${name}: the first watchdog read`, () => sleeping(watchdog), DEADLINE_MS, POLL_MS);
   const app = spawn(
     join(OUT, options.binary),
     ["-c", options.beats ? HEARTBEAT_LOOP : IDLE_LOOP, options.binary, heartbeat, options.state],
@@ -111,7 +103,12 @@ function beat(testCase: Case): number {
 }
 
 async function freezeAfterBeats(testCase: Case): Promise<void> {
-  await until(() => beat(testCase) >= BEATS_BEFORE_FREEZE, `${testCase.name}: ${BEATS_BEFORE_FREEZE} heartbeats`);
+  await waitFor(
+    `${testCase.name}: ${BEATS_BEFORE_FREEZE} heartbeats`,
+    () => beat(testCase) >= BEATS_BEFORE_FREEZE,
+    DEADLINE_MS,
+    POLL_MS,
+  );
   testCase.app.kill("SIGSTOP");
 }
 

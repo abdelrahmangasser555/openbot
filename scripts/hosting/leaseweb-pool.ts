@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BILLING_PLAN_IDS, type BillingPlanId } from "@openbot/contracts/billing";
@@ -12,6 +12,7 @@ import {
   parseCustomServerPlan,
 } from "@openbot/contracts/custom-server-plans";
 import { HOSTED_PLAN_SIZE, HOSTED_SERVER_SIZE_NAMES } from "@openbot/contracts/hosted-servers";
+import { isNewerRelease } from "@openbot/contracts/release-version";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { z } from "zod";
@@ -32,6 +33,15 @@ import {
   contaboDisplayName,
   contaboPoolName,
 } from "./contabo-api";
+import {
+  hostKeys,
+  leaseweb,
+  newestRelease,
+  REINSTALL_IMAGE,
+  type Release,
+  runAsRoot,
+  VERSION_PATTERN,
+} from "./leaseweb-client";
 import {
   ARCHIVE_REGION,
   abortUpload,
@@ -62,7 +72,6 @@ import {
 
 const logger = createOpenBotLogger("leaseweb-pool");
 const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
-const LEASEWEB_API = "https://api.leaseweb.com/publicCloud/v1/vps";
 const POOL_REFERENCE = "pool";
 const LEGACY_POOL_REFERENCE = "pool-free";
 const TEST_MACHINE_REFERENCE = /^pool-test-\d{2}$/u;
@@ -74,7 +83,6 @@ const isOwnerReference = (reference: string) => {
 };
 const isMachineOwnerReference = (host: string, reference: string) =>
   isOwnerReference(reference) || (host.startsWith("contabo:") && CONTABO_OWNER_NAME.test(reference));
-const IMAGE = "UBUNTU_26_04_64BIT";
 const OPERATOR_KEYS_HOST_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*$/u;
 const READ_OPERATOR_KEYS =
   "cat /root/.ssh/authorized_keys && { cat /root/.ssh/pool-operator-keys 2>/dev/null || true; }";
@@ -103,7 +111,6 @@ const BOAT_API = "https://boat.dev/api/v1";
 const SANDBOX_USABLE = new Set(["ready", "idle", "running"]);
 const SANDBOX_PATTERN = /^bx_[a-z0-9]{4,40}$/u;
 const STATE_PATTERN = /^[a-z_]{1,32}$/u;
-const VERSION_PATTERN = /^\d+\.\d+\.\d+$/u;
 const PRODUCT_OF_PLAN: Record<BillingPlanId, string> = { starter: "VPS01", standard: "VPS02", pro: "VPS03" };
 const PRODUCT_OF_PLAN_SQL = `CASE h.plan ${Object.entries(PRODUCT_OF_PLAN)
   .map(([plan, product]) => `WHEN '${plan}' THEN '${product}'`)
@@ -445,15 +452,6 @@ const moveRowSchema = z.object({
   currency: z.string().nullable(),
   email: z.string(),
 });
-const releaseSchema = z.object({
-  tag_name: z.string(),
-  assets: z.array(z.object({ name: z.string(), browser_download_url: z.string(), digest: z.string().nullish() })),
-});
-interface Release {
-  version: string;
-  url: string;
-  sha256: string;
-}
 const sandboxValueSchema = z.object({
   state: z.string(),
   stop: z.object({ status: z.string() }).nullish(),
@@ -659,14 +657,9 @@ function keyValues(output: string) {
   return values;
 }
 
-function isOlder(a: string, b: string) {
-  const left = a.split(".").map(Number);
-  const right = b.split(".").map(Number);
-  for (let index = 0; index < 3; index += 1) {
-    if ((left[index] ?? 0) !== (right[index] ?? 0)) return (left[index] ?? 0) < (right[index] ?? 0);
-  }
-  return false;
-}
+const isOlder = (a: string, b: string) => a !== b && !isNewerRelease(a, b);
+
+const reachableHostKeys = (machine: Vps) => (machine.address ? hostKeys(machine.address) : "");
 
 function writeFileCommand(path: string, content: string) {
   return `base64 -d >'${path}' <<'OPENBOT_FILE'\n${Buffer.from(content).toString("base64")}\nOPENBOT_FILE\n`;
@@ -941,14 +934,6 @@ class Pool {
     return subscriptionsOf(this.#stores().main, serverIds);
   }
 
-  #leaseweb(key: string, path: string, init: RequestInit = {}, timeoutMs = 30_000): Promise<Response> {
-    return fetch(`${LEASEWEB_API}${path}`, {
-      ...init,
-      headers: { "X-LSW-Auth": key, "content-type": "application/json" },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  }
-
   async #vps(id: string): Promise<Vps> {
     if (!VPS_ID_PATTERN.test(id)) throw new Error(`Not a VPS ID: ${id}`);
     const known = this.#found.get(id);
@@ -957,7 +942,7 @@ class Pool {
     for (const account of accounts) {
       let response: Response;
       try {
-        response = await this.#leaseweb(account.key, `/${id}`, {}, 60_000);
+        response = await leaseweb(account.key, `/${id}`, {}, 60_000);
       } catch (error) {
         if (!(error instanceof Error && error.name === "TimeoutError")) throw error;
         slow.push(account.name);
@@ -1013,7 +998,7 @@ class Pool {
       );
       return;
     }
-    const response = await this.#leaseweb(machine.key, `/${machine.id}`, {
+    const response = await leaseweb(machine.key, `/${machine.id}`, {
       method: "PUT",
       body: JSON.stringify({ reference }),
     });
@@ -1390,7 +1375,7 @@ class Pool {
     if (this.#warnIfMoving()) return 1;
     let release: Release;
     try {
-      release = await this.#release();
+      release = await newestRelease();
     } catch (error) {
       logger.error("The free machines are not prepared: the release is not known.", toLogValue(error));
       return 1;
@@ -1509,11 +1494,7 @@ exit "$started"`,
 
   async #reinstall(row: WorkRow) {
     const host = literal(row.operator_host, HOST_ID_PATTERN);
-    const inPool = this.#rows(
-      `SELECT host_id FROM operator_hosts WHERE host_id = ${host} AND removed_at IS NULL`,
-      z.object({ host_id: z.string() }),
-    );
-    if (inPool.length === 0) {
+    if (!this.#inPool(row.operator_host)) {
       logger.warn(`${row.operator_host} (server ${row.server_id}) is not in the pool. Add it, then sync again.`);
       return;
     }
@@ -2496,7 +2477,7 @@ ${compress ? INSTALL_ZSTD : ""}
   }
 
   async #requestStart(machine: Vps) {
-    const response = await this.#leaseweb(machine.key, `/${machine.id}/start`, { method: "POST" });
+    const response = await leaseweb(machine.key, `/${machine.id}/start`, { method: "POST" });
     if (response.ok) logger.info(`${machine.host} is stopped at Leaseweb. It is started one time.`);
     return response;
   }
@@ -2539,7 +2520,7 @@ ${compress ? INSTALL_ZSTD : ""}
     const deadline = startedAt + REINSTALL_WAIT_MS;
     while (Date.now() < deadline) {
       await delay(10_000);
-      if (this.#hostKeys(machine) !== "") return;
+      if (reachableHostKeys(machine) !== "") return;
       await this.#failWhenStoppedAgain(machine, startedAt);
     }
     throw new Error(`${machine.host} did not answer on SSH in ${REINSTALL_WAIT_MS / 60_000} minutes after its start.`);
@@ -2547,15 +2528,15 @@ ${compress ? INSTALL_ZSTD : ""}
 
   async #erase(machine: Vps, contaboKeys: number[]) {
     await this.#startStopped(machine, await this.#isStopped(machine));
-    const oldKeys = this.#hostKeys(machine);
+    const oldKeys = reachableHostKeys(machine);
     if (oldKeys === "") throw new Error(`${machine.host} does not answer on SSH, so it is not reinstalled.`);
     if (machine.provider === "contabo") {
       const api = this.#contaboApi();
       await api.reinstall(machine.id, (await api.ubuntuImage()).imageId, contaboKeys);
     } else {
-      const response = await this.#leaseweb(machine.key, `/${machine.id}/reinstall`, {
+      const response = await leaseweb(machine.key, `/${machine.id}/reinstall`, {
         method: "PUT",
-        body: JSON.stringify({ imageId: IMAGE }),
+        body: JSON.stringify({ imageId: REINSTALL_IMAGE }),
       });
       if (!response.ok) throw new Error(`Leaseweb refused the reinstall of ${machine.host}: ${response.status}.`);
     }
@@ -2569,7 +2550,7 @@ ${compress ? INSTALL_ZSTD : ""}
     let startedAt: number | undefined;
     while (Date.now() < deadline) {
       await delay(10_000);
-      const keys = this.#hostKeys(machine);
+      const keys = reachableHostKeys(machine);
       if (keys !== "" && keys !== oldKeys) return;
       if (keys !== "") continue;
       if (startedAt !== undefined) await this.#failWhenStoppedAgain(machine, startedAt);
@@ -2587,23 +2568,6 @@ ${compress ? INSTALL_ZSTD : ""}
       } catch {}
     }
   }
-  #hostKeys(machine: Vps) {
-    if (!machine.address) return "";
-    try {
-      const output = execFileSync("ssh-keyscan", ["-T", "10", machine.address], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      });
-      return output
-        .split("\n")
-        .filter((line) => line !== "" && !line.startsWith("#"))
-        .map((line) => line.split(" ").slice(1).join(" "))
-        .sort()
-        .join("\n");
-    } catch {
-      return "";
-    }
-  }
 
   #remote(
     machine: Vps,
@@ -2611,36 +2575,9 @@ ${compress ? INSTALL_ZSTD : ""}
     options: { input?: string; capture?: boolean; quiet?: boolean; password?: string | undefined } = {},
   ) {
     if (!machine.address) throw new Error(`${machine.host} has no public IPv4 address.`);
-    const args = ["-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=20", "-o", "ConnectionAttempts=3"];
-    args.push("-o", "ServerAliveInterval=15");
-    if (machine.hostKeyName) args.push("-o", `HostKeyAlias=${machine.hostKeyName}`);
-    const env = { ...process.env };
-    const askpass = options.password === undefined ? undefined : mkdtempSync(join(tmpdir(), "openbot-askpass-"));
-    if (askpass && options.password !== undefined) {
-      writeFileSync(join(askpass, "password"), options.password, { mode: 0o600 });
-      writeFileSync(join(askpass, "askpass"), `#!/bin/sh\nexec cat '${join(askpass, "password")}'\n`, { mode: 0o700 });
-      Object.assign(env, { SSH_ASKPASS: join(askpass, "askpass"), SSH_ASKPASS_REQUIRE: "force", DISPLAY: "none" });
-      args.push("-o", "PreferredAuthentications=password", "-o", "PubkeyAuthentication=no");
-      args.push("-o", "NumberOfPasswordPrompts=1");
-    } else {
-      args.push("-o", "BatchMode=yes");
-    }
-    try {
-      const output = execFileSync("ssh", [...args, `root@${machine.address}`, command], {
-        env,
-        input: options.input,
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-        stdio: [
-          options.input === undefined ? "ignore" : "pipe",
-          options.capture ? "pipe" : "inherit",
-          options.quiet ? "ignore" : "inherit",
-        ],
-      });
-      return output ?? "";
-    } finally {
-      if (askpass) rmSync(askpass, { recursive: true, force: true });
-    }
+    const sshOptions = machine.hostKeyName ? ["-o", `HostKeyAlias=${machine.hostKeyName}`] : [];
+    if (options.password !== undefined) sshOptions.push("-o", "NumberOfPasswordPrompts=1");
+    return runAsRoot(machine.address, command, { ...options, sshOptions, maxBuffer: 64 * 1024 * 1024 });
   }
 
   async #stateWithNewHostKey(machine: Vps): Promise<{ state: MachineState; password?: string } | null> {
@@ -2675,11 +2612,7 @@ ${compress ? INSTALL_ZSTD : ""}
 
   async #freeMachine(id: string, product?: string) {
     const host = literal(id, HOST_ID_PATTERN);
-    const inPool = this.#rows(
-      `SELECT host_id FROM operator_hosts WHERE host_id = ${host} AND removed_at IS NULL`,
-      z.object({ host_id: z.string() }),
-    );
-    if (inPool.length === 0) throw new Error(`${id} is not in the pool. Add it first.`);
+    if (!this.#inPool(id)) throw new Error(`${id} is not in the pool. Add it first.`);
     const used = this.#rows(hostAssignments(host), z.object({ server_id: z.string() }));
     if (used[0]) throw new Error(`${id} has server ${used[0].server_id}. It is not free.`);
     const machine = await this.#machine(id);
@@ -2691,37 +2624,6 @@ ${compress ? INSTALL_ZSTD : ""}
       throw new Error(`${id} is a ${machine.product}, and this plan needs a ${product}.`);
     }
     return machine;
-  }
-
-  async #release(): Promise<Release> {
-    let body: unknown;
-    try {
-      body = JSON.parse(
-        execFileSync("gh", ["api", "repos/openbot-hub/openbot/releases/latest"], {
-          encoding: "utf8",
-          maxBuffer: 16 * 1024 * 1024,
-          stdio: ["ignore", "pipe", "ignore"],
-        }),
-      );
-    } catch {
-      const response = await fetch("https://api.github.com/repos/openbot-hub/openbot/releases/latest", {
-        headers: { accept: "application/vnd.github+json" },
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (!response.ok) throw new Error(`GitHub answered ${response.status} for the newest release. Sign in to gh.`);
-      body = await response.json();
-    }
-    const release = releaseSchema.parse(body);
-    const version = release.tag_name.replace(/^v/u, "");
-    const asset = release.assets.find((item) => item.name === `OpenBot-${version}-x86_64.AppImage`);
-    const sha256 = asset?.digest?.replace(/^sha256:/u, "") ?? "";
-    if (!VERSION_PATTERN.test(version) || !asset || !/^[0-9a-f]{64}$/u.test(sha256)) {
-      throw new Error(`Release ${release.tag_name} has no x86_64 AppImage with a SHA-256.`);
-    }
-    if (!asset.browser_download_url.startsWith("https://github.com/openbot-hub/openbot/releases/download/")) {
-      throw new Error(`The AppImage of release ${version} is not on the releases of the repository.`);
-    }
-    return { version, url: asset.browser_download_url, sha256 };
   }
 
   #operatorKeys() {
@@ -2775,7 +2677,7 @@ ${compress ? INSTALL_ZSTD : ""}
         `No key of this computer signs in to ${machine.host}, and Contabo gives no root password. Reinstall it with an operator key.`,
       );
     }
-    const response = await this.#leaseweb(machine.key, `/${machine.id}/credentials/OPERATING_SYSTEM/root`);
+    const response = await leaseweb(machine.key, `/${machine.id}/credentials/OPERATING_SYSTEM/root`);
     if (!response.ok) throw new Error(`Leaseweb gave no root password for ${machine.host}: ${response.status}.`);
     return z.object({ password: z.string().min(1) }).parse(await response.json()).password;
   }
@@ -2785,9 +2687,8 @@ ${compress ? INSTALL_ZSTD : ""}
     const password = this.#machineState(machine) === null ? await this.#rootPassword(machine) : undefined;
     if (password !== undefined)
       logger.info(`${machine.host} has no key of this computer. Sign in one time with the root password.`);
-    const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
     const hostname = `${HOSTNAME_PREFIX[machine.provider]}-${machine.id}`;
-    this.#remote(machine, "bash -s", { input: prepareScript(hostname, release, authApi, keys), password });
+    this.#remote(machine, "bash -s", { input: prepareScript(hostname, release, this.#authApiUrl(), keys), password });
     await this.#restartMachine(machine);
   }
 
@@ -2797,8 +2698,7 @@ ${compress ? INSTALL_ZSTD : ""}
   }
 
   #upgradeMachine(machine: Vps, release: Release, password?: string) {
-    const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
-    this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi), password });
+    this.#remote(machine, "bash -s", { input: upgradeScript(release, this.#authApiUrl()), password });
   }
 
   async #restartMachine(machine: Vps) {
@@ -2910,7 +2810,7 @@ ${compress ? INSTALL_ZSTD : ""}
   }
 
   async prepare(ids: string[], reinstall = false) {
-    const release = await this.#release();
+    const release = await newestRelease();
     for (const id of ids) await this.#prepareFree(id, release, reinstall);
     if (!this.#apply) logger.info("Nothing changed. Run again with --apply.");
   }
@@ -3013,7 +2913,7 @@ ${compress ? INSTALL_ZSTD : ""}
     }[] = [];
     for (const account of this.#keys) {
       for (let offset = 0; ; offset += 50) {
-        const response = await this.#leaseweb(account.key, `?limit=50&offset=${offset}`, {}, 90_000);
+        const response = await leaseweb(account.key, `?limit=50&offset=${offset}`, {}, 90_000);
         if (!response.ok) throw new Error(`Leaseweb answered ${response.status} for the VPS of ${account.name}.`);
         const page = pageSchema.parse(await response.json());
         for (const vps of page.vps)
@@ -3075,8 +2975,8 @@ ${compress ? INSTALL_ZSTD : ""}
         const vps = machines[index];
         if (!vps) continue;
         const [detail, response] = await Promise.all([
-          this.#leaseweb(vps.key, `/${vps.id}`, {}, 60_000),
-          this.#leaseweb(
+          leaseweb(vps.key, `/${vps.id}`, {}, 60_000),
+          leaseweb(
             vps.key,
             `/${vps.id}/metrics/datatraffic?from=${start}&to=${end}&granularity=DAY&aggregation=SUM`,
             {},
@@ -3146,7 +3046,7 @@ ${compress ? INSTALL_ZSTD : ""}
 
   async #serverClaim(owner: string) {
     if (!this.#claimsToken) throw new Error("SERVER_CLAIMS_ADMIN_TOKEN is not in the environment.");
-    const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
+    const authApi = this.#authApiUrl();
     const response = await fetch(`${authApi}/v2/admin/server-claims`, {
       method: "POST",
       headers: {
@@ -3560,7 +3460,7 @@ exit "$status"`;
     const candidates = target === "auto" ? this.#moveCandidates(product, row.currency) : [target];
     let machine = await this.#firstFreeMachine(candidates, product, target !== "auto");
     let vpsId = machine.host;
-    const release = await this.#release();
+    const release = await newestRelease();
     let state = this.#machineState(machine);
     const before = await this.#sandbox(sandbox);
     if (before.stop?.status === "failing") {

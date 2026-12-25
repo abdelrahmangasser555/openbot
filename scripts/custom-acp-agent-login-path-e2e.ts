@@ -10,7 +10,7 @@ import type { resolveAgentCommand } from "../src/backend/acp-agent-command";
 import { runInLoginShell } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { decodeModelListResponse } from "../src/backend/protocol";
-import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { createCustomAgentChanges, resolveCustomAgentCommand } from "../src/main/custom-agent-changes";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
 import { ProviderRuntimeManager, runtimeTarget } from "../src/main/provider-runtime-manager";
@@ -92,10 +92,8 @@ async function startAgent(settings: AgentSettings, resolveCommand?: typeof resol
   const driver = requireProviderDriver("acp");
   const cli = await runCauseEffect(driver.resolveCli());
   const client = driver.createClient(cli, 20_000, {
+    ...NO_PROVIDER_CREDENTIALS,
     customAgents: () => store.configs(),
-    customProviders: () => [],
-    apiKey: () => null,
-    mcpServers: () => [],
     ...(resolveCommand ? { resolveCustomAgentCommand: resolveCommand } : {}),
   });
   try {

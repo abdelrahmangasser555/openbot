@@ -1,93 +1,24 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { AttachmentSummary, ConversationMessage } from "@openbot/contracts/ipc";
-import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { AttachmentGateway } from "../src/backend/agent/attachment-gateway";
-import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
-import type { OpenBotToolResponse } from "../src/backend/agent/routine-tools";
-import { AgentStore } from "../src/backend/agent-store";
-import { AgentTasks } from "../src/backend/agent-tasks/agent-tasks";
-import { AgentThreadStore } from "../src/backend/agent-threads/agent-thread-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { MailboxStore, SHOWN_TASK_REPORT_KEY_PREFIX } from "../src/backend/mailbox-store";
-import { OpenBotDatabase } from "../src/backend/openbot-database";
-import { agentThreadModels } from "./agent-thread-models";
+import { SHOWN_TASK_REPORT_KEY_PREFIX } from "../src/backend/mailbox-store";
+import { type E2eStep, makeStep } from "./e2e-report";
+import { taskTestBench, toolValue } from "./task-test-bench";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "task-report-files-e2e");
 const LONG_ANSWER = `DONE ${"x".repeat(6100)}`;
 
-interface Step {
-  name: string;
-  passed: boolean;
-  detail?: unknown;
-  error?: string;
-}
+const report: { passed: boolean; steps: E2eStep[] } = { passed: false, steps: [] };
+const step = makeStep(report.steps);
 
-const report: { passed: boolean; steps: Step[] } = { passed: false, steps: [] };
-
-async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
-  process.stdout.write(`- ${name}\n`);
-  try {
-    const value = await run();
-    report.steps.push({ name, passed: true, detail: value });
-    return value;
-  } catch (error) {
-    report.steps.push({ name, passed: false, error: error instanceof Error ? error.message : String(error) });
-    throw error;
-  }
-}
-
-function toolValue(response: OpenBotToolResponse | null): DynamicRecord {
-  assert.ok(response?.success, "The task tool succeeds.");
-  const item = response.contentItems[0];
-  assert.ok(item && item.type === "inputText", "The tool answers with text.");
-  const value = JSON.parse(item.text);
-  assert.ok(isDynamicRecord(value), "The tool answers with a JSON object.");
-  return value;
-}
-
-const root = await mkdtemp(join(tmpdir(), "openbot-task-report-files-"));
-const database = new OpenBotDatabase(join(root, "state"));
-const store = new AgentStore(join(root, "state"), join(root, "home"), database);
-const mailbox = new MailboxStore(join(root, "state"), store.sharedRoot, database);
-const conversation = new ConversationRuntime(
-  store,
-  () => {},
-  () => store.list(),
-);
-const threads = new AgentThreadStore(database);
-const answers = new Map<string, string>();
-const reportWork: Promise<void>[] = [];
-const tasks = new AgentTasks({
-  store: threads,
-  mailbox,
-  conversation,
-  models: agentThreadModels(store),
-  hooks: {
-    emit: () => {},
-    agent: (agentId) => store.list().find((agent) => agent.id === agentId),
-    defaultTaskLimit: () => 4,
-    hold: () => null,
-    queued: () => {},
-    messagedTask: () => {},
-    reportShown: () => Effect.void,
-    turnActive: () => false,
-    backgroundWork: () => false,
-    waitsForUser: () => false,
-    activeRoutineIds: () => new Set<string>(),
-    archived: () => Effect.void,
-    turnAnswer: (_agentId, _threadId, turnId) => answers.get(turnId) ?? null,
-    closeTask: () => Effect.void,
-    fork: (work) => {
-      reportWork.push(Effect.runPromise(work));
-    },
-  },
-});
+const { root, database, store, mailbox, conversation, threads, answers, reportWork, tasks } =
+  await taskTestBench("openbot-task-report-files-");
 
 let call = 0;
 

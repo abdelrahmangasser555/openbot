@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import type { Server as HttpServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
@@ -16,10 +15,9 @@ import { claudeBrowserTools, claudeOpenBotTools } from "../src/backend/claude-cl
 import { resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { decodeRecordResponse, getRecord, getString } from "../src/backend/protocol";
-import { modelStreamServer } from "./provider-fakes/host";
+import { deadline, listenLocally, modelMessage, modelStreamServer } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-tool-tokens-bench");
-const NL = String.fromCharCode(10);
 const DEADLINE_MS = 60_000;
 
 type Encode = (text: string) => number[];
@@ -68,13 +66,6 @@ interface ResponsesTool {
   type?: string;
 }
 
-interface OutputItem {
-  type: "message";
-  role: "assistant";
-  id: string;
-  content: Array<{ type: "output_text"; text: string }>;
-}
-
 interface Recorded {
   body: string;
   tools: ResponsesTool[];
@@ -95,35 +86,9 @@ function startFakeModel() {
         .filter((item) => item.role === "developer")
         .flatMap((item) => (item.content ?? []).map((part) => part.text ?? "")),
     });
-    const item: OutputItem = {
-      type: "message",
-      role: "assistant",
-      id: "m",
-      content: [{ type: "output_text", text: "done" }],
-    };
-    return item;
+    return modelMessage("done");
   });
-  return listen(server).then((listening) => ({ requests, ...listening }));
-}
-
-async function listen(server: HttpServer) {
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const address = server.address();
-  assert(address && typeof address === "object");
-  return {
-    port: address.port,
-    close: () =>
-      new Promise<void>((done) => {
-        server.closeAllConnections();
-        server.close(() => done());
-      }),
-  };
-}
-
-function deadline(what: string): Promise<never> {
-  return new Promise((_, reject) => {
-    setTimeout(() => reject(new Error(`No answer for ${what} in ${DEADLINE_MS} ms.`)), DEADLINE_MS).unref();
-  });
+  return listenLocally(server).then((listening) => ({ requests, ...listening }));
 }
 
 const OPENBOT_NAMES = new Set(visibleDynamicTools("codex").flatMap((namespace) => [namespace.name]));
@@ -145,7 +110,7 @@ async function codexRequest(root: string) {
         'env_key = "FAKE_KEY"',
         'wire_api = "responses"',
         "",
-      ].join(NL),
+      ].join("\n"),
     );
     const client = new CodexAppServerClient(cli.executable, 30_000, { CODEX_HOME: home, FAKE_KEY: "bench" });
     const turnDone = new Promise<void>((done) => {
@@ -187,7 +152,7 @@ async function codexRequest(root: string) {
       await runCauseEffect(
         client.request("turn/start", { threadId, input: [{ type: "text", text: "hello" }] }, decodeRecordResponse),
       );
-      await Promise.race([turnDone, deadline("the Codex turn")]);
+      await Promise.race([turnDone, deadline("the Codex turn", DEADLINE_MS)]);
     } finally {
       await runCauseEffect(client.stop());
     }
@@ -197,12 +162,12 @@ async function codexRequest(root: string) {
     assert(openbotTools.length > 0, "Codex sent no openbot tools.");
     const ownInstructions = request.developer.filter((part) => part.includes("persistent local OpenBot teammate"));
     assert(ownInstructions.length > 0, "Codex sent no OpenBot instructions.");
-    await writeFile(join(OUT, "codex-openbot-tools.json"), `${JSON.stringify(openbotTools, null, 2)}${NL}`);
+    await writeFile(join(OUT, "codex-openbot-tools.json"), `${JSON.stringify(openbotTools, null, 2)}\n`);
     return {
       codexVersion: cli.version,
       request: count(request.body),
       openbotTools: count(openbotTools),
-      instructions: count(ownInstructions.join(NL)),
+      instructions: count(ownInstructions.join("\n")),
     };
   } finally {
     await model.close();
@@ -229,7 +194,7 @@ async function claudeTools() {
       await server.instance.close();
     }
   }
-  await writeFile(join(OUT, "claude-openbot-tools.json"), `${JSON.stringify(listed, null, 2)}${NL}`);
+  await writeFile(join(OUT, "claude-openbot-tools.json"), `${JSON.stringify(listed, null, 2)}\n`);
   const byName = Object.fromEntries(listed.map((tool) => [tool.name, count(tool).tokens ?? count(tool).bytes]));
   return {
     tools: count(listed.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))),
@@ -288,6 +253,6 @@ try {
   process.exitCode = 1;
 } finally {
   await rm(root, { recursive: true, force: true });
-  await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}${NL}`);
-  process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}${NL}`);
+  await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  process.stdout.write(`${report.passed ? "passed" : "failed"}: ${join(OUT, "report.json")}\n`);
 }

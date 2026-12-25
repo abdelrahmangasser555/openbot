@@ -23,6 +23,7 @@ import { localSkillTools } from "../src/main/local-skill-tools";
 import { SkillMarketplaceFailure, SkillMarketplaceService } from "../src/main/skill-marketplace-service";
 import { HttpError } from "../src/main/team-api/http-error";
 import { routeAgentInstall } from "../src/main/team-api/route-agent-install";
+import { agentSummary } from "./channel-service-e2e-support";
 
 interface CaseReport {
   name: string;
@@ -89,25 +90,7 @@ function templateDetail(id: string, updatedAt: string, markdown: string[]): Agen
   };
 }
 
-function agent(id: string, workspacePath: string): AgentSummary {
-  return {
-    id,
-    name: id,
-    title: "",
-    description: "",
-    notifications: false,
-    provider: "codex",
-    model: "gpt-5",
-    reasoningEffort: "medium",
-    threadId: null,
-    workspacePath,
-    preview: "",
-    updatedAt: null,
-    avatarSeed: id,
-    avatarHue: null,
-    avatarUrl: null,
-  };
-}
+const agent = (id: string, workspacePath: string): AgentSummary => agentSummary({ id, model: "gpt-5", workspacePath });
 
 async function writeSkill(workspace: string, folder: string, text: string): Promise<void> {
   const path = join(workspace, folder, "SKILL.md");

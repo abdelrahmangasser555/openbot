@@ -3,9 +3,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, EMPTY_HOST_SHARED_INSTRUCTIONS } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { completeLines } from "./complete-lines";
+import { readJsonLines } from "./complete-lines";
+import { fakeCodexProgram } from "./provider-fakes/codex-app-server";
+import { idleAgentBrowser as browser, isProcessRunning } from "./provider-fakes/host";
+import { waitFor } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-idle-thread-release-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-idle-"));
@@ -19,7 +20,6 @@ const defaultHome = join(home, ".codex");
 process.env.HOME = home;
 process.env.CODEX_HOME = defaultHome;
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
-process.env.OPENBOT_FAKE_CODEX_LOG = logPath;
 process.env.OPENBOT_FAKE_CODEX_CONTROL = controlPath;
 mkdirSync(defaultHome, { recursive: true });
 
@@ -29,21 +29,18 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
-const FAKE_CODEX = `#!/usr/bin/env node
-const fs = require("node:fs");
+const FAKE_CODEX = fakeCodexProgram({
+  version: "0.163.0",
+  logPath,
+  setup: `const fs = require("node:fs");
 const path = require("node:path");
-if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.163.0\\n");
-  process.exit(0);
-}
 const codexHome = process.env.CODEX_HOME;
 const rolloutsPath = path.join(codexHome, "fake-rollouts.json");
 const rollouts = () => { try { return JSON.parse(fs.readFileSync(rolloutsPath, "utf8")); } catch { return []; } };
 const hasRollout = (threadId) => rollouts().some((turn) => turn.threadId === threadId);
 const control = () => { try { return JSON.parse(fs.readFileSync(process.env.OPENBOT_FAKE_CODEX_CONTROL, "utf8")); } catch { return {}; } };
-const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify({ pid: process.pid, ...entry }) + "\\n");
-log({ start: true });
-const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
+const logOwn = (entry) => log({ pid: process.pid, ...entry });
+logOwn({ start: true });
 const loaded = new Set();
 const efforts = new Map();
 const models = new Map();
@@ -55,38 +52,23 @@ const openEffort = (threadId, params) => {
 const settings = (threadId) => ({ model: models.get(threadId), reasoningEffort: efforts.get(threadId) ?? null });
 const archivedPath = path.join(codexHome, "fake-archived.json");
 const archived = () => { try { return new Set(JSON.parse(fs.readFileSync(archivedPath, "utf8"))); } catch { return new Set(); } };
-const saveArchived = (threads) => fs.writeFileSync(archivedPath, JSON.stringify([...threads]));
-let buffer = "";
-let threads = 0;
-let turns = 0;
-process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
-  throw error;
-});
-const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const answer = (message) => {
-  const params = message.params || {};
-  switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
-    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "GPT-5.5" }, { model: "local-plain", defaultReasoningEffort: "none", supportedReasoningEfforts: [] }] } });
-    case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
-    case "config/batchWrite": return write({ id: message.id, result: {} });
+const saveArchived = (threads) => fs.writeFileSync(archivedPath, JSON.stringify([...threads]));`,
+  cases: `    case "thread/read":
+    case "turn/interrupt": return refuse(message);
+    case "model/list": return reply(message, { data: [{ model: "gpt-5.5", displayName: "GPT-5.5" }, { model: "local-plain", defaultReasoningEffort: "none", supportedReasoningEfforts: [] }] });
     case "thread/start": {
       const id = "thread-" + process.pid + "-" + (++threads);
       openEffort(id, params);
       loaded.add(id);
-      return write({ id: message.id, result: { thread: { id, turns: [] } } });
+      return reply(message, { thread: { id, turns: [] } });
     }
     case "thread/realtime/start": {
       const threadId = params.threadId;
-      write({ id: message.id, result: {} });
+      reply(message, {});
       write({ method: "thread/realtime/sdp", params: { threadId, sdp: "answer" } });
       return write({ method: "thread/realtime/transcript/delta", params: { threadId, role: "user", delta: "Where is" } });
     }
-    case "thread/realtime/stop": return write({ id: message.id, result: {} });
+    case "thread/realtime/stop": return reply(message, {});
     case "thread/resume":
       if (control().heldThread === params.threadId)
         return write({ id: message.id, error: { code: -32600, message: "thread " + params.threadId + " already has an active writer" } });
@@ -97,16 +79,16 @@ const answer = (message) => {
       openEffort(params.threadId, params);
       if (control().refuseResume) return write({ id: message.id, error: { code: -32603, message: "The resume failed." } });
       loaded.add(params.threadId);
-      return write({ id: message.id, result: { ...settings(params.threadId), thread: { id: params.threadId, turns: [] } } });
+      return reply(message, { ...settings(params.threadId), thread: { id: params.threadId, turns: [] } });
     case "thread/unsubscribe":
       if (control().exitOnRelease === params.threadId) process.exit(1);
       loaded.delete(params.threadId);
-      return write({ id: message.id, result: { status: "unsubscribed" } });
+      return reply(message, { status: "unsubscribed" });
     case "thread/unarchive": {
       const threads = archived();
       threads.delete(params.threadId);
       saveArchived(threads);
-      return write({ id: message.id, result: {} });
+      return reply(message, {});
     }
     case "thread/archive":
       if (control().otherWriter || control().heldThread === params.threadId)
@@ -114,33 +96,31 @@ const answer = (message) => {
       loaded.delete(params.threadId);
       saveArchived(archived().add(params.threadId));
       return setTimeout(() => {
-        write({ id: message.id, result: {} });
-        log({ answered: message.method, threadId: params.threadId });
+        reply(message, {});
+        logOwn({ answered: message.method, threadId: params.threadId });
       }, 200);
     case "thread/backgroundTerminals/list": {
       const send = () => {
         if (control().holdList) return setTimeout(send, 25);
         const data = control().terminals ? [{ itemId: "item-1", processId: "1", command: "npm run dev", cwd: "/" }] : [];
-        write({ id: message.id, result: { data, nextCursor: null } });
-        log({ answered: message.method, threadId: params.threadId });
+        reply(message, { data, nextCursor: null });
+        logOwn({ answered: message.method, threadId: params.threadId });
       };
       return send();
     }
-    case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/turns/list": {
       const last = rollouts().findLast((turn) => turn.threadId === params.threadId);
-      return write({ id: message.id, result: { data: last ? [{ id: last.turnId, startedAt: last.startedAt, items: [] }] : [], nextCursor: null } });
+      return reply(message, { data: last ? [{ id: last.turnId, startedAt: last.startedAt, items: [] }] : [], nextCursor: null });
     }
     case "turn/start": {
       if (!loaded.has(params.threadId))
         return write({ id: message.id, error: { code: -32600, message: "thread not found: " + params.threadId } });
       if (params.effort) efforts.set(params.threadId, params.effort);
       if (params.model) models.set(params.threadId, params.model);
-      log({ served: params.model, effort: efforts.get(params.threadId) ?? null, threadId: params.threadId });
+      logOwn({ served: params.model, effort: efforts.get(params.threadId) ?? null, threadId: params.threadId });
       const turnId = "turn-" + process.pid + "-" + (++turns);
-      if (JSON.stringify(params.input).includes("earlier runs and messages in this routine thread")) log({ earlierRuns: true, threadId: params.threadId });
-      write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
-      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      if (JSON.stringify(params.input).includes("earlier runs and messages in this routine thread")) logOwn({ earlierRuns: true, threadId: params.threadId });
+      startTurn(message, turnId);
       if (control().subagent) {
         const child = "child-of-" + params.threadId;
         const item = { type: "subAgentActivity", id: "spawn-" + turnId, agentThreadId: child, kind: "started" };
@@ -154,7 +134,7 @@ const answer = (message) => {
           }
           if (control().subagent) return setTimeout(endChild, 25);
           write({ method: "turn/completed", params: { threadId: child, turn: { id: "child-" + turnId, status: "completed" } } });
-          log({ sent: "turn/completed", threadId: child });
+          logOwn({ sent: "turn/completed", threadId: child });
         };
         setTimeout(endChild, 25);
       }
@@ -165,37 +145,17 @@ const answer = (message) => {
           const tokens = { totalTokens: 21000, inputTokens: 20000, cachedInputTokens: 0, outputTokens: 1000, reasoningOutputTokens: 0 };
           write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage: { total: tokens, last: tokens, modelContextWindow: 272000 } } });
         }
-        const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
-        write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
-        write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "completed" } } });
-        log({ sent: "turn/completed", threadId: params.threadId });
+        finish(params.threadId, turnId);
+        logOwn({ sent: "turn/completed", threadId: params.threadId });
       };
       setTimeout(complete, 50);
       return;
-    }
-    default:
-      return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
-  }
-};
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let newline = buffer.indexOf("\\n");
-  while (newline >= 0) {
-    const line = buffer.slice(0, newline);
-    buffer = buffer.slice(newline + 1);
-    if (line) {
-      const message = JSON.parse(line);
-      const instructions = (message.params || {}).developerInstructions;
-      const rules = instructions ? { rules: instructions.match(/SHARED-RULE-\\w+/)?.[0] ?? null } : {};
-      log({ method: message.method ?? null, threadId: (message.params || {}).threadId ?? null, ...rules });
-      if (message.method && message.id !== undefined) answer(message);
-      else if (String(message.id).startsWith("read-")) log({ subagentRead: message.result?.success === true, threadId: message.id.slice("read-".length) });
-    }
-    newline = buffer.indexOf("\\n");
-  }
+    }`,
+  onMessage: `const instructions = (message.params || {}).developerInstructions;
+    const rules = instructions ? { rules: instructions.match(/SHARED-RULE-\\w+/)?.[0] ?? null } : {};
+    logOwn({ method: message.method ?? null, threadId: (message.params || {}).threadId ?? null, ...rules });
+    if (!message.method && String(message.id).startsWith("read-")) logOwn({ subagentRead: message.result?.success === true, threadId: message.id.slice("read-".length) });`,
 });
-`;
 
 interface ProtocolLine {
   pid: number;
@@ -288,46 +248,9 @@ interface Report {
 }
 
 const report: Report = { passed: false };
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
 
 function protocol(): ProtocolLine[] {
-  try {
-    return completeLines(readFileSync(logPath, "utf8"))
-      .filter(Boolean)
-      .map((line): ProtocolLine => JSON.parse(line));
-  } catch {
-    return [];
-  }
-}
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
+  return readJsonLines(logPath);
 }
 
 const control = (value: {
@@ -555,17 +478,7 @@ function addRolloutTurn(threadId: string, startedAt: number): void {
   writeFileSync(path, JSON.stringify([...turns, { threadId, turnId: `added-${threadId}`, startedAt }]));
 }
 
-function codexRuns(): boolean {
-  return protocol().some((line) => {
-    if (!line.start) return false;
-    try {
-      process.kill(line.pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  });
-}
+const codexRuns = () => protocol().some((line) => line.start && isProcessRunning(line.pid));
 
 async function archiveThreads(): Promise<NonNullable<Report["archivedThreads"]>> {
   const { agentId } = await createAgent(app, "Threads");

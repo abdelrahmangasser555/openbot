@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -113,16 +114,9 @@ async function installVerified(provider: ManagedProviderId, version: string): Pr
   return path;
 }
 
-async function exists(path: string): Promise<boolean> {
-  return stat(path).then(
-    () => true,
-    () => false,
-  );
-}
-
 async function gone(path: string): Promise<boolean> {
   const deadline = Date.now() + 10_000;
-  while (await exists(path)) {
+  while (existsSync(path)) {
     if (Date.now() > deadline) return false;
     await new Promise((done) => setTimeout(done, 20));
   }
@@ -175,9 +169,9 @@ try {
   const recent = new Date(Date.now() - DAY_MS / 2);
   const readyRecent = await install(READY, "0.0.2", recent);
   await runCauseEffect(manager.removeOldVersions());
-  assert.ok(await exists(onVersion), "the last usable backup stays");
+  assert.ok(existsSync(onVersion), "the last usable backup stays");
   assert.ok(await gone(damagedBackup), "the damaged backup can be collected");
-  report.readyRecentKept = await exists(readyRecent);
+  report.readyRecentKept = existsSync(readyRecent);
   assert.ok(report.readyRecentKept, "a version stamped within the window stays");
   report.readyRecentStampedAgain = (await stat(readyRecent)).mtimeMs !== recent.getTime();
   assert.equal(report.readyRecentStampedAgain, false, "the replaced version is not stamped again");
@@ -202,13 +196,9 @@ try {
   await writeFile(offRecord, "{}\n");
   const snapshot = await runCauseEffect(manager.removeDownload(OFF));
   const removed = {
-    versions: (await Promise.all(offVersions.map(exists))).every((found) => !found)
-      ? offVersions.map((p) => basename(p))
-      : [],
-    partials: (await Promise.all(partials.map(exists))).every((found) => !found)
-      ? partials.map((p) => basename(p))
-      : [],
-    records: (await exists(offRecord)) ? [] : [basename(offRecord)],
+    versions: !offVersions.some((path) => existsSync(path)) ? offVersions.map((p) => basename(p)) : [],
+    partials: !partials.some((path) => existsSync(path)) ? partials.map((p) => basename(p)) : [],
+    records: existsSync(offRecord) ? [] : [basename(offRecord)],
     phase: snapshot.providers[OFF].phase,
     version: snapshot.providers[OFF].version,
   };
@@ -222,12 +212,12 @@ try {
   assert.equal(report.bytesAfter, 0, "nothing is left to remove");
 
   report.onRefused = await refusal(ON);
-  assert.ok(await exists(onVersion), "the download of a provider that is on stays");
+  assert.ok(existsSync(onVersion), "the download of a provider that is on stays");
   report.configuredRefused = await refusal(CONFIGURED);
-  report.configuredKept = await exists(configuredVersion);
+  report.configuredKept = existsSync(configuredVersion);
   assert.ok(report.configuredKept, "the store copy of a provider with a CLI path stays");
   report.piRefused = await refusal(PI);
-  report.piKept = await exists(piVersion);
+  report.piKept = existsSync(piVersion);
   assert.ok(report.piKept, "the Pi CLI that DeepSeek runs on stays");
 
   await chmod(targetRoot(HELD), 0o555);
@@ -237,18 +227,17 @@ try {
     await chmod(targetRoot(HELD), 0o755);
   }
   const heldExecutable = manager.executablePath(HELD);
-  report.heldWhole =
-    Boolean(heldExecutable) && (await exists(join(heldVersion, "bin", basename(heldExecutable ?? ""))));
+  report.heldWhole = Boolean(heldExecutable) && existsSync(join(heldVersion, "bin", basename(heldExecutable ?? "")));
   assert.ok(report.heldWhole, "a version that cannot be moved keeps its executable");
 
   await runCauseEffect(manager.removeDownload(SIBLING));
-  report.siblingKept = await exists(siblingVersion);
+  report.siblingKept = existsSync(siblingVersion);
   assert.ok(report.siblingKept, "a version a sibling stamped recently stays");
 
   const agentVersion = await install(OFF, "0.0.4", old);
   manager.setRunningExecutables(() => [join(agentVersion, "bin", "claude")]);
   await runCauseEffect(manager.removeDownload(OFF));
-  report.agentVersionKept = await exists(agentVersion);
+  report.agentVersionKept = existsSync(agentVersion);
   assert.ok(report.agentVersionKept, "a version that an agent's own process runs from stays");
   manager.setRunningExecutables(() => []);
   await runCauseEffect(manager.removeDownload(OFF));
@@ -259,10 +248,10 @@ try {
   const sharedStamp = new Date((await stat(sharedVersion)).mtimeMs + 5000);
   await utimes(sharedVersion, sharedStamp, sharedStamp);
   await runCauseEffect(manager.removeDownload(TURNED_OFF));
-  report.turnedOffRemoved = !(await exists(turnedOffVersion));
+  report.turnedOffRemoved = !existsSync(turnedOffVersion);
   assert.ok(report.turnedOffRemoved, "this instance's own stamp does not keep a version");
   await runCauseEffect(manager.removeDownload(SHARED));
-  report.sharedKept = await exists(sharedVersion);
+  report.sharedKept = existsSync(sharedVersion);
   assert.ok(report.sharedKept, "a sibling's stamp after this instance's keeps a version");
 
   report.readyMeasured = await measure(READY);
@@ -288,17 +277,17 @@ try {
     await chmod(targetRoot(HELD), 0o755);
   }
   assert.equal(report.storageHeldFailure, "Could not remove the CLI downloads of Muse Code.", "the failure names it");
-  report.storageOffRemoved = !(await exists(offLater));
+  report.storageOffRemoved = !existsSync(offLater);
   assert.ok(report.storageOffRemoved, "one failure does not stop the others");
   report.storageAfter = await runCauseEffect(manager.removeRemovableRuntimes());
   assert.deepEqual(report.storageAfter, { bytes: 0, providers: [] }, "nothing is left to remove");
-  assert.ok(!(await exists(heldVersion)), "the held version goes once the program lets it go");
+  assert.ok(!existsSync(heldVersion), "the held version goes once the program lets it go");
   report.storageKept = {
-    on: await exists(onVersion),
-    ready: (await exists(readyPath)) && (await exists(readyRecent)),
-    sibling: await exists(siblingVersion),
-    configured: await exists(configuredVersion),
-    pi: await exists(piVersion),
+    on: existsSync(onVersion),
+    ready: existsSync(readyPath) && existsSync(readyRecent),
+    sibling: existsSync(siblingVersion),
+    configured: existsSync(configuredVersion),
+    pi: existsSync(piVersion),
   };
   assert.deepEqual(
     report.storageKept,
@@ -316,7 +305,7 @@ try {
   assert.equal(report.installedGoneMeasured, 0, "the copy stays once the user's CLI is gone");
   manager.setSystemVersion(ON, "9.9.9");
   const installedSnapshot = await runCauseEffect(manager.removeDownload(ON));
-  report.installedRemoved = { phase: installedSnapshot.providers[ON].phase, gone: !(await exists(onVersion)) };
+  report.installedRemoved = { phase: installedSnapshot.providers[ON].phase, gone: !existsSync(onVersion) };
   assert.deepEqual(report.installedRemoved, { phase: "not-downloaded", gone: true }, "the copy is removed");
 
   manager.setSystemVersion(READY, "0.0.1");

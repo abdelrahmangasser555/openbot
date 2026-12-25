@@ -1,6 +1,6 @@
 import { existsSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
+import { type AcpPeer, type AcpRequest, logEntry, promptText, serveFakeAcpAgent } from "../acp-agent";
 
 const MODELS = { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" };
 const COMMAND = "tool-linger";
@@ -14,14 +14,6 @@ let opened = 0;
 let replies = 0;
 const heldPrompts = new Map<string, AcpRequest>();
 const followedSessions = new Map<string, AcpPeer>();
-
-function promptText(request: AcpRequest): string {
-  return (request.params.prompt ?? [])
-    .map((block) => block.text ?? "")
-    .join("")
-    .replace(/^[\s\S]*<\/openbot-developer-instructions>/u, "")
-    .trim();
-}
 
 function replyAfterCommand(peer: AcpPeer, sessionId: string): void {
   peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
@@ -207,14 +199,7 @@ serveFakeAcpAgent(
       if (text.endsWith("linger") && session) {
         session.commandAt = Date.now();
         session.finished = false;
-        peer.update(sessionId, {
-          sessionUpdate: "tool_call",
-          toolCallId: COMMAND,
-          title: "ffprobe -",
-          kind: "execute",
-          status: "in_progress",
-          rawInput: { CommandLine: "ffprobe -" },
-        });
+        startCommand(peer, sessionId, COMMAND);
         peer.say(sessionId, "The report is ready.");
         peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
       } else if (text.includes("<openbot_background_wake>") && finishedCommand(sessionId)) {

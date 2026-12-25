@@ -1,12 +1,12 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
-import { devInstanceRegistryDirectory } from "./instance-registry";
+import { devInstanceRegistryDirectory, isPort } from "./instance-registry";
 import {
-  assertRegistryDirectoryOwnership,
   ensureOwnerOnlyDirectory,
   isLiveRecordedProcess,
   outlivedProcessGroup,
+  readRegistryRecords,
   writeRegistryFile,
 } from "./registry-files";
 
@@ -45,10 +45,6 @@ export function ensureDevStackRegistryDirectory(): void {
 
 function stackPath(directory: string, record: Pick<DevStackRecord, "supervisorPid">): string {
   return join(directory, `stack-${record.supervisorPid}.json`);
-}
-
-function isPort(value: unknown): value is number {
-  return isNumber(value) && Number.isInteger(value) && value >= 1_024 && value <= 65_535;
 }
 
 function isPid(value: unknown): value is number {
@@ -134,21 +130,9 @@ export function readDevStackRecords(
   directory = devStackRegistryDirectory(),
   isAlive: (record: DevStackRecord) => boolean = isDevStackLive,
 ): DevStackRecord[] {
-  if (!existsSync(directory)) return [];
-  assertRegistryDirectoryOwnership(directory);
-  const records: DevStackRecord[] = [];
-  for (const entry of readdirSync(directory)) {
-    if (!entry.endsWith(".json")) continue;
-    const path = join(directory, entry);
-    let record: DevStackRecord | null = null;
-    try {
-      record = parseDevStackRecord(JSON.parse(readFileSync(path, "utf8")));
-    } catch {
-      record = null;
-    }
-    if (record && isAlive(record)) records.push(record);
-  }
-  return records.sort((left, right) => left.startedAt - right.startedAt);
+  return readRegistryRecords(directory, parseDevStackRecord, isAlive).sort(
+    (left, right) => left.startedAt - right.startedAt,
+  );
 }
 
 export function readAllDevStackRecords(): DevStackRecord[] {

@@ -5,6 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { Schema } from "effect";
 import { isFreeOpencodeModel } from "../packages/contracts/src/agent-providers";
+import { median } from "./dev-automation/bench-stats";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-free-models-bench");
 const NL = "\n";
@@ -686,12 +687,6 @@ async function freeModels(cli: string): Promise<string[]> {
     .split(NL)
     .map((line) => line.trim())
     .filter((id) => id.startsWith("opencode/") && isFreeOpencodeModel(id, id));
-}
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? (sorted[middle] ?? 0) : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
 }
 
 const isFreeLimit = (run: Run) => Boolean(run.error?.includes("provider.free-limit"));

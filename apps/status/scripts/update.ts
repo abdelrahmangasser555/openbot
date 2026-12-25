@@ -15,7 +15,7 @@ import {
   SERVICES,
   type ServiceId,
   type ServiceState,
-  type Stage,
+  Stage,
   type StateFile,
   type StatusFile,
   serviceName,
@@ -368,21 +368,11 @@ const plainText = (text: string) => {
   return clean.length > MAX_TEXT ? `${clean.slice(0, MAX_TEXT - 1)}…` : clean;
 };
 
-const STAGES: readonly Stage[] = [
-  "investigating",
-  "identified",
-  "monitoring",
-  "update",
-  "resolved",
-  "scheduled",
-  "completed",
-];
-
 function stagedUpdate(at: string, text: string, fallback: Stage): IncidentUpdate | null {
   const body = plainText(text);
   const match = /^\**\s*([a-z]+)\s*\**\s*[:.\-–—]\s*\**\s*/i.exec(body);
   const word = match?.[1]?.toLowerCase();
-  const stage = STAGES.find((item) => item === word);
+  const stage = Stage.literals.find((item) => item === word);
   const rest = stage && match ? body.slice(match[0].length).trim() : body;
   if (!rest && !stage) return null;
   return { at, stage: stage ?? fallback, body: rest };

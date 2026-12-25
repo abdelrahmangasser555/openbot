@@ -14,16 +14,16 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { BACKEND_TEAM_ROLE_ID } from "../apps/auth-api/src/server/hosted-pool-alert";
+import { type E2eCheck, makeRecord } from "./e2e-report";
+import { freePort } from "./free-port";
 import { operatorEnvironment } from "./pool-operator/environment";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "pool-operator-e2e");
 const RUNNER = join(ROOT, "scripts", "pool-operator", "run-moves.sh");
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const checks: E2eCheck[] = [];
+const check = makeRecord(checks);
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.test", ...args], {
@@ -31,15 +31,6 @@ function git(cwd: string, ...args: string[]) {
     encoding: "utf8",
     env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" },
   }).trim();
-}
-
-async function freePort() {
-  const server = createServer();
-  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
-  const address = server.address();
-  await new Promise((closed) => server.close(closed));
-  if (address === null || typeof address === "string") throw new Error("There is no free port.");
-  return address.port;
 }
 
 async function checkKeyList() {

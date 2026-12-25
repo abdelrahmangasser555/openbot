@@ -18,7 +18,8 @@ import {
   requireProviderDriver,
 } from "../src/backend/provider-drivers";
 import { sweepProviderTemp } from "../src/backend/provider-temp";
-import { completeLines } from "./complete-lines";
+import { isProcessRunning, readJsonl } from "./provider-fakes/host";
+import { waitFor as waitForLabel } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-start-e2e");
 const WAIT_MS = 15_000;
@@ -213,31 +214,11 @@ const report: Report = { passed: false };
 process.env.FAKE_AGY_LOG = log;
 process.env.GEMINI_HOME = join(root, "gemini");
 
-async function starts(): Promise<StartEntry[]> {
-  const text = await readFile(log, "utf8").catch(() => "");
-  return completeLines(text)
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-}
-
-async function waitFor(label: string, check: () => Promise<boolean>, waitMs = WAIT_MS): Promise<void> {
-  const deadline = Date.now() + waitMs;
-  while (!(await check())) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((resume) => setTimeout(resume, 50));
-  }
-}
+const starts = () => readJsonl<StartEntry>(log);
+const waitFor = (label: string, check: () => Promise<boolean>, waitMs = WAIT_MS) =>
+  waitForLabel(label, check, waitMs, 50);
 
 const entries = (path: string): Promise<string[]> => readdir(path).catch(() => []);
-
-function running(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 function runtime(
   tempRoot: string,
@@ -547,7 +528,7 @@ try {
   };
   for (const client of left) await runCauseEffect(client.stop());
   assert.equal(left.length, 0, "the disposed runtime holds no client");
-  await waitFor("the key change's process to stop", async () => !running(keyChangeStart.pid));
+  await waitFor("the key change's process to stop", async () => !isProcessRunning(keyChangeStart.pid));
   report.disposeDuringKeyChange.processStopped = true;
 
   process.env.FAKE_AGY_UNPACK_MS = "0";
@@ -593,9 +574,9 @@ try {
     previousProcessStopped: false,
   };
   assert.equal(refreshLeft.length, 0, "the disposed runtime holds no client");
-  await waitFor("the new process to stop", async () => !running(newStart.pid));
+  await waitFor("the new process to stop", async () => !isProcessRunning(newStart.pid));
   report.disposeDuringCatalogRefresh.newProcessStopped = true;
-  await waitFor("the previous process to stop", async () => !running(previousStart.pid));
+  await waitFor("the previous process to stop", async () => !isProcessRunning(previousStart.pid));
   report.disposeDuringCatalogRefresh.previousProcessStopped = true;
 
   process.env.FAKE_AGY_UNPACK_MS = String(FIRST_INSTALL_UNPACK_MS);
@@ -764,7 +745,7 @@ try {
 
   report.passed = true;
 } finally {
-  for (const entry of await starts()) if (running(entry.pid)) process.kill(entry.pid);
+  for (const entry of await starts()) if (isProcessRunning(entry.pid)) process.kill(entry.pid);
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });

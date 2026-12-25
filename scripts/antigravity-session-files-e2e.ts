@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentModelOption } from "@openbot/contracts/ipc";
@@ -9,8 +9,7 @@ import type { AgentClient } from "../src/backend/agent-client";
 import { resolveAntigravityCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
-import { completeLines } from "./complete-lines";
-import { runTurn, startThread, stopClients } from "./provider-fakes/host";
+import { readJsonl, runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-session-files-e2e");
 const VERSION = "1.5.4";
@@ -105,13 +104,6 @@ const sessionFiles = (sessionId: string) => [
   join(appData, "annotations", `${sessionId}.pbtxt`),
 ];
 
-async function readLog(): Promise<LogEntry[]> {
-  const text = await readFile(logPath, "utf8").catch(() => "");
-  return completeLines(text)
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-}
-
 try {
   await mkdir(workspace, { recursive: true });
   const executable = join(root, "antigravity", VERSION, "bin", "antigravity");
@@ -146,7 +138,7 @@ try {
   await runCauseEffect(client.stop());
   await runCauseEffect(profileClient.stop());
 
-  report.log = await readLog();
+  report.log = await readJsonl<LogEntry>(logPath);
   const created = report.log.filter((entry) => entry.method === "created").map((entry) => entry.sessionId ?? "");
   report.createdSessions = created;
   report.keptSessions = created.filter((id) => sessionFiles(id).every((path) => existsSync(path)));

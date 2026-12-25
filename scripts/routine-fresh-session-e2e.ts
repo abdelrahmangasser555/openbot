@@ -26,7 +26,11 @@ import {
 } from "../apps/mobile/src/features/chat/model/chat-messages";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getRecord, getString } from "../src/backend/protocol";
-import { completeLines } from "./complete-lines";
+import { readJsonLines } from "./complete-lines";
+import { makePass } from "./e2e-report";
+import { mcpServerConfig } from "./mcp-e2e-support";
+import { fakeCodexProgram } from "./provider-fakes/codex-app-server";
+import { waitFor } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/routine-fresh-session-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-session-"));
@@ -100,13 +104,10 @@ const vaultSteps = [
   submitLogin("password", "#secret", "#code"),
 ];
 
-const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync, existsSync, readFileSync, watch, writeFileSync } = require("node:fs");
-if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.160.1\\n");
-  process.exit(0);
-}
-const LOG = ${JSON.stringify(fakeLog)};
+const FAKE_CODEX = fakeCodexProgram({
+  logPath: fakeLog,
+  setup: `
+const { existsSync, readFileSync, watch, writeFileSync } = require("node:fs");
 const HOLD = ${JSON.stringify(fakeHold)};
 const MISSING = ${JSON.stringify(fakeMissing)};
 const COMPACT = ${JSON.stringify(fakeCompact)};
@@ -115,10 +116,6 @@ const START_HOLD = ${JSON.stringify(fakeStartHold)};
 const HISTORY = ${JSON.stringify(fakeHistory)};
 const CONTEXT = ${JSON.stringify(join(root, "sessions.json"))};
 const BASE = ${BASE_TOKENS};
-const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
-let buffer = "";
-let threads = 0;
-let turns = 0;
 let reports = 0;
 let overflowCount = 0;
 const responses = new Map();
@@ -144,45 +141,34 @@ function callNext({ threadId, turnId, calls, finish }) {
   send();
 }
 const context = new Map(existsSync(CONTEXT) ? JSON.parse(readFileSync(CONTEXT, "utf8")) : []);
-process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
-  throw error;
-});
-const log = (entry) => appendFileSync(LOG, JSON.stringify(entry) + "\\n");
-const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const breakdown = (input, cached, output) => ({ totalTokens: input + output, inputTokens: input, cachedInputTokens: cached, cacheWriteInputTokens: 0, outputTokens: output, reasoningOutputTokens: 0 });
-const answer = (message) => {
-  const params = message.params || {};
-  if (["turn/start", "thread/resume"].includes(message.method) && existsSync(MISSING) && readFileSync(MISSING, "utf8") === params.threadId) {
-    log({ method: "missing/" + message.method, threadId: params.threadId });
-    return write({ id: message.id, error: { code: -32600, message: "thread not found: " + params.threadId } });
-  }
-  switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
-    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
-    case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
-    case "config/batchWrite": return write({ id: message.id, result: {} });
+const missing = ({ id, method, params }) => {
+  if (!existsSync(MISSING) || readFileSync(MISSING, "utf8") !== params.threadId) return false;
+  log({ method: "missing/" + method, threadId: params.threadId });
+  write({ id, error: { code: -32600, message: "thread not found: " + params.threadId } });
+  return true;
+};
+`,
+  cases: `
     case "thread/start": {
       const id = "thread-" + process.pid + "-" + (++threads);
       log({ method: "thread/start", threadId: id, ephemeral: params.ephemeral ?? null, persistSession: params.persistSession ?? null, instructions: params.developerInstructions, mcpServers: Object.entries((params.config && params.config.mcp_servers) || {}).filter(([, server]) => server.enabled !== false).map(([name]) => name) });
       return write({ id: message.id, result: { thread: { id, turns: [] } } });
     }
     case "thread/resume":
+      if (missing(message)) return;
       log({ method: "thread/resume", threadId: params.threadId });
       return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "app/installed":
       log({ method: "app/installed", threadId: params.threadId, forceRefresh: params.forceRefresh });
       return write({ id: message.id, result: { data: [] } });
-    case "thread/name/set": return write({ id: message.id, result: {} });
+    case "thread/name/set": return reply(message, {});
     case "thread/unsubscribe":
       log({ method: "thread/unsubscribe", threadId: params.threadId });
       return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/archive":
       log({ method: "thread/archive", threadId: params.threadId });
-      return write({ id: message.id, result: {} });
+      return reply(message, {});
     case "thread/turns/list":
     case "thread/items/list": {
       const history = existsSync(HISTORY) ? JSON.parse(readFileSync(HISTORY, "utf8")) : null;
@@ -192,8 +178,8 @@ const answer = (message) => {
       if (turn && message.method === "thread/items/list") log({ method: "recovery/history", threadId: params.threadId });
       return write({ id: message.id, result: { data, nextCursor: null } });
     }
-    case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
+      if (missing(message)) return;
       if (existsSync(START_HOLD)) {
         const start = () => {
           if (existsSync(START_HOLD)) return;
@@ -205,7 +191,7 @@ const answer = (message) => {
         return;
       }
       const turnId = "turn-" + process.pid + "-" + (++turns);
-      const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      const text = inputText(message);
       const state = context.get(params.threadId) ?? { characters: 0, prompt: 0, input: 0, cached: 0, output: 0 };
       state.characters += text.length;
       const prompt = BASE + Math.ceil(state.characters / 4);
@@ -213,8 +199,7 @@ const answer = (message) => {
       Object.assign(state, { prompt, input: state.input + prompt, cached: state.cached + cached, output: state.output + 100 });
       context.set(params.threadId, state);
       log({ method: "turn/start", threadId: params.threadId, turnId, characters: text.length, text, previousAnswer: state.answer });
-      write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
-      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      startTurn(message, turnId);
       const tokenUsage = { total: breakdown(state.input, state.cached, state.output), last: breakdown(prompt, cached, 100), modelContextWindow: 1000000 };
       write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage } });
       const current = text.split(${JSON.stringify(CURRENT_MESSAGE_SEPARATOR)}).at(-1);
@@ -303,29 +288,17 @@ const answer = (message) => {
       }
       interrupted.add(params.turnId);
       log({ method: "turn/interrupt", threadId: params.threadId, turnId: params.turnId });
-      write({ id: message.id, result: {} });
+      reply(message, {});
       return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: params.turnId, status: "interrupted" } } });
     }
-    default:
-      return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
-  }
-};
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let newline = buffer.indexOf("\\n");
-  while (newline >= 0) {
-    const line = buffer.slice(0, newline);
-    buffer = buffer.slice(newline + 1);
-    if (line) {
-      const message = JSON.parse(line);
-      if (message.method && message.id !== undefined) answer(message);
-      else if (!message.method) responses.get(message.id)?.(message);
+`,
+  onMessage: `
+    if (!message.method) {
+      responses.get(message.id)?.(message);
+      continue;
     }
-    newline = buffer.indexOf("\\n");
-  }
+`,
 });
-`;
 
 interface LogEntry {
   method: string;
@@ -459,32 +432,9 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
-}
+const fakeEntries = () => readJsonLines<LogEntry>(fakeLog);
 
-function fakeEntries(): LogEntry[] {
-  let text = "";
-  try {
-    text = readFileSync(fakeLog, "utf8");
-  } catch {
-    return [];
-  }
-  return completeLines(text)
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-}
-
-function pass(name: string, condition: boolean, detail?: string) {
-  report.checks.push({ name, passed: condition });
-  assert.ok(condition, detail ? `${name}: ${detail}` : name);
-}
+const pass = makePass(report.checks);
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 function openHost(profile = userData) {
@@ -511,19 +461,13 @@ function openHost(profile = userData) {
       },
     },
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
-    computerUseMcpServer: () => ({
-      id: COMPUTER_USE_MCP_SERVER_ID,
-      name: COMPUTER_USE_MCP_SERVER_NAME,
-      transport: "stdio",
-      enabled: true,
-      command: fakeCodex,
-      args: [],
-      env: [],
-      envPassthrough: [],
-      workingDirectory: "",
-      url: "",
-      headers: [],
-    }),
+    computerUseMcpServer: () =>
+      mcpServerConfig({
+        id: COMPUTER_USE_MCP_SERVER_ID,
+        name: COMPUTER_USE_MCP_SERVER_NAME,
+        transport: "stdio",
+        command: fakeCodex,
+      }),
   });
   agents.on("event", (event: AgentEvent) => {
     if (event.type === "browser-takeover-requested") takeoverRequests += 1;

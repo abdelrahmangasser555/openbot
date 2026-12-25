@@ -84,19 +84,12 @@ function waitFor<T>(read: () => T | null, what: string): Promise<T> {
 
 class LineClient {
   readonly #socket: Socket;
-  #buffer = "";
   readonly #lines: string[] = [];
 
   constructor(path: string) {
     this.#socket = connect(path);
-    this.#socket.on("data", (chunk) => {
-      this.#buffer += chunk.toString("utf8");
-      let newline = this.#buffer.indexOf("\n");
-      while (newline >= 0) {
-        this.#lines.push(this.#buffer.slice(0, newline));
-        this.#buffer = this.#buffer.slice(newline + 1);
-        newline = this.#buffer.indexOf("\n");
-      }
+    onLines(this.#socket, (line) => {
+      this.#lines.push(line);
     });
   }
 

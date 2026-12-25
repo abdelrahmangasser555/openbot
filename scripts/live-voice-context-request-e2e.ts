@@ -936,28 +936,7 @@ try {
   const early = pendingNotice();
   queuedIds.clear();
   assert.equal(
-    await server.speechAfter(() =>
-      voice.observe({
-        type: "conversation",
-        snapshot: {
-          agentId: agent.id,
-          threadId: agent.threadId,
-          revision: 2,
-          activeTurnId: "agent-turn",
-          messages: [
-            {
-              id: "msg_aae2",
-              author: "assistant",
-              turnId: "agent-turn",
-              status: "completed",
-              itemType: "commentary",
-              createdAt: new Date().toISOString(),
-              text: "Checking the platform.",
-            },
-          ],
-        },
-      }),
-    ),
+    await server.speechAfter(() => update("agent-turn", "Checking the platform.")),
     "Checking the platform.",
   );
   assert.ok(cancelledDelays.has(early));
@@ -1069,13 +1048,7 @@ try {
   const spokenBeforeThread = server.spoken.length;
   const threadSpeech = once(server, "speech", { signal: AbortSignal.timeout(5_000) });
   voice.sayReport(agent.id, "report-1", "Report for the main chat.");
-  voice.observe({
-    type: "turn-completed",
-    agentId: agent.id,
-    threadId: agent.threadId,
-    turnId: "main-turn",
-    status: "completed",
-  });
+  completed("main-turn");
   voice.observe({
     type: "turn-completed",
     agentId: agent.id,

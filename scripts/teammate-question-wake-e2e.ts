@@ -1,12 +1,14 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { completeLines } from "./complete-lines";
+import { readJsonLines } from "./complete-lines";
+import { fakeCodexProgram } from "./provider-fakes/codex-app-server";
+import { idleAgentBrowser } from "./provider-fakes/host";
+import { isIdle, waitFor } from "./wait-for";
 
 const label = process.argv.find((argument) => argument.startsWith("--label="))?.slice("--label=".length) ?? "report";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/teammate-question-wake-e2e");
@@ -40,34 +42,23 @@ const listedAgents = z.object({
   ),
 });
 
-const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync, readFileSync } = require("node:fs");
-if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.160.1\\n");
-  process.exit(0);
-}
-const LOG = ${JSON.stringify(fakeLog)};
+const FAKE_CODEX = fakeCodexProgram({
+  logPath: fakeLog,
+  setup: `
+const { readFileSync } = require("node:fs");
 const PLAN = ${JSON.stringify(planFile)};
 const RELEASED = ${JSON.stringify(releaseFile)};
-const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 const DIRECT = new Set(["ask_user", "ask_ui"]);
-let buffer = "";
-let threads = 0;
-let turns = 0;
 let calls = 0;
-const waiting = new Map();
 const refused = new Set();
-process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
-  throw error;
-});
-const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const log = (entry) => appendFileSync(LOG, JSON.stringify(entry) + "\\n");
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-const finish = (threadId, turnId, text = "Done.") => {
-  const item = { type: "agentMessage", id: "message-" + turnId, text, phase: "final_answer" };
-  write({ method: "item/completed", params: { threadId, turnId, item } });
-  write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+const stepOf = (text) => [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
+const whenReleased = (step, run) => {
+  const poll = setInterval(() => {
+    if (!read(RELEASED).includes(step)) return;
+    clearInterval(poll);
+    run();
+  }, 20);
 };
 const reachLimit = (threadId, turnId) => {
   const item = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/", status: "completed", aggregatedOutput: "", exitCode: 0 };
@@ -77,9 +68,9 @@ const reachLimit = (threadId, turnId) => {
   write({ method: "error", params: { threadId, turnId, willRetry: false, error } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
 };
-const runStep = (threadId, turnId, input) => {
-  const text = (input || []).map((item) => item.text || "").join("\\n");
-  const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
+const runStep = (message, threadId, turnId) => {
+  const text = inputText(message);
+  const step = stepOf(text);
   log({ kind: "input", threadId, turnId, step: step ?? null, text });
   const call = step ? read(PLAN)[step] : undefined;
   if (!call) return setTimeout(() => finish(threadId, turnId), 20);
@@ -88,11 +79,7 @@ const runStep = (threadId, turnId, input) => {
       ? runTool(threadId, turnId, step, call, [...text.matchAll(/Message ID: (\\S+)/g)].at(-1)?.[1] ?? "none")
       : finish(threadId, turnId, call.text);
   if (!call.hold) return run();
-  const poll = setInterval(() => {
-    if (!read(RELEASED).includes(step)) return;
-    clearInterval(poll);
-    run();
-  }, 20);
+  whenReleased(step, run);
 };
 const runTool = (threadId, turnId, step, call, messageId) => {
   const args = JSON.parse(JSON.stringify(call.args).replaceAll("$MESSAGE_ID", messageId));
@@ -111,87 +98,38 @@ const runTool = (threadId, turnId, step, call, messageId) => {
       arguments: direct ? args : { name: "openbot." + call.tool, arguments: args },
     },
   });
-};
-const answer = (message) => {
-  const params = message.params || {};
-  switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
-    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
-    case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
-    case "config/read": return write({ id: message.id, result: config });
-    case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
-    case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
-    case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
-    case "thread/turns/list":
-    case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
-    case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+};`,
+  cases: `
+    case "thread/start": return reply(message, { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } });
     case "turn/start": {
-      const text = (params.input || []).map((item) => item.text || "").join("\\n");
-      const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
+      const step = stepOf(inputText(message));
       if (step && read(PLAN)[step]?.refuseStart && !refused.has(step)) {
         refused.add(step);
         log({ kind: "start", step });
-        const poll = setInterval(() => {
-          if (!read(RELEASED).includes(step)) return;
-          clearInterval(poll);
+        return whenReleased(step, () => {
           write({ id: message.id, error: { code: -32603, message: "failed to submit turn input: ActiveTurnNotSteerable { turn_kind: Compact }" } });
           setTimeout(() => {
             write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: "compact-" + step } } });
             write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: "compact-" + step, status: "completed" } } });
           }, 200);
-        }, 20);
-        return;
+        });
       }
-      const turnId = "turn-" + process.pid + "-" + (++turns);
-      write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
-      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      return runStep(params.threadId, turnId, params.input);
+      return runStep(message, params.threadId, startTurn(message, "turn-" + process.pid + "-" + (++turns)));
     }
     case "turn/steer": {
-      const text = (params.input || []).map((item) => item.text || "").join("\\n");
-      const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
-      const refuse = () => write({ id: message.id, error: { code: -32601, message: "Method not found: turn/steer" } });
-      if (!step || !read(PLAN)[step]?.holdSteer) return refuse();
+      const step = stepOf(inputText(message));
+      if (!step || !read(PLAN)[step]?.holdSteer) return refuse(message);
       log({ kind: "steer", step });
-      const poll = setInterval(() => {
-        if (!read(RELEASED).includes(step)) return;
-        clearInterval(poll);
-        refuse();
-      }, 20);
-      return;
-    }
-    case "turn/interrupt": {
-      write({ id: message.id, result: {} });
-      return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: params.turnId, status: "interrupted" } } });
-    }
-    default:
-      return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
-  }
-};
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let newline = buffer.indexOf("\\n");
-  while (newline >= 0) {
-    const line = buffer.slice(0, newline);
-    buffer = buffer.slice(newline + 1);
-    if (line) {
-      const message = JSON.parse(line);
-      if (message.method && message.id !== undefined) answer(message);
-      else if (!message.method && waiting.has(message.id)) {
-        const turn = waiting.get(message.id);
-        waiting.delete(message.id);
-        log({ kind: "tool", step: turn.step, result: message.result ?? null, error: message.error ?? null });
-        finish(turn.threadId, turn.turnId);
-      }
-    }
-    newline = buffer.indexOf("\\n");
-  }
+      return whenReleased(step, () => refuse(message));
+    }`,
+  onMessage: `if (!message.method && waiting.has(message.id)) {
+      const turn = waiting.get(message.id);
+      waiting.delete(message.id);
+      log({ kind: "tool", step: turn.step, result: message.result ?? null, error: message.error ?? null });
+      finish(turn.threadId, turn.turnId);
+      continue;
+    }`,
 });
-`;
 
 interface InputLog {
   kind: "input";
@@ -210,47 +148,7 @@ interface HeldLog {
   step: string;
 }
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
-async function waitFor<T>(subject: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${subject}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
-}
-
-function logs(): (InputLog | ToolLog | HeldLog)[] {
-  try {
-    return completeLines(readFileSync(fakeLog, "utf8"))
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-  } catch {
-    return [];
-  }
-}
+const logs = () => readJsonLines<InputLog | ToolLog | HeldLog>(fakeLog);
 
 const toolResult = (step: string) => {
   const entry = logs().find((item): item is ToolLog => item.kind === "tool" && item.step === step);
@@ -317,7 +215,7 @@ function createService() {
     personCanAdminister: (personId) => personId === PERSON.id,
     store,
     mailbox,
-    browser,
+    browser: idleAgentBrowser,
     preferredProvider: "codex",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
     timezone: () => "UTC",
@@ -339,12 +237,7 @@ const watch = () =>
   });
 watch();
 
-const idle = (agentId: string) =>
-  waitFor("the agent to finish", () =>
-    mailbox
-      .listQueue(agentId)
-      .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
-  );
+const idle = (agentId: string) => waitFor("the agent to finish", () => isIdle(mailbox, agentId));
 
 async function create(name: string) {
   const agent = await runCauseEffect(

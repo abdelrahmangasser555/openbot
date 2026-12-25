@@ -313,23 +313,24 @@ async function installEarlierInHomeFolder(): Promise<void> {
   check(existsSync(join(homeFolder, "OpenBot.exe")), "The earlier installer did not install in the home folder.");
 }
 
-async function normalUpdate(): Promise<void> {
+async function normalUpdate(visible = false): Promise<void> {
+  const kind = visible ? "visible" : "normal";
   await removeEverything();
   check((await runInstaller(earlierInstaller, "/S")) === 0, "The earlier installer failed.");
   check(existsSync(join(defaultFolder, "OpenBot.exe")), "The earlier installer did not use the default folder.");
   await makeWorkspaces({ longPath: false });
-  const exitCode = await runInstaller(newInstaller, "--updated /S");
+  const exitCode = await runInstaller(newInstaller, visible ? "--updated" : "--updated /S");
   const result = {
     exitCode,
     registration: registration(),
     appFilesInDefaultFolder: presentAppFiles(defaultFolder),
     missingWorkspaceFiles: await workspacesIntact(null),
   };
-  cases.normalUpdate = result;
-  check(exitCode === 0, `The normal update exited with ${exitCode}.`);
-  check(result.registration.installLocation === defaultFolder, "The normal update moved the installation.");
-  check(result.appFilesInDefaultFolder.includes("OpenBot.exe"), "The normal update did not install OpenBot.exe.");
-  check(result.missingWorkspaceFiles.length === 0, "The normal update changed the workspaces.");
+  cases[visible ? "visibleUpdate" : "normalUpdate"] = result;
+  check(exitCode === 0, `The ${kind} update exited with ${exitCode}.`);
+  check(result.registration.installLocation === defaultFolder, `The ${kind} update moved the installation.`);
+  check(result.appFilesInDefaultFolder.includes("OpenBot.exe"), `The ${kind} update did not install OpenBot.exe.`);
+  check(result.missingWorkspaceFiles.length === 0, `The ${kind} update changed the workspaces.`);
 }
 
 async function fullTemporaryDrive(silent = false): Promise<void> {
@@ -470,36 +471,18 @@ async function newInstallerRemovesTheCopyAbove(): Promise<void> {
   check(result.loginItem === `"${join(nestedFolder, "OpenBot.exe")}"`, "The login item does not name the new copy.");
 }
 
-async function visibleUpdate(): Promise<void> {
-  await removeEverything();
-  check((await runInstaller(earlierInstaller, "/S")) === 0, "The earlier installer failed.");
-  await makeWorkspaces({ longPath: false });
-  const exitCode = await runInstaller(newInstaller, "--updated");
-  const result = {
-    exitCode,
-    registration: registration(),
-    appFilesInDefaultFolder: presentAppFiles(defaultFolder),
-    missingWorkspaceFiles: await workspacesIntact(null),
-  };
-  cases.visibleUpdate = result;
-  check(exitCode === 0, `The visible update exited with ${exitCode}.`);
-  check(result.registration.installLocation === defaultFolder, "The visible update moved the installation.");
-  check(result.appFilesInDefaultFolder.includes("OpenBot.exe"), "The visible update did not install OpenBot.exe.");
-  check(result.missingWorkspaceFiles.length === 0, "The visible update changed the workspaces.");
-}
-
 let failure: unknown = null;
 try {
   for (const step of [
     () => fullTemporaryDrive(true),
     () => fullTemporaryDrive(),
     temporaryFolderOnOtherDrive,
-    normalUpdate,
+    () => normalUpdate(),
     earlierUninstallerStops,
     earlierUninstallerDeletesWorkspaces,
     () => newInstallerMovesTheInstallation(),
     newInstallerRemovesTheCopyAbove,
-    visibleUpdate,
+    () => normalUpdate(true),
     () => newInstallerMovesTheInstallation(true),
   ]) {
     await step();

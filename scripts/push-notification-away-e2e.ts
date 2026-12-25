@@ -30,6 +30,7 @@ import {
   PushNotificationSendFailure,
   PushNotificationService,
 } from "../src/main/push-notifications";
+import { type E2eStep, makeStep } from "./e2e-report";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/push-notification-away-e2e");
 const STEP_DEADLINE_MS = 20_000;
@@ -306,38 +307,25 @@ function registerAndroidCard(): void {
   );
 }
 
-const reply = (agentId: string, turnId: string, origin: "user" | "agent" = "user"): AgentEvent => ({
+type TurnCompleted = Extract<AgentEvent, { type: "turn-completed" }>;
+const reply = (
+  agentId: string,
+  turnId: string,
+  origin: "user" | "agent" = "user",
+  change: Partial<Pick<TurnCompleted, "threadId" | "status">> = {},
+): TurnCompleted => ({
   type: "turn-completed",
   agentId,
   threadId: agentId,
   turnId,
   status: "completed",
   origin,
+  ...change,
 });
-const sideReply = (
-  agentId: string,
-  turnId: string,
-  origin: "user" | "agent" = "user",
-): Extract<AgentEvent, { type: "turn-completed" }> => ({
-  type: "turn-completed",
-  agentId,
-  threadId: `${agentId}-side`,
-  turnId,
-  status: "completed",
-  origin,
-});
-const failure = (
-  agentId: string,
-  turnId: string,
-  origin: "user" | "agent" = "user",
-): Extract<AgentEvent, { type: "turn-completed" }> => ({
-  type: "turn-completed",
-  agentId,
-  threadId: agentId,
-  turnId,
-  status: "failed",
-  origin,
-});
+const sideReply = (agentId: string, turnId: string, origin?: "user" | "agent") =>
+  reply(agentId, turnId, origin, { threadId: `${agentId}-side` });
+const failure = (agentId: string, turnId: string, origin?: "user" | "agent") =>
+  reply(agentId, turnId, origin, { status: "failed" });
 const prompt = (requestId: number): AgentEvent => ({
   type: "prompt",
   requestId,
@@ -347,15 +335,8 @@ const prompt = (requestId: number): AgentEvent => ({
   questions: [{ id: "q", header: "Question", question: "Which one?", options: null, isSecret: false }],
 });
 
-const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
-async function step(name: string, run: () => Promise<unknown>): Promise<void> {
-  try {
-    steps.push({ name, passed: true, detail: await run() });
-  } catch (error) {
-    steps.push({ name, passed: false, detail: error instanceof Error ? error.message : String(error) });
-    throw error;
-  }
-}
+const steps: E2eStep[] = [];
+const step = makeStep(steps, { log: false });
 
 let passed = false;
 let error: string | undefined;

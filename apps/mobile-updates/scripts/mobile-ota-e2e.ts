@@ -100,21 +100,23 @@ try {
     return response;
   }
 
-  await run(
-    join(BIN, "expo-updates"),
-    [
-      "codesigning:generate",
-      "--key-output-directory",
-      join(temp, "keys"),
-      "--certificate-output-directory",
-      join(temp, "certs"),
-      "--certificate-validity-duration-years",
-      "1",
-      "--certificate-common-name",
-      "OpenBot OTA E2E",
-    ],
-    { cwd: MOBILE },
-  );
+  const generateKeys = (folderPrefix: string, commonName: string) =>
+    run(
+      join(BIN, "expo-updates"),
+      [
+        "codesigning:generate",
+        "--key-output-directory",
+        join(temp, `${folderPrefix}keys`),
+        "--certificate-output-directory",
+        join(temp, `${folderPrefix}certs`),
+        "--certificate-validity-duration-years",
+        "1",
+        "--certificate-common-name",
+        commonName,
+      ],
+      { cwd: MOBILE },
+    );
+  await generateKeys("", "OpenBot OTA E2E");
   const keys: SigningKeys = {
     privateKeyPem: await readFile(join(temp, "keys", "private-key.pem"), "utf8"),
     certificatePem: await readFile(join(temp, "certs", "certificate.pem"), "utf8"),
@@ -290,21 +292,7 @@ try {
     (await request("/manifest", phone({ "expo-recent-failed-update-ids": `"${second.update.id}"` }))).status === 204,
   );
 
-  await run(
-    join(BIN, "expo-updates"),
-    [
-      "codesigning:generate",
-      "--key-output-directory",
-      join(temp, "other-keys"),
-      "--certificate-output-directory",
-      join(temp, "other-certs"),
-      "--certificate-validity-duration-years",
-      "1",
-      "--certificate-common-name",
-      "Another key",
-    ],
-    { cwd: MOBILE },
-  );
+  await generateKeys("other-", "Another key");
   const wrongKey = await readFile(join(temp, "other-keys", "private-key.pem"), "utf8");
   const refused = await publish(await writeExport("export-3", "bundle three"), 100, "wrong key", 4, {
     ...keys,

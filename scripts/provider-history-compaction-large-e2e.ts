@@ -10,6 +10,7 @@ import { compactedItemJson } from "../src/backend/database/provider-history-stor
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase, type ProviderHistoryCompactionBatch } from "../src/backend/openbot-database";
 import { compactImportedProviderHistory } from "../src/backend/provider-history-import";
+import { argument } from "./script-arguments";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-history-compaction-large");
 const GIB = 1024 ** 3;
@@ -17,10 +18,6 @@ const MIB = 1024 ** 2;
 const BIG_ITEM_BYTES = 11 * MIB;
 const ITEMS_PER_TURN = 10;
 const TURNS_PER_SESSION = 3;
-
-function flag(name: string): string | undefined {
-  return process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
-}
 
 function fileBytes(path: string): number {
   return existsSync(path) ? statSync(path).size : 0;
@@ -80,16 +77,16 @@ async function runCompactionChild(root: string): Promise<ChildResult> {
   return { seconds, ...result, batchMs: { p50: at(0.5), p99: at(0.99), max: sorted.at(-1) ?? 0 }, slowestBatch };
 }
 
-const child = flag("child");
+const child = argument("child");
 if (child === "compact") {
-  const root = flag("root");
+  const root = argument("root");
   if (!root) throw new Error("The child needs --root.");
   const result = await runCompactionChild(root);
   process.stdout.write(JSON.stringify(result));
   process.exit(0);
 }
 
-const sizeGb = Number(flag("size-gb") ?? "1.6");
+const sizeGb = Number(argument("size-gb") ?? "1.6");
 if (!(sizeGb >= 1.5)) {
   throw new Error(
     "Usage: bun scripts/provider-history-compaction-large-e2e.ts [--size-gb=<GB>]. The size must be at least 1.5.",

@@ -1,6 +1,6 @@
 import { existsSync, watch } from "node:fs";
 import { dirname } from "node:path";
-import { type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
+import { type AcpPeer, type AcpRequest, logEntry, promptText, serveFakeAcpAgent } from "../acp-agent";
 
 const MODELS = { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" };
 const open = new Map<string, AcpRequest>();
@@ -18,14 +18,6 @@ const STARTED_AT = new Date().toISOString();
 let sessions = 0;
 let replies = 0;
 let lastPeer: AcpPeer | undefined;
-
-function promptText(request: AcpRequest): string {
-  return (request.params.prompt ?? [])
-    .map((block) => block.text ?? "")
-    .join("")
-    .replace(/^[\s\S]*<\/openbot-developer-instructions>/u, "")
-    .trim();
-}
 
 function afterRelease(release: string | undefined): Promise<void> {
   if (!release) return Promise.resolve();

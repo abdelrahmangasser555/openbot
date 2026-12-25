@@ -93,12 +93,11 @@ const client = new ChannelClient(desktop);
 let restore: AgentSummary | null = null;
 const name = `E2E visual ${crypto.randomUUID().slice(0, 4)}`;
 
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const conversation = () => desktop.getByRole("main", { name: english("conversation.view.label") });
 const sidebarRow = () =>
   desktop
     .getByRole("navigation", { name: english("sidebar.nav.label") })
-    .getByRole("button", { name: new RegExp(`^${literal(name)}[,.]`) })
+    .getByRole("button", { name: new RegExp(`^${RegExp.escape(name)}[,.]`) })
     .first();
 const composer = () => desktop.getByRole("textbox", { name: english("channel.composer.label") });
 
@@ -350,7 +349,7 @@ try {
   await shot("composer-reply", conversation());
 
   await clickInPage(frame, page.getByRole("button", { name: "Share count" }));
-  const chip = composer().getByLabel(english("composer.token.quote", { name: CONTEXT_TEXT }), { exact: true });
+  const chip = quoteChip(CONTEXT_TEXT);
   await chip.waitFor({ timeout: UI_WAIT_MS });
   await shot("context-chip", conversation());
   const sentAfter = (await client.read(channel.id)).throughSequence;

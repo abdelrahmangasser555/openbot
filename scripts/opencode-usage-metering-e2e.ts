@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { AGENT_PROVIDERS, decodeUsageTokens, type UsageTokens } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
-import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { completeLines } from "./complete-lines";
+import { AGENT_PROVIDERS, type UsageTokens } from "@openbot/contracts/ipc";
+import { readJsonLines } from "./complete-lines";
+import { idleAgentBrowser } from "./provider-fakes/host";
+import { createUsageReader } from "./usage-reader";
+import { isIdle, waitFor } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-usage-metering-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-metering-"));
@@ -133,38 +133,6 @@ const report: {
   error?: string;
 } = { cases: [], passed: false };
 
-const unused = () => Effect.die(new Error("Not used by this check."));
-const browser: AgentBrowserHost = {
-  listTabs: () => [],
-  toolCanUseTab: () => false,
-  beginTakeover: unused,
-  endTakeover: () => {},
-  resolveUploadTarget: unused,
-  handleDynamicTool: unused,
-  userControlTabFor: () => null,
-  awaitUserControlRelease: unused,
-  onChanged: () => () => {},
-  onControlChanged: () => () => {},
-  onDocumentChanged: () => () => {},
-  clearControls: () => {},
-  endControl: () => {},
-  close: () => Effect.void,
-  clearAgentSession: () => Effect.void,
-  shareTab: () => undefined,
-  unshareThread: () => undefined,
-  agentTab: () => null,
-};
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
-}
-
 interface LogEntry {
   pid: number;
   start?: boolean;
@@ -172,17 +140,7 @@ interface LogEntry {
   sessionId?: string | null;
 }
 
-function protocol(): LogEntry[] {
-  let text = "";
-  try {
-    text = readFileSync(logPath, "utf8");
-  } catch {
-    return [];
-  }
-  return completeLines(text)
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-}
+const protocol = () => readJsonLines<LogEntry>(logPath);
 
 await writeFile(fakeOpenCode, FAKE_OPENCODE, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
@@ -191,39 +149,17 @@ const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const agents = new AgentService({
   store,
   mailbox,
-  browser,
+  browser: idleAgentBrowser,
   preferredProvider: "opencode",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "opencode"),
 });
-let connection: DatabaseSync | null = null;
-const sqlite = () => {
-  connection ??= new DatabaseSync(database.path);
-  return connection;
-};
-const closeReader = () => connection?.close();
-
-function records(turnId: string): UsageTokens[] {
-  return sqlite()
-    .prepare("SELECT tokens_json FROM agent_usage_records WHERE turn_id = ? ORDER BY recorded_at, rowid")
-    .all(turnId)
-    .map((row) => decodeUsageTokens(JSON.parse(String(row.tokens_json))));
-}
+const { closeReader, tokensOf: records, sqlite, turnsOf } = createUsageReader(database.path);
 
 function costOf(turnId: string): number | null {
   const value = sqlite()
     .prepare("SELECT estimated_cost_usd FROM agent_usage_records WHERE turn_id = ?")
     .get(turnId)?.estimated_cost_usd;
   return typeof value === "number" ? value : null;
-}
-
-function turnsOf(threadId: string): string[] {
-  return sqlite()
-    .prepare(
-      `SELECT a.turn_id FROM agent_usage_activity a JOIN projection_provider_sessions s ON s.id = a.session_id
-       WHERE a.kind = 'turn' AND s.thread_id = ? ORDER BY a.occurred_at, a.rowid`,
-    )
-    .all(threadId)
-    .map((row) => String(row.turn_id));
 }
 
 const message = (turn: Turn) =>
@@ -289,11 +225,6 @@ async function sendText(agentId: string, text: string, label: string, expected: 
   assert.equal(status, expected, `${label}: ${mailbox.getDelivery(deliveryId)?.delivery.error ?? status}`);
 }
 
-const idle = (agentId: string) =>
-  agents
-    .listQueue(agentId)
-    .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
-
 try {
   await runCauseEffect(agents.initialize());
   const first: Turn = { input: 12_000, cached: 0, written: 0, output: 800, thought: 0, sessionCost: 0.05 };
@@ -309,7 +240,7 @@ try {
   report.model = agent.model;
   const threadId = await waitFor("the agent's own thread", () => store.list().find((a) => a.id === agent.id)?.threadId);
   await check("first turn", threadId, 0, first, 0.05);
-  await waitFor("the first turn to end", () => idle(agent.id));
+  await waitFor("the first turn to end", () => isIdle(agents, agent.id));
 
   const second: Turn = { input: 1_000, cached: 9_000, written: 0, output: 200, thought: 0 };
   await send(agent.id, second, "smaller second turn");

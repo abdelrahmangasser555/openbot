@@ -1,30 +1,23 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { EventEmitter } from "node:events";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import {
-  AGENT_PROVIDERS,
-  type AgentProviderId,
-  defaultProviderModel,
-  type McpServerConfig,
-} from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type AgentProviderId, defaultProviderModel } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { automaticApiReference } from "../src/backend/agent/api-reference";
 import type { AgentClientFactory } from "../src/backend/agent/provider-runtime";
-import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
-import type { ClaudeCliInfo } from "../src/backend/cli";
-import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder } from "../src/backend/protocol";
-import { providerSync } from "../src/backend/provider-client-effects";
-import type { ReadProviderHistory } from "../src/backend/provider-history";
-import { completeLines } from "./complete-lines";
+import { readJsonLines } from "./complete-lines";
+import { mcpServerConfig } from "./mcp-e2e-support";
+import { ClaudeStandIn } from "./provider-fakes/agent-stand-in";
 import { referenceTask, telegramPage } from "./provider-fakes/api-reference";
-import { idleAgentBrowser as browser } from "./provider-fakes/host";
+import { fakeCodexProgram } from "./provider-fakes/codex-app-server";
+import { idleAgentBrowser as browser, unusedInCheck } from "./provider-fakes/host";
+import { isIdle, waitFor } from "./wait-for";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-session-reuse-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-session-reuse-"));
@@ -119,78 +112,32 @@ process.stdin.on("data", (chunk) => {
 process.stdin.on("end", () => process.exit(0));
 `;
 
-const FAKE_CODEX = `#!/usr/bin/env node
+const FAKE_CODEX = fakeCodexProgram({
+  logPath: codexLog,
+  setup: `${START_GROUP_CHILD}
 const fs = require("node:fs");
-if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.160.1\\n");
-  process.exit(0);
-}
-${START_GROUP_CHILD}
-const log = (entry) => fs.appendFileSync(${JSON.stringify(codexLog)}, JSON.stringify(entry) + "\\n");
-let buffer = "";
-let threads = 0;
-let turns = 0;
 const threadTurns = new Map();
-process.stdout.on("error", (error) => {
-  if (error.code === "EPIPE") process.exit(0);
-  throw error;
-});
-const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const answer = (message) => {
+const logRequest = (message) => {
   const params = message.params || {};
-  const reference=params.input?.find?.(item=>item.text?.startsWith("<openbot_api_reference>"));
-  const text = (params.input || []).map((item) => item.text || "").join("\\n");
-  log({ method: message.method, threadId: params.threadId ?? null, text, reference: Boolean(reference), member: reference?.text.includes("workspace_mode"), choices: reference?.text.includes("compact-view") && reference?.text.includes("expanded-view") });
-  switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
-    case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }] } });
-    case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
+  const reference = params.input?.find?.((item) => item.text?.startsWith("<openbot_api_reference>"));
+  log({ method: message.method, threadId: params.threadId ?? null, text: inputText({ params }), reference: Boolean(reference), member: reference?.text.includes("workspace_mode"), choices: reference?.text.includes("compact-view") && reference?.text.includes("expanded-view") });
+};`,
+  onMessage: "if (message.method && message.id !== undefined) logRequest(message);",
+  cases: `
     case "config/read": {
       const servers = JSON.parse(fs.readFileSync(${JSON.stringify(codexConfig)}, "utf8"));
-      return write({ id: message.id, result: { config: { web_search: fs.existsSync(${JSON.stringify(searchMode)}) ? fs.readFileSync(${JSON.stringify(searchMode)}, "utf8") : "disabled", mcp_servers: servers }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: servers } }] } });
+      return reply(message, { config: { web_search: fs.existsSync(${JSON.stringify(searchMode)}) ? fs.readFileSync(${JSON.stringify(searchMode)}, "utf8") : "disabled", mcp_servers: servers }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: servers } }] });
     }
-    case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
-    case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
-    case "thread/archive": return write({ id: message.id, result: {} });
-    case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
-    case "thread/turns/list": return write({ id: message.id, result: { data: (threadTurns.get(params.threadId) || []).map((id) => ({ id, status: "completed", items: [] })).reverse(), nextCursor: null } });
-    case "thread/items/list": return write({ id: message.id, result: { data: [{ turnId: params.turnId, item: { type: "commandExecution", id: "command-" + params.turnId, command: "run-in-" + params.threadId, status: "completed", exitCode: 0, aggregatedOutput: "" } }], nextCursor: null } });
-    case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+    case "thread/archive": return reply(message, {});
+    case "thread/turns/list": return reply(message, { data: (threadTurns.get(params.threadId) || []).map((id) => ({ id, status: "completed", items: [] })).reverse(), nextCursor: null });
+    case "thread/items/list": return reply(message, { data: [{ turnId: params.turnId, item: { type: "commandExecution", id: "command-" + params.turnId, command: "run-in-" + params.threadId, status: "completed", exitCode: 0, aggregatedOutput: "" } }], nextCursor: null });
     case "turn/start": {
       const turnId = "turn-" + (++turns);
       threadTurns.set(params.threadId, [...(threadTurns.get(params.threadId) || []), turnId]);
-      write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
-      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
-      write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
-      return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "completed" } } });
-    }
-    case "turn/interrupt": {
-      write({ id: message.id, result: {} });
-      return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: params.turnId, status: "interrupted" } } });
-    }
-    default:
-      return write({ id: message.id, error: { code: -32601, message: "Method not found: " + message.method } });
-  }
-};
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let newline = buffer.indexOf("\\n");
-  while (newline >= 0) {
-    const line = buffer.slice(0, newline);
-    buffer = buffer.slice(newline + 1);
-    if (line) {
-      const message = JSON.parse(line);
-      if (message.method && message.id !== undefined) answer(message);
-    }
-    newline = buffer.indexOf("\\n");
-  }
+      startTurn(message, turnId);
+      return finish(params.threadId, turnId);
+    }`,
 });
-`;
 
 const FAKE_AGY = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -244,78 +191,6 @@ process.stdin.on("data", (chunk) => {
 setInterval(() => {}, 1000);
 `;
 
-interface ClientEvents {
-  notification: [notification: AppServerNotification];
-  request: [request: AppServerRequest];
-  exit: [error: Error];
-  diagnostic: [message: string, origin?: DiagnosticOrigin];
-}
-
-class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
-  readonly provider = "claude";
-  readonly contextCompaction = "native";
-  readonly #real: InstanceType<typeof ClaudeAgentClient>;
-  readonly readHistory: ReadProviderHistory;
-
-  constructor(cli: ClaudeCliInfo) {
-    super();
-    this.#real = new ClaudeAgentClient(cli);
-    this.readHistory = this.#real.readHistory;
-    this.#real.on("notification", (notification) => this.emit("notification", notification));
-    this.#real.on("request", (request) => this.emit("request", request));
-    this.#real.on("diagnostic", (message) => this.emit("diagnostic", message));
-    this.#real.on("exit", (error) => this.emit("exit", error));
-  }
-
-  get running(): boolean {
-    return this.#real.running;
-  }
-
-  start(): void {
-    this.#real.start();
-  }
-
-  stop() {
-    return this.#real.stop();
-  }
-
-  canReleaseProcess = () => this.#real.canReleaseProcess();
-
-  releaseThread(externalThreadId: string) {
-    return this.#real.releaseThread(externalThreadId);
-  }
-
-  releaseIdleThreads() {
-    return this.#real.releaseIdleThreads();
-  }
-
-  request<T>(method: string, params: unknown, decoder: ResponseDecoder<T>, timeoutMs?: number) {
-    if (!this.#real.running) return this.#real.request(method, params, decoder, timeoutMs);
-    switch (method) {
-      case "account/read":
-        return providerSync(() => decoder({ account: { type: "claude", email: "claude@example.com" } }));
-      case "account/rateLimits/read":
-        return providerSync(() => decoder({ rateLimits: null, rateLimitsByLimitId: null }));
-      case "model/list":
-        return providerSync(() => decoder({ data: [{ model: CLAUDE_MODEL, displayName: "Claude" }] }));
-      default:
-        return this.#real.request(method, params, decoder, timeoutMs);
-    }
-  }
-
-  notify(): void {
-    this.#real.notify();
-  }
-
-  respond(id: RequestId, result: unknown): void {
-    this.#real.respond(id, result);
-  }
-
-  respondError(id: RequestId, error: Parameters<AgentClient["respondError"]>[1]): void {
-    this.#real.respondError(id, error);
-  }
-}
-
 interface PromptReport {
   sessionId: string;
   length: number;
@@ -348,28 +223,6 @@ interface CaseReport {
 }
 
 const report: { cases: CaseReport[]; passed: boolean } = { cases: [], passed: false };
-
-const unused = () => Effect.die(new Error("Not used by this check."));
-
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = read();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
-    await new Promise((done) => setTimeout(done, 25));
-  }
-}
-
-function entries<T>(path: string): T[] {
-  try {
-    return completeLines(readFileSync(path, "utf8"))
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-  } catch {
-    return [];
-  }
-}
 
 type Service = InstanceType<typeof AgentService>;
 type Mailbox = InstanceType<typeof MailboxStore>;
@@ -432,12 +285,7 @@ async function runCase(
   }
 }
 
-const idle = (agents: Service, agentId: string) =>
-  agents
-    .listQueue(agentId)
-    .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
-
-const prompts = () => entries<{ sessionId: string; length: number; text: string }>(agyLog);
+const prompts = () => readJsonLines<{ sessionId: string; length: number; text: string }>(agyLog);
 const channelActor = { id: "local", name: "Alex" };
 
 async function createChannel(agents: Service, agentId: string): Promise<string> {
@@ -481,7 +329,7 @@ async function sendToChannel(agents: Service, channelId: string, agentId: string
   await waitFor(`the channel task of ${text} to end`, () =>
     agents.channels.store.tasks(channelId).every((task) => !["queued", "running", "waiting"].includes(task.state)),
   );
-  await waitFor(`${text}: the queue to be idle`, () => idle(agents, agentId));
+  await waitFor(`${text}: the queue to be idle`, () => isIdle(agents, agentId));
 }
 
 async function createAgent(agents: Service, name: string, provider: AgentProviderId, model?: string) {
@@ -497,7 +345,7 @@ async function createAgent(agents: Service, name: string, provider: AgentProvide
     }),
   );
   await waitFor(`${name}: a delivery`, () => agents.listQueue(agent.id).deliveries.length > 0);
-  await waitFor(`${name}: the first turn to end`, () => idle(agents, agent.id));
+  await waitFor(`${name}: the first turn to end`, () => isIdle(agents, agent.id));
   return agent;
 }
 
@@ -519,7 +367,7 @@ async function sendAndWait(
 
 async function sendTurn(profile: Profile, agentId: string, text: string): Promise<void> {
   await sendAndWait(profile, agentId, text);
-  await waitFor(`${text}: the queue to be idle`, () => idle(profile.agents, agentId));
+  await waitFor(`${text}: the queue to be idle`, () => isIdle(profile.agents, agentId));
 }
 
 function sessionRows(sqlite: () => DatabaseSync, threadId: string) {
@@ -622,14 +470,17 @@ try {
         "the agent's own thread",
         () => store.list().find((a) => a.id === agent.id)?.threadId,
       );
-      const firstSpawn = await waitFor("the first Claude start", () => entries<{ sessionId: string }>(claudeSpawns)[0]);
+      const firstSpawn = await waitFor(
+        "the first Claude start",
+        () => readJsonLines<{ sessionId: string }>(claudeSpawns)[0],
+      );
       const firstSession = firstSpawn.sessionId;
       await runCauseEffect(agents.refreshAllAgentRuntimes("now"));
       await runCauseEffect(agents.refreshAllAgentRuntimes("now"));
-      const messagesBefore = entries(claudeMessages).length;
+      const messagesBefore = readJsonLines(claudeMessages).length;
       await sendTurn(profile, agent.id, "second-turn");
-      const spawns = entries<{ resume: string | null; sessionId: string }>(claudeSpawns);
-      const secondMessage = entries<{ sessionId: string; text: string }>(claudeMessages)[messagesBefore];
+      const spawns = readJsonLines<{ resume: string | null; sessionId: string }>(claudeSpawns);
+      const secondMessage = readJsonLines<{ sessionId: string; text: string }>(claudeMessages)[messagesBefore];
       const rows = sessionRows(sqlite, threadId);
       details.sessionRows = rows;
       details.spawns = spawns.map((spawn) => ({ resume: spawn.resume, sessionId: spawn.sessionId }));
@@ -645,24 +496,17 @@ try {
       assert.equal(secondMessage.sessionId, firstSession, "The second message goes to the same session.");
       assert.equal(details.secondTurnHasHandoff, false, "The second message has no history handoff.");
     },
-    (_provider, cli) => new ClaudeStandIn(cli),
+    (_provider, cli) => new ClaudeStandIn(new ClaudeAgentClient(cli), CLAUDE_MODEL),
   );
 
   await runCase("codex-approval-grant-keeps-session", "codex", async (profile, details) => {
     const { agents } = profile;
-    const server: McpServerConfig = {
-      id: "",
+    const server = mcpServerConfig({
       name: "echo",
       transport: "stdio",
-      enabled: true,
       command: process.execPath,
       args: [mcpScript],
-      env: [],
-      envPassthrough: [],
-      workingDirectory: "",
-      url: "",
-      headers: [],
-    };
+    });
     const key = codexMcpServerKey(server);
     const writeConfig = (tools: { echo: { approval_mode: "approve" | "prompt" } } | null) =>
       writeFileSync(
@@ -674,7 +518,7 @@ try {
     writeConfig(null);
     await runCauseEffect(agents.saveMcpServer({ config: server }));
     const starts = () =>
-      entries<{ method: string }>(codexLog).filter((entry) => entry.method === "thread/start").length;
+      readJsonLines<{ method: string }>(codexLog).filter((entry) => entry.method === "thread/start").length;
     await createAgent(agents, "Codex reuse", "codex");
     const agent = await waitFor("the Codex agent", () => profile.store.list().find((a) => a.provider === "codex"));
     const afterTurn1 = starts();
@@ -699,7 +543,7 @@ try {
     const { agents } = profile;
     const agent = await createAgent(agents, "Codex steps", "codex");
     const lastTurn = () => {
-      const turn = entries<{ method: string; threadId: string; text: string }>(codexLog).findLast(
+      const turn = readJsonLines<{ method: string; threadId: string; text: string }>(codexLog).findLast(
         (entry) => entry.method === "turn/start",
       );
       assert.ok(turn, "Codex got no turn.");
@@ -757,7 +601,7 @@ try {
     async (profile, details) => {
       writeFileSync(codexConfig, "{}");
       const turns = () =>
-        entries<{ method: string; reference: boolean; member?: boolean; choices?: boolean }>(codexLog).filter(
+        readJsonLines<{ method: string; reference: boolean; member?: boolean; choices?: boolean }>(codexLog).filter(
           (row) => row.method === "turn/start",
         );
       const before = turns().length;
@@ -875,7 +719,7 @@ try {
       provider,
       async (profile, details) => {
         const log = provider === "claude" ? claudeMessages : agyLog;
-        const prompts = () => entries<{ text: string }>(log).map((entry) => entry.text);
+        const prompts = () => readJsonLines<{ text: string }>(log).map((entry) => entry.text);
         const agent = await createAgent(
           profile.agents,
           "Reference",
@@ -904,7 +748,9 @@ try {
           ["first-turn", ...messages],
         );
       },
-      provider === "claude" ? (_provider, cli) => new ClaudeStandIn(cli) : undefined,
+      provider === "claude"
+        ? (_provider, cli) => new ClaudeStandIn(new ClaudeAgentClient(cli), CLAUDE_MODEL)
+        : undefined,
       (client, text) =>
         automaticApiReference(client, text, async (url) => {
           requests.push(url);
@@ -921,12 +767,12 @@ try {
     const original = sessionRows(sqlite, threadId);
     assert.equal(original.length, 1);
     assert.equal(original[0]?.state, "active");
-    const prompts = () => entries<{ pid: number; sessionId: string; text: string }>(agyLog);
+    const prompts = () => readJsonLines<{ pid: number; sessionId: string; text: string }>(agyLog);
     const first = prompts().find((entry) => entry.sessionId === original[0]?.session);
     assert.ok(first);
     const list = () => agents.listAgents();
     const skills = new SkillMarketplaceService(
-      { requestAuthorized: unused, downloadAuthorized: unused, resolveApiUrl: (value) => value },
+      { requestAuthorized: unusedInCheck, downloadAuthorized: unusedInCheck, resolveApiUrl: (value) => value },
       list,
       (id, source) => agents.skillsChanged(id, source),
       new LocalSkillLibrary(join(root, "local-skills"), list),
@@ -1092,7 +938,10 @@ try {
     "claude-release-ends-process-group",
     "claude",
     (profile) => runCauseEffect(profile.agents.refreshAllAgentRuntimes("now")),
-    { model: CLAUDE_MODEL, clientFactory: (_provider, cli) => new ClaudeStandIn(cli) },
+    {
+      model: CLAUDE_MODEL,
+      clientFactory: (_provider, cli) => new ClaudeStandIn(new ClaudeAgentClient(cli), CLAUDE_MODEL),
+    },
   );
   const stopService = (profile: Profile) => runCauseEffect(profile.agents.stop());
   await runGroupCase("codex-stop-ends-process-group", "codex", stopService);

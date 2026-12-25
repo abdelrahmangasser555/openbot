@@ -14,20 +14,18 @@ import type {
   UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
-import { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
+import type { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
 import { COMPLETE_ROUTINE_TOOL } from "../src/backend/agent/routine-tools";
 import { AgentRoutineStore } from "../src/backend/agent-routine-store";
 import { AgentStore } from "../src/backend/agent-store";
-import { AgentWaitStore } from "../src/backend/agent-waits/agent-wait-store";
-import { AgentWaits } from "../src/backend/agent-waits/agent-waits";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
-import { RoutineTimer } from "../src/backend/routine-timer";
 import { parseLocalCreateRoutine, parseLocalUpdateRoutine } from "../src/main/ipc/agent-inputs";
+import { type E2eStep, makeStep } from "./e2e-report";
+import { startTestScheduler } from "./routine-scheduler-fixture";
 import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -82,60 +80,23 @@ async function openFixture(root: string): Promise<Fixture> {
     );
     const runtime = conversation;
     const threads = routineTestThreads(store, mailbox, runtime);
-    const timer = new RoutineTimer(
-      () => [],
-      () => false,
-      (code) => errors.push(code),
-    );
-    const waits = new AgentWaits({
-      store: new AgentWaitStore({ database }),
-      mailbox,
-      hooks: {
-        emit: () => {},
-        ownsRoutine: () => true,
-        hasRoutine: () => true,
-        requireKnownAgent: () => {},
-        isSideThread: () => false,
-      },
-    });
-    const scheduler = new RoutineScheduler({
-      store,
-      mailbox,
-      conversation: runtime,
-      timer,
-      waits,
-      timezone: () => "UTC",
-      hooks: {
+    const { scheduler, timer } = startTestScheduler(
+      { store, mailbox, conversation: runtime },
+      {
         emit: (event) => events.push(event),
         emitError: (code) => errors.push(code),
-        emitQueue: () => {},
-        scheduleDrain: () => {},
-        interrupt: () => Effect.void,
-        awaitDrain: () => undefined,
-        syncMailboxMessages: () => {},
-        listAgents: () => store.list(),
-        excludedAgents: () => new Set(),
-        redactMcp: redactText,
-        awaitsRecovery: () => false,
-        continuedRunEnded: () => {},
-        hasOwnModel: () => false,
-        waitsForBackup: () => false,
-        archiveFinishedRoutine: () => {},
         usageLimited: () => usageLimited,
         routineThread: (agentId, routineId, routineName) => {
           onRoutineThread?.();
           return threads(agentId, routineId, routineName);
         },
-        waitThread: () => null,
-        queueHold: () => null,
-        routineDeleted: () => Effect.void,
         checkScriptSkips: () => Effect.promise(() => checkScriptGate),
         endNoticeShown: (report) => Effect.sync(() => shownNotices.push(report.messageId)),
         forkRun: (run) => {
           forkedRuns.push(Effect.runPromise(run));
         },
       },
-    });
+    );
     const threadId = store.get(agent.id)?.threadId ?? "";
     return {
       database,
@@ -163,34 +124,8 @@ async function openFixture(root: string): Promise<Fixture> {
   }
 }
 
-interface Step {
-  name: string;
-  passed: boolean;
-  detail?: unknown;
-  error?: string;
-}
-
-const report: { passed: boolean; steps: Step[] } = { passed: false, steps: [] };
-
-async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
-  process.stdout.write(`- ${name}\n`);
-  let deadline: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const value = await Promise.race([
-      run(),
-      new Promise<never>((_, reject) => {
-        deadline = setTimeout(() => reject(new Error(`No result within ${STEP_DEADLINE_MS} ms.`)), STEP_DEADLINE_MS);
-      }),
-    ]);
-    report.steps.push({ name, passed: true, detail: value });
-    return value;
-  } catch (error) {
-    report.steps.push({ name, passed: false, error: error instanceof Error ? error.message : String(error) });
-    throw error;
-  } finally {
-    clearTimeout(deadline);
-  }
-}
+const report: { passed: boolean; steps: E2eStep[] } = { passed: false, steps: [] };
+const step = makeStep(report.steps, { deadlineMs: STEP_DEADLINE_MS });
 
 const root = await mkdtemp(join(tmpdir(), "openbot-routine-end-time-"));
 let fixture: Fixture | undefined;

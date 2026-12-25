@@ -12,7 +12,7 @@ import { type Spread, spread } from "./dev-automation/bench-stats";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
 import { type DevInstanceRecord, readDevInstanceRecords } from "./dev-automation/instance-registry";
 import { resolveDevelopmentAppDataRoot } from "./development-state-paths";
-import { addNetworkLatency, delay, instrumentRemotePeer, readSyncSink, signInDevHost } from "./remote-perf-support";
+import { addNetworkLatency, instrumentRemotePeer, poll, readSyncSink, signInDevHost } from "./remote-perf-support";
 
 const NAME = "remote-sync-perf";
 const ROOT = resolve(import.meta.dirname, "..");
@@ -482,16 +482,6 @@ function testClientInstance(): DevInstanceRecord {
   const [instance] = instances;
   assert.ok(instance);
   return instance;
-}
-
-async function poll<T>(what: string, read: () => T | null | Promise<T | null>): Promise<T> {
-  const deadline = Date.now() + WAIT_MS;
-  for (;;) {
-    const value = await read();
-    if (value !== null) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out: ${what}.`);
-    await delay(POLL_MS);
-  }
 }
 
 function connectPhasesAfter(

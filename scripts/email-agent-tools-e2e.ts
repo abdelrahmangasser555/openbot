@@ -43,6 +43,8 @@ import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OPENBOT_TOOL_DEFINITIONS } from "../src/backend/openbot-tools";
 import type { RequestId } from "../src/backend/protocol";
+import { makeResultStep, type ResultStep } from "./e2e-report";
+import { idleAttentionOptions, refusalOf } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/email-agent-tools-e2e");
 const PAGE = 2;
@@ -635,6 +637,7 @@ const snapshot: ConversationSnapshot = {
   messages: [],
 };
 const registry = new AttentionRegistry({
+  ...idleAttentionOptions,
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
     publicThreadId: (_agentId, threadId) => threadId,
@@ -644,17 +647,7 @@ const registry = new AttentionRegistry({
       changed();
     },
   },
-  browser: {
-    listTabs: () => [],
-    beginTakeover: () => Effect.succeed(false),
-    endTakeover: () => {},
-    toolCanUseTab: () => false,
-  },
-  hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
-  routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
   emit: () => {},
-  emitError: () => {},
-  emitRuntimeSnapshot: () => {},
 });
 
 let nextRequest = 1;
@@ -717,28 +710,12 @@ function press(requestId: number, spec: UiBlockSpec, actionId: string, responder
   );
 }
 
-async function refused(run: Promise<unknown>): Promise<string> {
-  try {
-    await run;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  throw new Error("the answer was accepted");
-}
-
 async function plan(args: unknown) {
   return Effect.runPromise(tools.planSend(args, context));
 }
 
-const steps: Array<{ step: string; result: unknown }> = [];
-async function step(name: string, run: () => unknown): Promise<void> {
-  try {
-    steps.push({ step: name, result: (await run()) ?? "ok" });
-  } catch (error) {
-    steps.push({ step: name, result: { failed: error instanceof Error ? error.message : String(error) } });
-    throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
+const steps: ResultStep[] = [];
+const step = makeResultStep(steps);
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
@@ -1215,7 +1192,7 @@ try {
     assert.equal(emailSendCardSpec({ ...result.card, cc: many }), null, "a card hid part of the recipients");
     const card = showCard(result.card, result.letter, true);
     live.sendError = "auth";
-    const message = await refused(press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER));
+    const message = await refusalOf(press(card.id, card.spec, EMAIL_SEND_ACTION_ID, MEMBER));
     assert.equal(message, sourceText("error.email.auth"));
     assert.equal(calls.sent.length, 0);
     assert.ok(!client.answers.has(card.id), "the agent got an answer");
@@ -1238,7 +1215,7 @@ try {
     assert.equal(result.letter.from, BILLING.address);
     assert.equal(result.letter.text, "Hi Dana.");
     const adminOnly = showCard(result.card, result.letter, false);
-    const message = await refused(press(adminOnly.id, adminOnly.spec, EMAIL_SEND_ACTION_ID, MEMBER));
+    const message = await refusalOf(press(adminOnly.id, adminOnly.spec, EMAIL_SEND_ACTION_ID, MEMBER));
     assert.equal(message, sourceText("error.backend.uiBlockActionNotAllowed"));
     await press(adminOnly.id, adminOnly.spec, "cancel");
     const shared = showCard(result.card, result.letter, true);
@@ -1349,7 +1326,7 @@ try {
     const card = showCard(result.card, result.letter, true);
     assert.equal(card.spec.title, sourceText("status.agent.gmailSend.title"));
     assert.ok(actionIds(card.spec).includes(EMAIL_SEND_ALWAYS_ACTION_ID));
-    const memberRefusal = await refused(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, MEMBER));
+    const memberRefusal = await refusalOf(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, MEMBER));
     assert.equal(memberRefusal, sourceText("error.backend.uiBlockActionNotAllowed"));
     assert.equal(calls.sent.length, before);
     assert.equal(sendsWithoutAsking.size, 0);
@@ -1369,7 +1346,7 @@ try {
     const before = calls.sent.length;
     const card = showCard(result.card, result.letter, true);
     live.sendError = "auth";
-    const failure = await refused(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, ADMIN));
+    const failure = await refusalOf(press(card.id, card.spec, EMAIL_SEND_ALWAYS_ACTION_ID, ADMIN));
     live.sendError = null;
     assert.equal(calls.sent.length, before);
     assert.equal(sendsWithoutAsking.size, 0);

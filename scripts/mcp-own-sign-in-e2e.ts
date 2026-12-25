@@ -12,6 +12,7 @@ import { mcpOAuthAccountKey } from "../src/backend/mcp-oauth-provider";
 import { McpServerStore } from "../src/backend/mcp-server-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
+import { mcpServerConfig } from "./mcp-e2e-support";
 
 const OUTPUT = resolve(import.meta.dirname, "../.openbot-build/mcp-own-sign-in-e2e");
 const SHARED = "https://mcp.example.com/mcp";
@@ -23,21 +24,7 @@ interface Check {
   url: string;
 }
 
-function httpRow(name: string, url: string): McpServerConfig {
-  return {
-    id: "",
-    name,
-    transport: "http",
-    enabled: true,
-    command: "",
-    args: [],
-    env: [],
-    envPassthrough: [],
-    workingDirectory: "",
-    url,
-    headers: [],
-  };
-}
+const httpRow = (name: string, url: string) => mcpServerConfig({ name, url });
 
 const folder = await mkdtemp(join(tmpdir(), "openbot-mcp-own-sign-in-"));
 const database = new OpenBotDatabase(folder);

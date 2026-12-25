@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/agent-providers";
 import type { AgentTask, AgentTasksSnapshot, QueueSnapshot } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
 import type { Locator } from "playwright-core";
 import {
   argument,
   connectChannelE2e,
+  interruptOwnChat,
   LONG_PROMPT,
+  openAgent,
+  readConcurrentAgent,
   SHORT_PROMPT,
   threadMenuButton,
   waitFor,
@@ -48,9 +50,8 @@ page.on("pageerror", (error) => report.pageErrors.push(error.stack ?? error.mess
 let threadId: string | null = null;
 let deleted = false;
 
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const tabs = () => page.getByRole("tablist", { name: english("conversation.threads.open") });
-const tab = (title: string) => tabs().getByRole("tab", { name: new RegExp(`^${literal(title)}`) });
+const tab = (title: string) => tabs().getByRole("tab", { name: new RegExp(`^${RegExp.escape(title)}`) });
 const tabMenu = () => page.getByRole("menu", { name: english("conversation.threads.actions") });
 const menuItem = (menu: Locator, name: string) => menu.getByRole("menuitem", { name, exact: true });
 const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -96,32 +97,13 @@ async function openTabMenu(title: string): Promise<Locator> {
   return tabMenu();
 }
 
-async function openAgent(name: string): Promise<void> {
-  await page
-    .getByRole("navigation", { name: english("sidebar.nav.label") })
-    .getByRole("button", { name: new RegExp(`^${literal(name)}[,.]`) })
-    .first()
-    .click();
-  await button(english("conversation.threads.new")).first().waitFor({ timeout: UI_WAIT_MS });
-}
-
-const agent = await page.evaluate(async (id) => {
-  const found = (await window.openbot.agent.listAgents()).find((candidate) => candidate.id === id);
-  if (!found) throw new Error(`Unknown agent: ${id}`);
-  return { name: found.name, provider: found.provider };
-}, agentId);
+const agent = await readConcurrentAgent(page, agentId);
 report.provider = agent.provider;
-const provider = agent.provider;
-assert.ok(isAgentProvider(provider), `The agent ${agentId} has a provider that this build does not know.`);
-assert.ok(
-  agentProviderDescriptor(provider).concurrentTurns,
-  `${agent.provider} runs one turn at a time. Choose an agent on another provider.`,
-);
 const title = `E2E thread ${crypto.randomUUID().slice(0, 4)}`;
 
 try {
   await page.bringToFront();
-  await openAgent(agent.name);
+  await openAgent(page, agent.name, UI_WAIT_MS);
   const before = new Set((await listTasks()).tasks.map((task) => task.id));
 
   await button(english("conversation.threads.new")).first().click();
@@ -154,7 +136,7 @@ try {
   await menuItem(await openTabMenu(title), english("conversation.threads.closeTab")).click();
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
   await threadMenuButton(page).click();
-  const listed = page.getByRole("menuitem", { name: new RegExp(literal(title)) }).first();
+  const listed = page.getByRole("menuitem", { name: new RegExp(RegExp.escape(title)) }).first();
   await listed.waitFor({ timeout: UI_WAIT_MS });
   const afterClose = await readTask();
   await listed.click();
@@ -169,7 +151,7 @@ try {
   await page.getByRole("menuitem", { name: english("conversation.threads.archived") }).click();
   const archivedItem = page
     .getByRole("menu", { name: english("conversation.threads.archived"), exact: true })
-    .getByRole("menuitem", { name: new RegExp(literal(title)) });
+    .getByRole("menuitem", { name: new RegExp(RegExp.escape(title)) });
   await archivedItem.waitFor({ timeout: UI_WAIT_MS });
   report.archived = { state: archived?.state ?? "missing" };
   await shot("4-archived-list");
@@ -180,27 +162,18 @@ try {
   report.restored = { state: restored?.state ?? "missing", tabSelected: await selected(title) };
   assert.ok(report.restored.tabSelected);
 
-  await page.evaluate(({ agent, task }) => window.openbot.agent.closeTask({ agentId: agent, taskId: task }), {
-    agent: agentId,
-    task: task.id,
-  });
+  await page.evaluate((input) => window.openbot.agent.closeTask(input), { agentId, taskId: task.id });
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
   const threadView = page.getByRole("region", { name: english("conversation.threads.view.label", { title }) });
   await threadView.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  await page.evaluate(({ agent, task }) => window.openbot.agent.reopenTask({ agentId: agent, taskId: task }), {
-    agent: agentId,
-    task: task.id,
-  });
+  await page.evaluate((input) => window.openbot.agent.reopenTask(input), { agentId, taskId: task.id });
   await tab(title).waitFor({ timeout: UI_WAIT_MS });
   report.archivedElsewhere = {
     tabSelected: await selected(title),
   };
   assert.equal(report.archivedElsewhere.tabSelected, false, "A thread that opens again does not take the focus.");
 
-  await page.evaluate(({ agent, task }) => window.openbot.agent.closeTask({ agentId: agent, taskId: task }), {
-    agent: agentId,
-    task: task.id,
-  });
+  await page.evaluate((input) => window.openbot.agent.closeTask(input), { agentId, taskId: task.id });
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
   await button(english("conversation.threads.new")).first().click();
   const draftTab = tab(english("conversation.threads.new"));
@@ -210,10 +183,7 @@ try {
     english("conversation.threads.closeTab"),
   ).click();
   await draftTab.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  await page.evaluate(({ agent, task }) => window.openbot.agent.reopenTask({ agentId: agent, taskId: task }), {
-    agent: agentId,
-    task: task.id,
-  });
+  await page.evaluate((input) => window.openbot.agent.reopenTask(input), { agentId, taskId: task.id });
   await tab(title).waitFor({ timeout: UI_WAIT_MS });
 
   await tab(title).click();
@@ -228,21 +198,18 @@ try {
   const menuDisabled = (await deleteItem.count()) === 0 || (await deleteItem.getAttribute("aria-disabled")) === "true";
   await page.keyboard.press("Escape");
   const refusal = await page.evaluate(
-    ({ agent, task }) =>
-      window.openbot.agent.deleteTask({ agentId: agent, taskId: task }).then(
+    (input) =>
+      window.openbot.agent.deleteTask(input).then(
         () => "",
         (error: unknown) => (error instanceof Error ? error.message : String(error)),
       ),
-    { agent: agentId, task: task.id },
+    { agentId, taskId: task.id },
   );
   report.deleteWhileRunning = { menuDisabled, refused: refusal !== "", error: refusal };
   assert.ok(menuDisabled, "Delete is off while a turn runs.");
   assert.ok(report.deleteWhileRunning.refused, "The host refuses a delete while a turn runs.");
   await shot("7-running");
-  await page.evaluate(({ agent, task }) => window.openbot.agent.stopTask({ agentId: agent, taskId: task }), {
-    agent: agentId,
-    task: task.id,
-  });
+  await page.evaluate((input) => window.openbot.agent.stopTask(input), { agentId, taskId: task.id });
   await waitForTask("the turn stops", (current) => current?.state === "idle");
 
   await page.reload();
@@ -308,7 +275,7 @@ try {
   await waitForTask("the second thread's turn ends", (current) => current?.state === "idle");
   await threadMenuButton(page).click();
   await page
-    .getByRole("menuitem", { name: new RegExp(literal(second.title)) })
+    .getByRole("menuitem", { name: new RegExp(RegExp.escape(second.title)) })
     .first()
     .click();
   await tab(second.title).waitFor({ timeout: UI_WAIT_MS });
@@ -328,26 +295,12 @@ try {
   report.deleteAcrossReload = { taskId: second.id, hiddenAfterReload };
   report.passed = true;
 } finally {
-  for (const delivery of (await listQueue().catch(() => null))?.deliveries ?? [])
-    if (delivery.turnId && (delivery.status === "starting" || delivery.status === "running"))
-      await page
-        .evaluate((input) => window.openbot.agent.interrupt(input), { agentId, turnId: delivery.turnId })
-        .catch(() => undefined);
+  await interruptOwnChat(page, agentId);
   if (threadId && !deleted) {
-    const id = threadId;
-    await page
-      .evaluate(({ agent, task }) => window.openbot.agent.stopTask({ agentId: agent, taskId: task }), {
-        agent: agentId,
-        task: id,
-      })
-      .catch(() => undefined);
+    const taskId = threadId;
+    await page.evaluate((input) => window.openbot.agent.stopTask(input), { agentId, taskId }).catch(() => undefined);
     await waitForTask("the cleanup stop", (current) => current?.state !== "running").catch(() => undefined);
-    await page
-      .evaluate(({ agent, task }) => window.openbot.agent.deleteTask({ agentId: agent, taskId: task }), {
-        agent: agentId,
-        task: id,
-      })
-      .catch(() => undefined);
+    await page.evaluate((input) => window.openbot.agent.deleteTask(input), { agentId, taskId }).catch(() => undefined);
   }
   writeReport("agent-threads-e2e", report);
   await session.close();

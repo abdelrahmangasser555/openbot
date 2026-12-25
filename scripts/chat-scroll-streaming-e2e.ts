@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { argument } from "./script-arguments";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/chat-scroll-streaming-e2e");
 const SCROLL = ".conversation-scroll";
@@ -33,13 +34,9 @@ const LIVE_CALL_STORIES = [
 ];
 const GROWTH = 400;
 const TOLERANCE = 2;
-const storybook = option("storybook");
+const storybook = argument("storybook");
 assert.ok(storybook, "Pass --storybook=<url> with the URL that `bun run storybook:static` reports.");
-const filters = option("stories")?.split(",");
-
-function option(name: string): string | undefined {
-  return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
-}
+const filters = argument("stories")?.split(",");
 
 interface Position {
   scrollTop: number;

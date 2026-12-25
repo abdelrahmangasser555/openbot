@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
+import { BoatRequestError, type BoatRequester, boatRequester } from "./boat-api";
+import { shellQuote } from "./shell-quote";
 
 const logger = createOpenBotLogger("hosted-database-durability-e2e");
-const BOAT_API_URL = "https://boat.dev/api/v1";
 const TTL_SECONDS = 7200;
 const REMOTE_DIRECTORY = "/home/user/openbot-durability";
 const REPORT_DIRECTORY = join(process.cwd(), ".openbot-build", "hosted-database-durability");
@@ -127,7 +128,7 @@ async function main(): Promise<void> {
   const apiKey = process.env.BOAT_API_KEY?.trim();
   if (!apiKey) throw new Error("Set BOAT_API_KEY to a boat key with sandbox and command access.");
   registerSecretValue(apiKey);
-  const boat = boatRequester(apiKey);
+  const boat = boatRequester(apiKey, 180_000);
   const cycles: CycleReport[] = [];
   const startedAt = new Date().toISOString();
   let finalCheck: DynamicRecord | null = null;
@@ -336,47 +337,8 @@ function parseJson(text: string): DynamicRecord | null {
   }
 }
 
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", "'\\''")}'`;
-}
-
 function randomSeconds(min: number, max: number): number {
   return min + Math.floor(Math.random() * (max - min + 1));
-}
-
-class BoatRequestError extends Error {
-  readonly status: number;
-
-  constructor(status: number, code: string, label: string) {
-    super(`${label} failed: ${status} ${code}`);
-    this.status = status;
-  }
-}
-
-type BoatRequester = (
-  method: string,
-  path: string,
-  label: string,
-  options?: { body?: unknown },
-) => Promise<DynamicRecord>;
-
-function boatRequester(apiKey: string): BoatRequester {
-  return async (method, path, label, options = {}) => {
-    const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
-    if (options.body !== undefined) headers["Content-Type"] = "application/json";
-    const response = await fetch(`${BOAT_API_URL}${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-      signal: AbortSignal.timeout(180_000),
-    });
-    const payload = parseJson(await response.text());
-    if (!response.ok) {
-      const code = payload && isString(payload.code) ? payload.code : "http_error";
-      throw new BoatRequestError(response.status, code, label);
-    }
-    return payload ?? {};
-  };
 }
 
 function parseOptions(argv: string[]): Options {

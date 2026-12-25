@@ -1,5 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 
 export interface DirectoryOwnership {
   uid: number;
@@ -113,6 +126,25 @@ export function writeRegistryFile(target: string, contents: string): void {
   renameSync(staging, target);
 }
 
+export function readRegistryRecords<Entry>(
+  directory: string,
+  parse: (raw: unknown) => Entry | null,
+  isAlive: (record: Entry) => boolean,
+): Entry[] {
+  if (!existsSync(directory)) return [];
+  assertRegistryDirectoryOwnership(directory);
+  const records: Entry[] = [];
+  for (const entry of readdirSync(directory)) {
+    if (!entry.endsWith(".json")) continue;
+    let record: Entry | null = null;
+    try {
+      record = parse(JSON.parse(readFileSync(join(directory, entry), "utf8")));
+    } catch {}
+    if (record && isAlive(record)) records.push(record);
+  }
+  return records;
+}
+
 export function isProcessAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -151,16 +183,7 @@ export function isLiveRecordedProcess(entry: { pid: number; startedAt: number })
 
 function readWindowsProcessStartedAt(pid: number): number | null {
   try {
-    const reported = execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`,
-      ],
-      { encoding: "utf8", timeout: 5_000, stdio: ["ignore", "pipe", "ignore"] },
-    ).trim();
+    const reported = powershell(`(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`);
     const parsed = Date.parse(reported);
     return Number.isNaN(parsed) ? null : parsed;
   } catch {

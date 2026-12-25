@@ -319,7 +319,6 @@ async function checkSessionVectors(): Promise<void> {
     };
     const responder = vectorResponder({
       ...limit.bob,
-      signedPreKey: limit.bob.signedPreKey,
       oneTimePreKey: null,
     });
     const record: SessionRecord = { states: [] };
@@ -779,6 +778,29 @@ async function checkOracleDifferential(): Promise<"ran" | "skipped"> {
 
     const oracleJid = "100000000000010:4@lid";
     const oracleAddress = addressToString(jidToAddress(oracleJid));
+    const oracleSession = (us: Party, ourAddress: string, state: string) => {
+      const oracleDecrypt = (message: { type: string; ciphertext: Uint8Array }, text: string) => {
+        const out = oracle(
+          message.type === "pkmsg" ? "decrypt-pkmsg" : "decrypt-msg",
+          { address: ourAddress, ciphertext: toHex(message.ciphertext) },
+          state,
+        );
+        assert.equal(need(out.plaintext, "plaintext"), toHex(utf8(text)));
+      };
+      const oracleEncrypt = (text: string) => {
+        const out = oracle("encrypt-msg", { address: ourAddress, plaintext: toHex(utf8(text)) }, state);
+        return { type: need(out.type, "type"), ciphertext: fromHex(need(out.ciphertext, "ciphertext")) };
+      };
+      const ourDecrypt = async (message: { type: "pkmsg" | "msg"; ciphertext: Uint8Array }, text: string) => {
+        const plaintext = await us.repo.decryptMessage({
+          jid: oracleJid,
+          type: message.type,
+          ciphertext: message.ciphertext,
+        });
+        assert.equal(new TextDecoder().decode(plaintext), text);
+      };
+      return { oracleDecrypt, oracleEncrypt, ourDecrypt };
+    };
 
     await check("oracle/pairwise: OpenBot initiates", async () => {
       const state = join(dir, "peer-a.json");
@@ -814,26 +836,7 @@ async function checkOracleDifferential(): Promise<"ran" | "skipped"> {
         for (const text of texts) sent.push(await us.repo.encryptMessage({ jid: oracleJid, data: utf8(text) }));
         return sent;
       };
-      const oracleDecrypt = (message: { type: string; ciphertext: Uint8Array }, text: string) => {
-        const out = oracle(
-          message.type === "pkmsg" ? "decrypt-pkmsg" : "decrypt-msg",
-          { address: ourAddress, ciphertext: toHex(message.ciphertext) },
-          state,
-        );
-        assert.equal(need(out.plaintext, "plaintext"), toHex(utf8(text)));
-      };
-      const oracleEncrypt = (text: string) => {
-        const out = oracle("encrypt-msg", { address: ourAddress, plaintext: toHex(utf8(text)) }, state);
-        return { type: need(out.type, "type"), ciphertext: fromHex(need(out.ciphertext, "ciphertext")) };
-      };
-      const ourDecrypt = async (message: { type: "pkmsg" | "msg"; ciphertext: Uint8Array }, text: string) => {
-        const plaintext = await us.repo.decryptMessage({
-          jid: oracleJid,
-          type: message.type,
-          ciphertext: message.ciphertext,
-        });
-        assert.equal(new TextDecoder().decode(plaintext), text);
-      };
+      const { oracleDecrypt, oracleEncrypt, ourDecrypt } = oracleSession(us, ourAddress, state);
 
       const [p0, p1, p2] = await toOracle(["p0", "p1", "p2"]);
       assert.ok(p0 && p1 && p2);
@@ -881,22 +884,7 @@ async function checkOracleDifferential(): Promise<"ran" | "skipped"> {
         },
         state,
       );
-      const oracleEncrypt = (text: string) => {
-        const out = oracle("encrypt-msg", { address: ourAddress, plaintext: toHex(utf8(text)) }, state);
-        return { type: need(out.type, "type"), ciphertext: fromHex(need(out.ciphertext, "ciphertext")) };
-      };
-      const ourDecrypt = async (message: { type: "pkmsg" | "msg"; ciphertext: Uint8Array }, text: string) => {
-        const plaintext = await us.repo.decryptMessage({
-          jid: oracleJid,
-          type: message.type,
-          ciphertext: message.ciphertext,
-        });
-        assert.equal(new TextDecoder().decode(plaintext), text);
-      };
-      const oracleDecrypt = (message: { type: string; ciphertext: Uint8Array }, text: string) => {
-        const out = oracle("decrypt-msg", { address: ourAddress, ciphertext: toHex(message.ciphertext) }, state);
-        assert.equal(need(out.plaintext, "plaintext"), toHex(utf8(text)));
-      };
+      const { oracleDecrypt, oracleEncrypt, ourDecrypt } = oracleSession(us, ourAddress, state);
       const o0 = oracleEncrypt("o0");
       const o1 = oracleEncrypt("o1");
       assert.equal(o0.type, "pkmsg");
@@ -910,7 +898,9 @@ async function checkOracleDifferential(): Promise<"ran" | "skipped"> {
         const theirs = oracleEncrypt(`theirs ${round}`);
         assert.equal(theirs.type, "msg");
         await ourDecrypt(theirs, `theirs ${round}`);
-        oracleDecrypt(await us.repo.encryptMessage({ jid: oracleJid, data: utf8(`ours ${round}`) }), `ours ${round}`);
+        const ours = await us.repo.encryptMessage({ jid: oracleJid, data: utf8(`ours ${round}`) });
+        assert.equal(ours.type, "msg");
+        oracleDecrypt(ours, `ours ${round}`);
       }
     });
 
