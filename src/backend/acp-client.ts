@@ -2991,6 +2991,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               stdioRelay,
               Math.max(0, (this.#flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - mcp.servers.length),
               this.#mcpConnectionOwner(cwd),
+              this.#flavor.mcpToolCallLimitMs,
             );
             const handoff = this.#mcpToolCheck
               ? yield* this.#mcpToolCheck.handoff(usable, offered, ownMcpServerNames, this.#flavor.mcpServerName)

@@ -393,20 +393,15 @@ export const needsManagedRuntime = Effect.fn("McpShape.needsManagedRuntime")(fun
   return resolved.error !== undefined && resolved.reason === "command_not_found";
 });
 
-export function mcpLaunchEnvironment(server: UsableMcpServer): Record<string, string> {
+const APPLE_READ_SECONDS_ENV = "OPENBOT_APPLE_READ_SECONDS";
+const ANSWER_BEFORE_CALL_LIMIT_MS = 5_000;
+
+export function mcpLaunchEnvironment(server: UsableMcpServer, callLimitMs?: number): Record<string, string> {
   const environment = { ...server.runtimeEnvironment, ...mcpEnvironment(server.config) };
   if (server.path) environment.PATH = server.path;
+  if (server.firstPathDirectory && callLimitMs !== undefined)
+    environment[APPLE_READ_SECONDS_ENV] ??= String((callLimitMs - ANSWER_BEFORE_CALL_LIMIT_MS) / 1000);
   return environment;
-}
-
-const APPLE_READ_LIMIT_ENV = "OPENBOT_APPLE_READ_LIMIT_SECONDS";
-const APPLE_READ_LIMIT_FOR_FIVE_MINUTE_CALLS = "230";
-
-export function mcpLaunchEnvironmentForFiveMinuteCalls(server: UsableMcpServer): Record<string, string> {
-  const environment = mcpLaunchEnvironment(server);
-  return server.firstPathDirectory
-    ? { [APPLE_READ_LIMIT_ENV]: APPLE_READ_LIMIT_FOR_FIVE_MINUTE_CALLS, ...environment }
-    : environment;
 }
 
 export function mcpEnvironment(config: McpServerConfig): Record<string, string> {
@@ -518,6 +513,7 @@ export function acpMcpServers(
   relay: AcpStdioRelay = "none",
   limit = Number.POSITIVE_INFINITY,
   connectionOwner: readonly string[] | null = null,
+  callLimitMs?: number,
 ): McpHandoff<AcpMcpServer[]> {
   const entries: AcpMcpServer[] = [];
   const dropped: McpServerDrop[] = [];
@@ -553,7 +549,7 @@ export function acpMcpServers(
         name,
         command: server.command,
         args: server.args,
-        env: Object.entries(mcpLaunchEnvironment(server)).map(([name, value]) => ({ name, value })),
+        env: Object.entries(mcpLaunchEnvironment(server, callLimitMs)).map(([name, value]) => ({ name, value })),
         ...(config.workingDirectory ? { cwd: server.workingDirectory } : {}),
       });
     } else {
@@ -587,6 +583,7 @@ export type CodexMcpServer =
 export const CODEX_PLACEHOLDER_COMMAND = "openbot-mcp";
 export const CODEX_PLACEHOLDER_URL = "http://127.0.0.1:1";
 const CODEX_STDIO_STARTUP_TIMEOUT_SEC = 60;
+const CODEX_MCP_CALL_LIMIT_MS = 300_000;
 const CODEX_TOOL_INPUT_SCHEMA_MAX_BYTES = 65_536;
 
 export type CodexOwnTransports = Readonly<Record<string, McpTransport>>;
@@ -720,7 +717,7 @@ export function codexMcpServers(
       record[name] = {
         command: server.command,
         args: server.args,
-        env: withReconnectValue(mcpLaunchEnvironmentForFiveMinuteCalls(server), MCP_RECONNECT_ENV, reconnect),
+        env: withReconnectValue(mcpLaunchEnvironment(server, CODEX_MCP_CALL_LIMIT_MS), MCP_RECONNECT_ENV, reconnect),
         startup_timeout_sec: CODEX_STDIO_STARTUP_TIMEOUT_SEC,
         ...(server.workingDirectory ? { cwd: server.workingDirectory } : {}),
       };
