@@ -251,6 +251,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "返信をキャンセル",
   "mobile.chat.composer.messageAgent": "{name} へのメッセージ",
   "mobile.chat.composer.pasteFailed": "貼り付けたテキストを添付できませんでした",
+  "mobile.chat.composer.suggestionCount": { other: "{count} 件の候補" },
   "mobile.chat.composer.suggestionUse": "スペースで使用",
   "mobile.chat.composer.suggestionHint": "提案メッセージ: {text}。スペースを入力すると使用できます。",
   "mobile.chat.voice.listening": "聞き取り中…",

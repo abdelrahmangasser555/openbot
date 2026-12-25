@@ -17,6 +17,7 @@ export const messages = {
   "error.provider.acpRefusedUntilRestart":
     "{provider}이(가) 메시지를 거부하여 OpenBot이 프로세스를 종료했습니다. 메시지를 다시 보내세요.",
   "error.provider.acpServerLost": "{provider}의 연결이 끊겼습니다. 메시지를 다시 보내세요.",
+  "error.provider.accountCheckFailed": "{provider}을(를) 확인할 수 없었어요. 기존 연결을 유지합니다.",
   "error.provider.acpServerLostEnded": "{provider}의 연결이 끊겨 OpenBot이 프로세스를 종료했습니다.",
   "error.provider.acpModelLimited":
     "{provider}에서 지금 이 모델을 실행할 수 없습니다. 잠시 후 다시 시도하거나 다른 모델을 선택하세요.",

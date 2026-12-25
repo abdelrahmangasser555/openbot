@@ -21,6 +21,7 @@ export const messages = {
   "mobile.auth.camera.pairingReason":
     "OpenBot hanya menggunakan kamera untuk memindai kode QR sekali pakai yang ditampilkan di aplikasi desktop.",
   "mobile.auth.camera.invitationReason": "OpenBot hanya menggunakan kamera untuk memindai kode QR undangan.",
+  "mobile.auth.camera.qrCodeReason": "OpenBot hanya menggunakan kamera untuk memindai kode QR.",
   "mobile.auth.signIn.title": "Agen Anda, di mana pun.",
   "mobile.auth.signIn.subtitle": "Hubungkan ke OpenBot di komputer Anda.",
   "mobile.auth.signIn.helpTitle": "Di mana kode QR berada?",

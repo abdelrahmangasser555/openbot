@@ -2070,8 +2070,21 @@ export class MessagingService {
       : yield* live.adapter.placeName(link.platformChannelId).pipe(toMessagingOperationFailed);
     const messages = yield* live.adapter
       .history(link.platformChannelId, link.threadKey, link.historyCursor, origin.platformMessageId)
-      .pipe(Effect.catch(() => Effect.succeed([])));
-    return { workspaceName, place, messages, cursor: origin.platformMessageId, skippedFiles: [] };
+      .pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            this.#warn(failure.cause, "The earlier messages of a conversation were not read.");
+            return null;
+          }),
+        ),
+      );
+    return {
+      workspaceName,
+      place,
+      messages: messages ?? [],
+      cursor: messages ? origin.platformMessageId : null,
+      skippedFiles: [],
+    };
   });
 
   readonly #recentMessages = Effect.fn("MessagingService.recentMessages")(function* (

@@ -863,6 +863,7 @@ export function saveEventRoutine(
   recovery = false,
   runPlaces = false,
   once = false,
+  onceTimezone = false,
 ): Effect.Effect<SaveEventRoutineResult, TeamAdminRequestError> {
   const released = saveReleasedEventRoutine(request, input, recovery, runPlaces);
   const schedule = input.trigger.kind === "schedule" ? input.trigger.schedule : undefined;
@@ -870,7 +871,7 @@ export function saveEventRoutine(
     if (isOnceSchedule(schedule)) return Effect.fail(new TeamAdminRequestError({ cause: routinesOnceUnsupported() }));
     return released;
   }
-  return adminCall(() => saveOnceEventRoutine(onceSend(request), input)).pipe(
+  return adminCall(() => saveOnceEventRoutine(onceSend(request), input, onceTimezone)).pipe(
     Effect.flatMap((saved) => (saved === null ? released : Effect.succeed(saved))),
   );
 }

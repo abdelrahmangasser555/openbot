@@ -21,6 +21,7 @@ export const messages = {
   "mobile.auth.camera.pairingReason":
     "OpenBot はデスクトップアプリに表示されるワンタイム QR コードをスキャンするためにのみカメラを使用します。",
   "mobile.auth.camera.invitationReason": "OpenBot は招待の QR コードをスキャンするためにのみカメラを使用します。",
+  "mobile.auth.camera.qrCodeReason": "OpenBot は QR コードをスキャンするためにのみカメラを使用します。",
   "mobile.auth.signIn.title": "エージェントを、どこでも。",
   "mobile.auth.signIn.subtitle": "コンピューターの OpenBot に接続します。",
   "mobile.auth.signIn.helpTitle": "QR コードはどこにありますか？",

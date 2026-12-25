@@ -249,6 +249,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Yanıtlamaktan vazgeç",
   "mobile.chat.composer.messageAgent": "{name} adlı ajana mesaj",
   "mobile.chat.composer.pasteFailed": "Yapıştırılan yazı eklenemedi",
+  "mobile.chat.composer.suggestionCount": { one: "{count} öneri", other: "{count} öneri" },
   "mobile.chat.composer.suggestionUse": "Kullanmak için boşluk",
   "mobile.chat.composer.suggestionHint": "Önerilen mesaj: {text}. Kullanmak için bir boşluk yazın.",
   "mobile.chat.voice.listening": "Dinleniyor…",
@@ -285,8 +286,8 @@ export const messages = {
     "Bu sunucu GPT Live Voice'u desteklemiyor. Onu çalıştıran bilgisayarda OpenBot'u güncelleyin.",
   "mobile.chat.liveVoice.gptFailed": "GPT Live Voice başlatılamadı. Yeniden denemek için mikrofonun sesini açın.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice durdu. Yeniden başlatmak için mikrofonun sesini açın.",
-  "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice başlatılamadı",
   "mobile.chat.liveVoice.wordsKept": "Ajan son sözlerinizi almadı. Sözleriniz ajanın sohbetindeki mesaj kutusunda.",
+  "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice başlatılamadı",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice durdu",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Ayarlar'da OpenBot'un mikrofonu kullanmasına izin verin. Sonra yeniden denemek için mikrofonun sesini açın.",

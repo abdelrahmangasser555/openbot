@@ -4374,7 +4374,7 @@ export class ProviderRuntime implements ProviderPort {
           version: this.#cli.get(provider)?.version ?? null,
           message: null,
           email: this.#accounts.get(provider)?.email ?? null,
-          checkError: `Could not verify ${label}. Keeping the existing connection.`,
+          checkError: sourceText("error.provider.accountCheckFailed", { provider: label }),
         }),
       });
     }

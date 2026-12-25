@@ -474,7 +474,7 @@ const PROVIDERS_THAT_FRAME_STEERS: ReadonlySet<AgentProvider> = new Set(["claude
 
 export function steerNoteFor(provider: AgentProvider, sender: QueueDelivery["sender"], text: string): string | null {
   if (PROVIDERS_THAT_FRAME_STEERS.has(provider)) return null;
-  if (sender.kind === "user") return text.startsWith("/") ? null : steerNote("user");
+  if (sender.kind === "user") return isSlashCommand(text) ? null : steerNote("user");
   return sender.kind === "agent" ? steerNote("teammate") : null;
 }
 

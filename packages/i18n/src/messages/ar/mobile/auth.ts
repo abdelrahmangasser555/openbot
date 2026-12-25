@@ -21,6 +21,7 @@ export const messages = {
   "mobile.auth.camera.pairingReason":
     "يستخدم OpenBot الكاميرا فقط لمسح رمز QR لمرة واحدة الظاهر في تطبيق الحاسوب المكتبي.",
   "mobile.auth.camera.invitationReason": "يستخدم OpenBot الكاميرا فقط لمسح رمز QR للدعوة.",
+  "mobile.auth.camera.qrCodeReason": "يستخدم OpenBot الكاميرا فقط لمسح رمز QR.",
   "mobile.auth.signIn.title": "وكلاؤك، في أي مكان.",
   "mobile.auth.signIn.subtitle": "اتصل بـ OpenBot على حاسوبك.",
   "mobile.auth.signIn.helpTitle": "أين رمز QR؟",

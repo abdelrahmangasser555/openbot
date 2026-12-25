@@ -253,6 +253,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Antwort abbrechen",
   "mobile.chat.composer.messageAgent": "Nachricht an {name}",
   "mobile.chat.composer.pasteFailed": "Eingefügter Text konnte nicht angehängt werden",
+  "mobile.chat.composer.suggestionCount": { one: "{count} Vorschlag", other: "{count} Vorschläge" },
   "mobile.chat.composer.suggestionUse": "Leertaste zum Übernehmen",
   "mobile.chat.composer.suggestionHint":
     "Vorgeschlagene Nachricht: {text}. Gib ein Leerzeichen ein, um sie zu übernehmen.",

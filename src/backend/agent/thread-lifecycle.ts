@@ -741,7 +741,7 @@ export class ThreadLifecycle {
           const replacement = yield* this.startProviderThread(currentAgent, client, publicThreadId, reason);
           yield* this.#releaseProviderSession(session.externalSessionId, client);
           yield* threadStep(() => {
-            this.retireProviderSession(currentAgent, session.externalSessionId);
+            this.#forgetSession(session.externalSessionId);
             this.#hooks.logRecovery(currentAgent.id, client.provider, "replaced");
           });
           return replacement;
@@ -2184,6 +2184,10 @@ export class ThreadLifecycle {
     const session = this.#store.database.activeProviderSession(publicThreadId, agent.provider);
     if (session?.externalSessionId !== externalThreadId) return;
     this.#store.database.deactivateProviderSessions(publicThreadId);
+    this.#forgetSession(externalThreadId);
+  }
+
+  #forgetSession(externalThreadId: string): void {
     this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);

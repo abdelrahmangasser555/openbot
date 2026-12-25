@@ -5,3 +5,152 @@
 - A saved provider key or chat app key that the computer cannot decrypt no longer makes the other saved keys unavailable, and a new save no longer removes it.
 - When the disk refuses to read the saved keys at the start, a new save no longer replaces the file with only the new key.
 - A sensitive environment variable of a provider needs a value again after you rename it. Before, the save deleted the saved value and showed the variable as saved.
+- Now the tab that you are on stays open when a removed thread comes back. Before, OpenBot could go back to the tab that was open before the removal.
+- Now "Mark all as read" also clears threads that are open at an older message. Before, those threads stayed unread.
+- Now a chat in the agent dock says when its messages could not load, and you can try again. Before, it looked like an empty chat.
+- Now the GitHub app tries again when its first status read fails. Before, it showed as unsupported until you opened the marketplace again.
+- Now the 1Password connection continues to update after one failed status read. Before, it could stay on "connecting".
+- Now Computer Use shows the "could not open settings" message only when the settings did not open. Before, other errors also showed it.
+- Now the WhatsApp settings show only the numbers of the server that you are on. Before, the numbers of the previous server could stay after you changed servers.
+- Now the memory list, the memory count and the skill count in the agent settings are always those of the open agent. Before, they could briefly be those of the previous agent.
+- Now the run list of a routine shows only the runs of that routine. Before, a slow reply could show the runs of another routine.
+- Now side threads and side questions use your send shortcut setting. Before, they always used the default shortcut.
+- Now the date and the compacted chat marker also show above memory and thinking rows. Before, they were missing there.
+- Now changes that you make to a webhook card while it saves stay in the card. Before, they were lost when the save ended.
+- Now a chat loads its latest messages again when a jump to an older message fails. Before, the chat could stay in the loading state.
+- Now the search in a chat on a joined server shows "Failed" when the search fails, and Enter tries again. Before, it showed 0/0, as if there were no results.
+- Now server storage shows a neutral agent name while the agent list is not available, and Rescan loads the list again. Before, storage of existing agents could look like storage of deleted agents.
+- Now a company sign-in test result shows only for the settings and the server that you tested. Before, a late result could show after you changed the settings or the server.
+- Now a change of the server look, name or logo stays with the server where you made it. Before, a quick change to another server could apply it to the wrong server or show an old logo error.
+- Now an invite or a license step stays with the server where you started it. Before, it could show in the settings of another server after a quick change.
+- Now the remote chat content setting shows the value of the open server. Before, a slow answer from an earlier server could replace it.
+- Now the Personality page of a server stays open and keeps your text when the connection stops for a short time, and saves the text after the reconnect. Before, the page closed and the text was lost.
+- Now the Marketplace shows an agent as added only on the server where you added it. Before, it also showed as added on your other servers.
+- Now the error in the model list of a provider goes away when the list loads again, and an error from a failed change stays visible. Before, an old load error stayed on the screen.
+- Now the text of a task that does not start always returns to the composer. Before, it was lost if you had started to type the next task.
+- Now a new agent in the web app keeps the color that you choose for it. Before, the color was lost.
+- Now you can try again when the web app cannot create your first agent. Before, the form stopped and you had to reload the page.
+- Now invite, agent, plugin, Marketplace, email and pricing links still open after you sign in to the web app with your company account. Before, the sign-in lost them.
+- Now the web app shows a clear message when the account service sends an answer that it cannot read. Before, it showed a technical error.
+- Now the web app uses your notification rules for all events that arrive while the rules load. Before, some notifications could ignore the rules.
+- Now the steps that you remove from a workflow builder message stay removed when the message cannot be sent yet. Before, they came back.
+- Now the clear and delete questions for a browser profile open without an old error. Before, they showed the error of the last try.
+- Now a local address such as localhost:3000 opens with http in the browser. Before, it opened with https and failed.
+- Now the usage limit card shows the option to remember a backup model only to people who can save it. Before, it showed the option to everyone.
+- Now you see a message when a permission or browser profile change fails after you leave the agent settings. Before, the failure was silent.
+- Now the memory settings remove the read error when the next read works. Before, the error stayed.
+- Now a message tells you when code could not be copied. Before, nothing happened.
+- Now your answer on the credits card goes to the agent at the click. Before, it was lost if you left the chat in the next moment.
+- Now copy in a spreadsheet preview takes the full selection. Before, it took only the cells on the screen.
+- Now the path on a setting link card has its dimmer color. Before, it had the same color as the text around it.
+- Now you can open an agent from its name or mention in a thread. Before, the click did nothing.
+- Now the covered voice recording bar does not move when reduced motion is on. Before, it still moved.
+- Now Enter during Japanese, Chinese or Korean input does not close the folder name field. Before, it saved the name too early.
+- Now a file from a chat shows each agent folder list that accepts it while you drag it. Before, the valid places looked disabled.
+- Now sidebar items stay in the correct place when you drag them after a scroll. Before, they could move by the scroll distance two times.
+- Now screen readers read the state and the unread count of the chats in the sidebar. Before, they read only the name and the last message.
+- Now an agent tells you when it made a picture or video with credits but could not save the file. Before, the tool call failed with no clear reason.
+- Now OpenBot finds a Windows file that an agent names with a file:/// link in its answer. Before, it did not find the file.
+- Now the result of a picture or video still says that it used free credits after you change its settings in the approval. Before, that note was lost.
+- Now the message that OpenBot could not verify a provider account shows in your language. Before, it was always in English.
+- Now a message that starts with a file path, sent while an agent works, reaches the agent as a message from you during its work. Before, OpenBot treated it as a slash command.
+- Now the step text names the real command after timeout, nice, sudo or env with options. Before, it could show a number or an option as the command.
+- Now a thread that waits for your answer stays open when an agent starts a new thread at the thread limit. Before, OpenBot could archive it.
+- Now a computer that hosts OpenBot for more than one user checks for updates again one hour after an update stopped early. Before, it made no more checks until a restart.
+- Now the preview of an invitation works after the server changed its key with a signed handover. Before, the preview showed an identity error, although the invitation was correct.
+- Now an export warns about left-out channel threads only for channels that it contains. Before, it also warned about channels that were not in the export.
+- Now a login that you deleted in 1Password does not hide the other logins of a website. Before, one deleted login made the full list fail.
+- Now an incorrect answer from a server about agent exclusions gives an error that names exclusions. Before, the error named agent folders.
+- Now scripts in the skills of an agent stay executable after an export and import. Before, the import removed the permission to run them.
+- Now the summary of the trace file includes the times when the app did not respond. Before, it left them out.
+- Now a server shows an error when it loses its connection service during a move and cannot connect again. Before, it could show that it was online.
+- Now a video with no known length and no sound that OpenBot can decode shows no length to the agent. Before, the length was 0 seconds.
+- Now dictation joins Lao, Khmer and Burmese text, and Chinese and Japanese text next to full-width punctuation, without an extra space. Before, some voice models added a space between the parts.
+- Now a Greek VAT ID that you type with GR is accepted as the EL number. Before, OpenBot put EL in front of GR and the VAT ID was not valid.
+- Now the parent of a folder directly on a Windows drive is the drive root, such as C:\. Before, it was C: with no backslash.
+- Now the spreadsheet preview shows the correct second in times. Before, some times were one second early, such as 12:29:59 for 12:30:00.
+- Now the spreadsheet preview shows Japanese text without its reading aid. Before, the reading was added to the end of the text.
+- Now the spreadsheet preview shows the cells of files that do not store cell addresses. Before, these cells were missing.
+- Now Danish text with the letter å is recognized as Danish when OpenBot reads it aloud. Before, it could be read as Swedish.
+- Now a chat on a joined server shows the payment card of a crypto wallet payment. Before, the desktop app left the payment out.
+- Now a picture or video job that meets a busy model can be sent again and starts. Before, the job was closed as refused.
+- Now a message from a chat app that arrives at the moment of a connection service restart is kept. Before, it could be lost.
+- Now the relay for calls and remote connections lets open connections finish before it restarts. Before, a restart cut them at once.
+- Now a limit that is not about sign-in says that there are too many requests. Before, it spoke about sign-in attempts.
+- Now the address of a published site does not repeat a word of its title. Before, "Company website" could get the word "website" two times.
+- Now the invite list shows the full first character of a last name. Before, an emoji or a rare letter showed as a broken character.
+- Now the Paperclip and Viktor compare pages list WhatsApp as a chat app of OpenBot. Before, it was missing.
+- Now the Chrome extension puts your text and pictures back in the message box when a message cannot be sent. Before, they were lost.
+- Now you can scroll up in the Chrome extension while an agent writes its answer. Before, each new piece of text moved you back to the end.
+- Now the Chrome extension keeps unsent text with its own chat. Before, the text stayed in the message box when you changed to another thread or agent, and Enter sent it there.
+- Now an agent can use Cmd+A, Cmd+C, Cmd+X, Cmd+V and Cmd+Z in a Chrome tab that you share on a Mac. Before, these keys did nothing, but the agent was told that they worked.
+- Now the X outbox in the Chrome extension shows "sent" only for replies that X confirmed. Before, it could also show it for a reply that was dropped after its time limit.
+- Now the Chrome extension shows an unread badge for replies that arrive after you go back to the agent list. Before, new replies in the last open chat or channel were marked as read.
+- Now a loading error in a Chrome extension chat goes away when the messages load again. Before, it stayed until you dismissed it.
+- Now the Chrome extension shows an error and a Retry button when the agents cannot load. Before, the list was empty with no message.
+- Now sharing a Chrome tab can start after a server update while the extension panel is closed. Before, you had to open the panel first.
+- Now the Chrome extension sends your analytics choice again later when the account service cannot be reached. Before, the choice did not reach your account.
+- Now the widgets of an agent are removed each time you delete the agent, also on a joined server. Before, some ways to delete an agent left its widgets.
+- Now a copy of an agent keeps the fast mode, the quick acknowledgement setting and the provider account of the original. Before, the copy went back to the defaults.
+- Now agents read special characters in Outlook and Gmail messages correctly, such as curly quotes, dashes and the euro sign. Before, they got HTML codes such as &rsquo;.
+- Now OpenCode agents get the OpenCode image and video tools only when a provider key can pay for them, also with new OpenCode versions. Before, agents could get tools that then failed.
+- Now a workflow step tells you when its image or video is too large to save. Before, it said that the model could not make the file.
+- Now an agent finds text on a page also when the text it looks for has line breaks or extra spaces. Before, the search did not find it.
+- Now the selection of page elements for notes stops when you must enter a password or other secret on the page. Before, the selection could take your clicks and keys.
+- Now the browser tells you when a tab has the maximum of 20 notes. Before, it dropped note 21 without a message.
+- Now a channel task that pauses at the assignment limit no longer shows an old retry. Before, the retry stayed on the paused task.
+- Now a rotated phone photo that an agent sends to WhatsApp has the correct width and height. Before, the two values were swapped.
+- Now openbot-cli accepts --pause and --paused for routine create and routine update. Before, the wrong one of the two was ignored and the routine stayed active.
+- Now an agent does not see a changed plan payment name in the CRM activity while plans are private. Before, the activity showed the old and new names.
+- Now message search finds words with letters such as Ł, Ż or É in capital and small form. Before, a capital letter outside English was not found.
+- Now the CRM makes the payment for each period of a plan after you split a payment or move its due date. Before, it could leave out one or more months.
+- Now a long code block that an agent sends to Discord, Slack, Telegram or WhatsApp arrives with no empty code blocks. Before, a long line or a block at the message limit could add an empty one.
+- Now an agent reads the earlier messages of a Slack or Discord thread again at the next mention if the first read failed. Before, it left them out.
+- Now a WhatsApp pairing request stays in the list if OpenBot cannot save your approval, so you can approve it again. Before, the request was lost.
+- Now an agent knows when Slack gave only the first part of a long thread. Before, it could use old messages as the latest ones.
+- Now a WhatsApp message to an agent keeps its line breaks and lists. Before, blank lines and indentation became one space.
+- Now the search in a workflow queue finds words with letters such as Ł, Ż or É in capital and small form. Before, a capital letter outside English was not found.
+- Now two quick changes of agent access or private fields in the CRM are both saved. Before, the second change could undo the first.
+- Now the CRM shows late payments and day counts correctly after midnight while the page stays open. Before, they stayed one day old until the next data change.
+- Now the resize corner of a dashboard card follows the pointer in Arabic and Hebrew. Before, the card changed its width in the wrong direction.
+- Now the dashboard page composer does not say that the page did not change after the agent changed it. Before, this message appeared three minutes after the request.
+- Now Save in the email Aliases dialog also saves an address that you typed but did not add. Before, the address was lost with no message.
+- Now an email draft keeps the template text when you pick a template and close the email. Before, the saved draft could have the subject but no text.
+- Now a picture that uploads for an email template or signature stays with that template or signature. Before, it could go to a different one that you opened during the upload.
+- Now text that you type while an email template or signature saves is kept. Before, it disappeared when the save completed.
+- Now a message tells you when a picture for an email template or signature cannot be used. Before, nothing occurred.
+- Now you cannot move an email to a parent folder that cannot hold mail. Before, the email left the list and came back with an error.
+- Now plain text emails do not show Outlook code such as <!--[if mso]>. Before, the code appeared as text.
+- Now you can save a picture for a profile, agent, channel or server in the web client in Safari. Before, the upload was refused as an invalid image.
+- Now an animated WebP picture becomes a still picture in a browser that cannot read animations. Before, the upload failed.
+- Now Enter confirms a Japanese, Chinese or Korean word while you rename a provider account. Before, it saved the name and closed the field too early.
+- Now the message for an email address that is not valid stays for about 3 seconds on the web sign-in form. Before, it disappeared almost at once.
+- Now the selected provider has its own background during setup. Before, only the radio dot showed the selection.
+- Now Billing shows an error and a Retry button when the license cannot load. Before, the license section was missing with no message.
+- Now the storage size options show a focus ring when you use the keyboard. Before, no ring showed.
+- Now the error of a failed custom server order is red. Before, it had the normal text color.
+- Now an error shows when a provider download cannot be deleted because the size check fails, and you can try again. Before, no error showed and the delete row could disappear.
+- Now you can scroll the last rows of Server settings out from under an error alert in a narrow window. Before, the alert covered them.
+- Now the follow buttons in the social message do not move when Reduce motion is on. Before, they still faded in and moved up.
+- Now Copy agents shows which server's agents could not be read. Before, the list of that server continued to show a loading text.
+- Now the payment page of a custom server shows an error and a Try again button when your billing details do not load. Before, it showed an empty form, and a subscription from that form could delete your saved VAT ID.
+- Now a failed checkout shows its error only on the server that you tried to pay for. Before, the payment page of another unpaid server showed the same error.
+- Now agent names have more space on the Roles page in a narrow window. Before, the access level menu kept its full width.
+- Now the edit dialog of a login tells you when a two-step code could not be copied. Before, it showed no message.
+- Now the crypto wallet counts only agents that exist. Before, it could show "2 of 1 agents" after you deleted an agent.
+- Now an audio file in a workflow shows its size only when the size is known. Before, it could show 0 B.
+- Now files that you drop on a workflow file card stay out of other workflows. Before, some of them were added to another workflow if you opened it during the upload.
+- Now Show more in the Waiting list of workflow runs works after you clear a search. Before, it could stay disabled.
+- Now the Waiting list of workflow runs shows only the results of your current search. Before, results of the previous search could be added to it.
+- Now a step that you add on the line to the First frame or Last frame of a video step keeps that input. Before, the video was made without that frame.
+- Now the workflow toolbar stays clear of the open runs drawer in Arabic and Hebrew. Before, the drawer covered the first tools.
+- Now a one-time routine that you change on a server from a different time zone runs at the time that you enter. Before, the server kept the old time zone of the routine. The server must also be on the new version.
+- Now charts show numbers and dates in the language of the app. Before, they could use a different language.
+- Now a flow chart whose flows go in a circle is not drawn as a chart. Before, it could break the chart view.
+- Now timeline charts show the correct dates across a clock change. Before, a date could be one day off.
+- Now the web app shows a clear message when it cannot reach the account service. Before, it used a message that did not exist.
+- Now import, transfer and routine interval messages use the correct singular and plural forms. Before, they could say "1 minutes".
+- Now the plan limits keep all their usage windows after a live update. Before, some windows disappeared until the next full refresh.
+- Now errors in the step or range of a cron schedule are in your language. Before, they were in English.
+- Now the share picture of a Marketplace skill or agent shows a long description without spaces, such as Chinese or Japanese text. Before, it showed only "…".
+- Now a long name without spaces stays inside the share picture of a Marketplace skill or agent: it gets smaller, or ends with "…". Before, the picture cut off the end of the name.

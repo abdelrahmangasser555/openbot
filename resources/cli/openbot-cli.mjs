@@ -445,7 +445,8 @@ async function routineCommand(rest, flags) {
   if (action !== "create" && action !== "update") throw new CliError(USAGE, EXIT.usage);
   if (action === "create" && (instruction === undefined || scheduleText === undefined))
     throw new CliError(USAGE, EXIT.usage);
-  if (flags.has("--pause") && flags.has("--resume")) throw new CliError(USAGE, EXIT.usage);
+  const paused = flags.has("--pause") || flags.has("--paused");
+  if (paused && flags.has("--resume")) throw new CliError(USAGE, EXIT.usage);
   /** @type {Record<string, unknown>} */
   const body = {
     ...(instruction === undefined ? {} : { instruction: await textOrStdin(instruction) }),
@@ -456,7 +457,7 @@ async function routineCommand(rest, flags) {
     const timezone = flagText(flags, "--timezone");
     Object.assign(body, {
       name: second,
-      active: !flags.has("--paused"),
+      active: !paused,
       ...(timezone === undefined ? {} : { timezone }),
     });
     path = "routines";
@@ -464,7 +465,7 @@ async function routineCommand(rest, flags) {
     const name = flagText(flags, "--name");
     Object.assign(body, {
       ...(name === undefined ? {} : { name }),
-      ...(flags.has("--pause") ? { active: false } : flags.has("--resume") ? { active: true } : {}),
+      ...(paused ? { active: false } : flags.has("--resume") ? { active: true } : {}),
     });
     if (Object.keys(body).length === 0) throw new CliError(USAGE, EXIT.usage);
     path = `routines/${encodeURIComponent(second)}`;

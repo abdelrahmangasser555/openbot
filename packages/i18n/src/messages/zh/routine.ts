@@ -26,9 +26,15 @@ export const messages = {
   "routine.summary.weeklySentence": "{weekday} {time}",
   "routine.summary.monthly": "每个月的 {day} 日 {time}",
   "routine.summary.monthlySentence": "在每月 {day} 日的 {time}",
-  "routine.summary.intervalMinutes": "间隔 {amount} 分钟",
-  "routine.summary.intervalHours": "间隔 {amount} 小时",
-  "routine.summary.intervalDays": "间隔 {amount} 天",
+  "routine.summary.intervalMinutes": {
+    other: "间隔 {count} 分钟",
+  },
+  "routine.summary.intervalHours": {
+    other: "间隔 {count} 小时",
+  },
+  "routine.summary.intervalDays": {
+    other: "间隔 {count} 天",
+  },
   "routine.summary.advanced": "高级设置的计划",
   "routine.summary.cron": "Cron {expression}",
   "routine.draftSummary.once": "{date} {time}，仅一次",

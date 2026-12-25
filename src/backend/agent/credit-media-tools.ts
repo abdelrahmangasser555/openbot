@@ -831,7 +831,8 @@ export class CreditMediaTools {
           run.facts.outcome = "short";
           return failure(chosenFunded);
         }
-        planned = chosen;
+        planned =
+          free && chosen.model.id === first.model.id ? { ...chosen, freeNote: freeNoteText(asked, chosen) } : chosen;
       }
     }
     return yield* this.#delivered(paying, call, run, { jobId: randomUUID(), planned, roles, files, key });

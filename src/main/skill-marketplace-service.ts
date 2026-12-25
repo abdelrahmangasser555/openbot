@@ -1053,18 +1053,30 @@ export class SkillMarketplaceService {
     agentId: string;
     entry: CatalogSkillEntry;
     files: Record<string, Uint8Array>;
+    executable: ReadonlySet<string>;
   }): Effect.Effect<void, SkillMarketplaceFailure> {
-    return this.serialize(input.agentId, this.restoreCatalogSkillEffect(input.agentId, input.entry, input.files));
+    return this.serialize(input.agentId, this.restoreCatalogSkillEffect(input));
   }
 
-  private restoreCatalogSkillEffect(
-    agentId: string,
-    entry: CatalogSkillEntry,
-    files: Record<string, Uint8Array>,
-  ): Effect.Effect<void, SkillMarketplaceFailure> {
+  private restoreCatalogSkillEffect({
+    agentId,
+    entry,
+    files,
+    executable,
+  }: {
+    agentId: string;
+    entry: CatalogSkillEntry;
+    files: Record<string, Uint8Array>;
+    executable: ReadonlySet<string>;
+  }): Effect.Effect<void, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<void, SkillMarketplaceFailure> {
       const { workspacePath } = yield* skillSync(() => this.requireAgent(agentId));
       const folders = skillFolders(entry.slug, files, entry.folders ?? []);
+      const executableFolders = skillFolders(
+        entry.slug,
+        Object.fromEntries([...executable].map((name) => [name, true])),
+        entry.folders ?? [],
+      );
       for (const folder of entryFolders(entry)) yield* assertSkillPaths(workspacePath, folder);
       const lock = yield* readLock(workspacePath);
       const owned = lockedSlugs(lock);
@@ -1079,7 +1091,7 @@ export class SkillMarketplaceService {
           targetDirectories(workspacePath, folder).map((target) => ({
             target,
             files: folderFiles,
-            executable: new Set<string>(),
+            executable: new Set(Object.keys(executableFolders.get(folder) ?? {})),
           })),
         ),
       );

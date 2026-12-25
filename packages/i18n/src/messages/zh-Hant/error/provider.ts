@@ -15,6 +15,7 @@ export const messages = {
   "error.provider.acpSignInLost": "{provider} 的登入已失效，OpenBot 已結束其程序。請重新發送訊息。",
   "error.provider.acpRefusedUntilRestart": "{provider} 拒絕了一條訊息，OpenBot 已結束其程序。請重新發送訊息。",
   "error.provider.acpServerLost": "{provider} 的連線已斷開。請重新發送訊息。",
+  "error.provider.accountCheckFailed": "無法驗證 {provider}。將保留現有連線。",
   "error.provider.acpServerLostEnded": "{provider} 的連線已斷開，OpenBot 已結束其程序。",
   "error.provider.acpModelLimited": "{provider} 目前無法執行此模型。請稍後再試，或選擇其他模型。",
   "error.provider.acpProviderFailed": "{provider} 自身出現錯誤，回覆已停止。請重新發送訊息，或選擇其他模型。",

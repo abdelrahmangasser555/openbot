@@ -26,9 +26,15 @@ export const messages = {
   "routine.summary.weeklySentence": "Еженедельно: {weekday}, {time}",
   "routine.summary.monthly": "{day}-го числа ежемесячно в {time}",
   "routine.summary.monthlySentence": "{day}-го числа ежемесячно, в {time}",
-  "routine.summary.intervalMinutes": "Раз в {amount} мин",
-  "routine.summary.intervalHours": "Раз в {amount} ч",
-  "routine.summary.intervalDays": "Раз в {amount} дн.",
+  "routine.summary.intervalMinutes": {
+    other: "Раз в {count} мин",
+  },
+  "routine.summary.intervalHours": {
+    other: "Раз в {count} ч",
+  },
+  "routine.summary.intervalDays": {
+    other: "Раз в {count} дн.",
+  },
   "routine.summary.advanced": "Сложное расписание",
   "routine.summary.cron": "Cron {expression}",
   "routine.draftSummary.once": "Один раз {date} в {time}",

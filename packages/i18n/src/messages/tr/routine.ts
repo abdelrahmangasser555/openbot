@@ -26,9 +26,18 @@ export const messages = {
   "routine.summary.weeklySentence": "Her {weekday} {time}",
   "routine.summary.monthly": "her ayın {day}. günü {time}",
   "routine.summary.monthlySentence": "Her ayın {day}. günü {time}",
-  "routine.summary.intervalMinutes": "{amount} dakikada bir",
-  "routine.summary.intervalHours": "{amount} saatte bir",
-  "routine.summary.intervalDays": "{amount} günde bir",
+  "routine.summary.intervalMinutes": {
+    one: "Dakikada bir",
+    other: "{count} dakikada bir",
+  },
+  "routine.summary.intervalHours": {
+    one: "Saat başı",
+    other: "{count} saatte bir",
+  },
+  "routine.summary.intervalDays": {
+    one: "Günde bir",
+    other: "{count} günde bir",
+  },
   "routine.summary.advanced": "Ayrıntılı zamanlama",
   "routine.summary.cron": "Cron {expression}",
   "routine.draftSummary.once": "{date} tarihinde {time}, bir kez",

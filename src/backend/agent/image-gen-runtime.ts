@@ -1,3 +1,4 @@
+import type { ImageSize } from "@openbot/contracts/image-size";
 import {
   type AttachmentSummary,
   type ImageGenerationInfo,
@@ -9,7 +10,7 @@ import { isNumber, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
 import { newAssistantMessage } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
-import { type ImageSize, imageSize, imageSizeOfBytes } from "../image-size";
+import { imageSize, imageSizeOfBytes } from "../image-size";
 import type { MailboxStore } from "../mailbox-store";
 import { getString, type ThreadItem } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";

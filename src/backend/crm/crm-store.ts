@@ -1280,12 +1280,7 @@ export class CrmWrite {
     if (plan.every === "once") return;
     if (this.#count("SELECT count(*) AS count FROM crm_payments WHERE plan_id = ? AND paid_at IS NULL", planId) > 0)
       return;
-    const last = optionalStringColumn(
-      databaseRow(this.#db.prepare("SELECT max(due_on) AS due_on FROM crm_payments WHERE plan_id = ?").get(planId)) ?? {
-        due_on: null,
-      },
-      "due_on",
-    );
+    const last = this.#lastPlanPeriod(planId, plan.customerId);
     const months = PERIOD_MONTHS[plan.every];
     let dueOn: string | null = null;
     for (let step = 1; ; step += 1) {
@@ -1312,6 +1307,42 @@ export class CrmWrite {
       paidAt: null,
       plan: plan.name,
     });
+  }
+
+  #lastPlanPeriod(planId: string, customerId: string): string | null {
+    const periods = this.#paymentPeriods(customerId);
+    let last: string | null = null;
+    for (const row of databaseRows(
+      this.#db.prepare("SELECT number, due_on, source_ref FROM crm_payments WHERE plan_id = ?").all(planId),
+    )) {
+      const dueOn = requiredStringColumn(row, "due_on");
+      const period = row.source_ref === null ? (periods.get(Number(row.number)) ?? dueOn) : dueOn;
+      if (last === null || period > last) last = period;
+    }
+    return last;
+  }
+
+  #paymentPeriods(customerId: string): Map<number, string> {
+    const periods = new Map<number, string>();
+    const rows = databaseRows(
+      this.#db
+        .prepare(
+          `SELECT * FROM crm_activity WHERE customer_id = ? AND kind IN ('plan-created', 'payment-created', 'payment-split')
+           ORDER BY created_at, rowid`,
+        )
+        .all(customerId),
+    );
+    for (const { kind, details } of rows.map(decodeCrmActivity)) {
+      const number = kind === "plan-created" ? details.payment : details.number;
+      if (!isNumber(number)) continue;
+      const period =
+        kind === "payment-split" ? periods.get(number) : kind === "plan-created" ? details.startsOn : details.dueOn;
+      if (!isString(period)) continue;
+      periods.set(number, period);
+      if (kind !== "payment-split" || !isString(details.numbers)) continue;
+      for (const part of details.numbers.split(", ")) periods.set(Number(part), period);
+    }
+    return periods;
   }
 
   #split(paymentId: string, parts: readonly { amountMinor: number; dueOn: string }[]): void {

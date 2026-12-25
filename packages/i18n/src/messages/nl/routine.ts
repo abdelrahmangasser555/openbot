@@ -26,9 +26,18 @@ export const messages = {
   "routine.summary.weeklySentence": "Op {weekday} om {time}",
   "routine.summary.monthly": "dag {day} van elke maand om {time}",
   "routine.summary.monthlySentence": "Op dag {day} van elke maand om {time}",
-  "routine.summary.intervalMinutes": "Elke {amount} minuten",
-  "routine.summary.intervalHours": "Elke {amount} uur",
-  "routine.summary.intervalDays": "Elke {amount} dagen",
+  "routine.summary.intervalMinutes": {
+    one: "Elke minuut",
+    other: "Elke {count} minuten",
+  },
+  "routine.summary.intervalHours": {
+    one: "Elk uur",
+    other: "Elke {count} uur",
+  },
+  "routine.summary.intervalDays": {
+    one: "Elke dag",
+    other: "Elke {count} dagen",
+  },
   "routine.summary.advanced": "Geavanceerd schema",
   "routine.summary.cron": "Cron {expression}",
   "routine.draftSummary.once": "Eenmalig op {date} om {time}",

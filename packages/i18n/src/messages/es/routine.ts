@@ -26,9 +26,18 @@ export const messages = {
   "routine.summary.weeklySentence": "El {weekday} a las {time}",
   "routine.summary.monthly": "el día {day} de cada mes a las {time}",
   "routine.summary.monthlySentence": "El día {day} de cada mes a las {time}",
-  "routine.summary.intervalMinutes": "Cada {amount} minutos",
-  "routine.summary.intervalHours": "Cada {amount} horas",
-  "routine.summary.intervalDays": "Cada {amount} días",
+  "routine.summary.intervalMinutes": {
+    one: "Cada minuto",
+    other: "Cada {count} minutos",
+  },
+  "routine.summary.intervalHours": {
+    one: "Cada hora",
+    other: "Cada {count} horas",
+  },
+  "routine.summary.intervalDays": {
+    one: "Cada día",
+    other: "Cada {count} días",
+  },
   "routine.summary.advanced": "Programación avanzada",
   "routine.summary.cron": "Cron {expression}",
   "routine.draftSummary.once": "Una vez el {date} a las {time}",

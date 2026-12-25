@@ -41,6 +41,7 @@ const CLI_TIMEOUT_MS = 2 * 60_000;
 const SETUP_CHECK_TIMEOUT_MS = 15_000;
 const ONEPASSWORD_DOWNLOAD_URL = "https://1password.com/downloads/";
 const APP_UNREACHABLE = /cannot connect to 1Password app/i;
+const ITEM_GONE = /(item|vault) couldn't be found|resource not found|item is not in an active state/i;
 const APP_UNREACHABLE_RETRIES = 3;
 const APP_UNREACHABLE_FIRST_WAIT = "250 millis";
 const INDEX_MAX_AGE_MS = 5 * 60_000;
@@ -116,6 +117,10 @@ function vaultWebsites(websites: ReadonlyArray<{ url: string; autofillBehavior: 
 
 function savedFor(websites: ReadonlyArray<{ url: string; autofillBehavior: string }>, origin: string): boolean {
   return vaultWebsites(websites).some((site) => websiteMatchesOrigin(site, origin));
+}
+
+function isItemGone({ cause }: OnePasswordOperationError): boolean {
+  return ITEM_GONE.test(cause instanceof Error ? cause.message : String(cause));
 }
 
 function addressesIn(value: string): URL[] {
@@ -548,12 +553,24 @@ export class OnePasswordConnectorService implements PasswordVault {
     const items = yield* Effect.forEach(
       matches.slice(0, MAX_LISTED_LOGINS),
       (login) =>
-        onePasswordCall(() => client.items.get(login.vaultId, login.id)).pipe(Effect.map((item) => ({ login, item }))),
+        onePasswordCall(() => client.items.get(login.vaultId, login.id)).pipe(
+          Effect.catchIf(isItemGone, () => Effect.succeed(null)),
+          Effect.map((item) => ({ login, item })),
+        ),
       { concurrency: "unbounded" },
     );
     if (generation !== this.#generation) return null;
-    if (items.length > 0) this.#readWorked(generation);
-    return items
+    const found = items.flatMap(({ login, item }) => (item ? [{ login, item }] : []));
+    if (found.length > 0) this.#readWorked(generation);
+    if (found.length < items.length && this.#index === index) {
+      const gone = new Set(items.flatMap(({ login, item }) => (item ? [] : [login])));
+      this.#index = {
+        ...index,
+        readAt: Number.NEGATIVE_INFINITY,
+        logins: index.logins.filter((login) => !gone.has(login)),
+      };
+    }
+    return found
       .filter(({ item }) => savedFor(item.websites, origin))
       .map(({ login, item }) => ({
         id: login.id,

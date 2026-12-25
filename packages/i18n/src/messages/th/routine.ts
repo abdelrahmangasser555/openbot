@@ -26,9 +26,15 @@ export const messages = {
   "routine.summary.weeklySentence": "ทุก{weekday} เวลา {time}",
   "routine.summary.monthly": "วันที่ {day} ของทุกเดือน เวลา {time}",
   "routine.summary.monthlySentence": "ในวันที่ {day} ของทุกเดือน เวลา {time}",
-  "routine.summary.intervalMinutes": "ทุก {amount} นาที",
-  "routine.summary.intervalHours": "ทุก {amount} ชั่วโมง",
-  "routine.summary.intervalDays": "ทุก {amount} วัน",
+  "routine.summary.intervalMinutes": {
+    other: "ทุก {count} นาที",
+  },
+  "routine.summary.intervalHours": {
+    other: "ทุก {count} ชั่วโมง",
+  },
+  "routine.summary.intervalDays": {
+    other: "ทุก {count} วัน",
+  },
   "routine.summary.advanced": "กำหนดการขั้นสูง",
   "routine.summary.cron": "Cron {expression}",
   "routine.draftSummary.once": "ครั้งเดียวในวันที่ {date} เวลา {time}",

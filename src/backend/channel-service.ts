@@ -4524,6 +4524,7 @@ export class ChannelService {
           {
             tasks: live.map((item) => ({
               ...item,
+              retry: undefined,
               state: "paused",
               revision: item.revision + 1,
               error: CHANNEL_ASSIGNMENT_LIMIT_ERROR,

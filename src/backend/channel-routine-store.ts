@@ -45,7 +45,7 @@ export class ChannelRoutineStore extends RoutineStore {
     return toChannelRoutine(this.createRoutine(channelId, fields, now));
   }
 
-  update(input: UpdateChannelRoutineInput, now = new Date()): ChannelRoutine {
+  update(input: UpdateChannelRoutineInput & { timezone?: string }, now = new Date()): ChannelRoutine {
     const { channelId, ...fields } = input;
     return toChannelRoutine(this.updateRoutine(channelId, fields, now));
   }

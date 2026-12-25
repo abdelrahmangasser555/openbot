@@ -21,6 +21,7 @@ export const messages = {
   "mobile.auth.scanner.cameraFailed": "無法啟動相機。請重試。",
   "mobile.auth.camera.pairingReason": "OpenBot 僅使用相機掃描桌面應用中顯示的一次性QR 碼。",
   "mobile.auth.camera.invitationReason": "OpenBot 僅使用相機掃描邀請QR 碼。",
+  "mobile.auth.camera.qrCodeReason": "OpenBot 僅使用相機掃描QR 碼。",
   "mobile.auth.signIn.title": "你的智慧體，隨時隨地。",
   "mobile.auth.signIn.subtitle": "連線到你電腦上的 OpenBot。",
   "mobile.auth.signIn.helpTitle": "QR 碼在什麼地方？",

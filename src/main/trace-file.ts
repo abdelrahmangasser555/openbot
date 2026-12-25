@@ -6,8 +6,10 @@ import { redactValue } from "@openbot/logging";
 import { Effect, Exit, Scope, Semaphore } from "effect";
 import { analyticsIO } from "./analytics-effects";
 
+const TRACE_KINDS = ["ipc", "turn", "crash", "connect", "exit", "stall"] as const;
+
 export interface TraceSpan {
-  kind: "ipc" | "turn" | "crash" | "connect" | "exit" | "stall";
+  kind: (typeof TRACE_KINDS)[number];
   name: string;
   durationMs: number;
   outcome: string;
@@ -159,6 +161,10 @@ const readOptional = Effect.fn("TraceFile.readOptional")((path: string) =>
   analyticsIO(() => readFile(path, "utf8")).pipe(Effect.catch(() => Effect.succeed(""))),
 );
 
+function isTraceKind(value: unknown): value is TraceSpan["kind"] {
+  return TRACE_KINDS.some((kind) => kind === value);
+}
+
 function parseLine(line: string): TraceSpan | null {
   if (!line) return null;
   let parsed = null;
@@ -169,7 +175,7 @@ function parseLine(line: string): TraceSpan | null {
   }
   if (!isDynamicRecord(parsed)) return null;
   const { kind, name, durationMs, outcome } = parsed;
-  if (kind !== "ipc" && kind !== "turn" && kind !== "crash" && kind !== "connect" && kind !== "exit") return null;
+  if (!isTraceKind(kind)) return null;
   if (typeof name !== "string" || typeof outcome !== "string" || typeof durationMs !== "number") return null;
   return { kind, name, durationMs, outcome };
 }

@@ -21,6 +21,7 @@ export const messages = {
   "mobile.auth.camera.pairingReason":
     "OpenBot kamerayı yalnızca masaüstü uygulamasında gösterilen tek kullanımlık QR kodu taramak için kullanır.",
   "mobile.auth.camera.invitationReason": "OpenBot kamerayı yalnızca davetin QR kodunu taramak için kullanır.",
+  "mobile.auth.camera.qrCodeReason": "OpenBot kamerayı yalnızca QR kodunu taramak için kullanır.",
   "mobile.auth.signIn.title": "Ajanlarınız her an yanınızda.",
   "mobile.auth.signIn.subtitle": "Bilgisayarınızdaki OpenBot ile bağlantı kurun.",
   "mobile.auth.signIn.helpTitle": "QR kod nerede?",

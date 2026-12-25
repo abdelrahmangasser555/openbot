@@ -17,6 +17,7 @@ export const messages = {
   "error.provider.acpRefusedUntilRestart":
     "{provider} a refusé un message, OpenBot a donc arrêté son processus. Renvoyez votre message.",
   "error.provider.acpServerLost": "{provider} a perdu sa connexion. Renvoyez votre message.",
+  "error.provider.accountCheckFailed": "Impossible de vérifier {provider}. La connexion existante est conservée.",
   "error.provider.acpServerLostEnded": "{provider} a perdu sa connexion, OpenBot a donc arrêté son processus.",
   "error.provider.acpModelLimited":
     "{provider} ne peut pas utiliser ce modèle pour le moment. Réessayez dans un instant ou choisissez un autre modèle.",

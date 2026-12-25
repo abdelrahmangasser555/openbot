@@ -314,6 +314,12 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Отмена ответа",
   "mobile.chat.composer.messageAgent": "Написать {name}",
   "mobile.chat.composer.pasteFailed": "Вставленный текст прикрепить не удалось",
+  "mobile.chat.composer.suggestionCount": {
+    one: "{count} подсказка",
+    few: "{count} подсказки",
+    many: "{count} подсказок",
+    other: "{count} подсказки",
+  },
   "mobile.chat.composer.suggestionUse": "Пробел — вставить",
   "mobile.chat.composer.suggestionHint": "Предлагаемое сообщение: {text}. Введите пробел, чтобы использовать его.",
   "mobile.chat.voice.listening": "Слушаем…",
@@ -351,8 +357,8 @@ export const messages = {
     "Этот сервер не поддерживает GPT Live Voice. Обновите OpenBot на компьютере, где он работает.",
   "mobile.chat.liveVoice.gptFailed": "Не удалось запустить GPT Live Voice. Включите микрофон, чтобы повторить.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice остановлен. Включите микрофон, чтобы запустить его снова.",
-  "mobile.chat.liveVoice.gptFailedTitle": "Не удалось запустить GPT Live Voice",
   "mobile.chat.liveVoice.wordsKept": "Агент не получил ваши последние слова. Они в поле сообщения его чата.",
+  "mobile.chat.liveVoice.gptFailedTitle": "Не удалось запустить GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice остановлен",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Разрешите OpenBot использовать микрофон в Настройках. Затем включите микрофон, чтобы повторить.",

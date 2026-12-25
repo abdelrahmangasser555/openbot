@@ -20,6 +20,7 @@ export const messages = {
   "mobile.auth.scanner.cameraFailed": "无法启动相机。请重试。",
   "mobile.auth.camera.pairingReason": "OpenBot 仅使用相机扫描桌面应用中显示的一次性二维码。",
   "mobile.auth.camera.invitationReason": "OpenBot 仅使用相机扫描邀请二维码。",
+  "mobile.auth.camera.qrCodeReason": "OpenBot 仅使用相机扫描二维码。",
   "mobile.auth.signIn.title": "你的智能体，随时随地。",
   "mobile.auth.signIn.subtitle": "连接到你电脑上的 OpenBot。",
   "mobile.auth.signIn.helpTitle": "二维码在什么地方？",

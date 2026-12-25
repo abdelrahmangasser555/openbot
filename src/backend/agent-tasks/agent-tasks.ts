@@ -542,6 +542,7 @@ export class AgentTasks implements TaskLanes {
         (task) =>
           task.workflowId !== null &&
           this.#finished(task) &&
+          !this.#hooks.waitsForUser(task.agentId, task.threadId) &&
           this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
       )
       .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt))
@@ -1326,6 +1327,7 @@ export class AgentTasks implements TaskLanes {
         eligible(task) &&
         !this.#hooks.sideSessionActive?.(task.taskId) &&
         this.#finished(task) &&
+        !this.#hooks.waitsForUser(task.agentId, task.threadId) &&
         this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
     );
     const userWrittenThreadIds = this.#store.threadIdsWithUserMessages(idleStartedTasks.map((task) => task.threadId));

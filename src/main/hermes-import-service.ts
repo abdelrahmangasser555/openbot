@@ -380,7 +380,7 @@ export class HermesImportService {
       warnings.push(
         sourceText("error.import.memoriesSkipped", {
           name: profile.name,
-          skipped: fresh.length - fitting.length,
+          count: fresh.length - fitting.length,
           limit: INPUT_LIMITS.agentMemoryText,
         }),
       );

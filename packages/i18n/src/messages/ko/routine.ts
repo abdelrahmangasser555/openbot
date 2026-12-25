@@ -28,9 +28,15 @@ export const messages = {
   "routine.summary.weeklySentence": "매주 {weekday} {time}에",
   "routine.summary.monthly": "매월 {day}일 {time}",
   "routine.summary.monthlySentence": "매월 {day}일 {time}에",
-  "routine.summary.intervalMinutes": "{amount}분마다",
-  "routine.summary.intervalHours": "{amount}시간마다",
-  "routine.summary.intervalDays": "{amount}일마다",
+  "routine.summary.intervalMinutes": {
+    other: "{count}분마다",
+  },
+  "routine.summary.intervalHours": {
+    other: "{count}시간마다",
+  },
+  "routine.summary.intervalDays": {
+    other: "{count}일마다",
+  },
   "routine.summary.advanced": "고급 일정",
   "routine.summary.cron": "Cron {expression}",
 

@@ -253,7 +253,7 @@ function decodeMemories(values: unknown[], owner: string, warnings: string[], li
     warnings.push(
       sourceText("error.import.memoriesSkipped", {
         name: owner,
-        skipped: values.length - kept.length,
+        count: values.length - kept.length,
         limit: INPUT_LIMITS.agentMemoryText,
       }),
     );

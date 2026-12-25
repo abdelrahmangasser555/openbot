@@ -20,6 +20,7 @@ export const messages = {
   "mobile.auth.scanner.cameraFailed": "לא ניתן להפעיל את המצלמה. יש לנסות שוב.",
   "mobile.auth.camera.pairingReason": "OpenBot משתמש במצלמה רק כדי לסרוק את קוד ה-QR החד-פעמי שמוצג באפליקציית המחשב.",
   "mobile.auth.camera.invitationReason": "OpenBot משתמש במצלמה רק כדי לסרוק את קוד ה-QR של ההזמנה.",
+  "mobile.auth.camera.qrCodeReason": "OpenBot משתמש במצלמה רק כדי לסרוק את קוד ה-QR.",
   "mobile.auth.signIn.title": "הסוכנים שלך, בכל מקום.",
   "mobile.auth.signIn.subtitle": "התחברות ל-OpenBot במחשב שלך.",
   "mobile.auth.signIn.helpTitle": "איפה קוד ה-QR?",

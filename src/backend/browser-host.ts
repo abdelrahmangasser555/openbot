@@ -2469,6 +2469,7 @@ export class BrowserHost {
     const asked = this.#tabs.get(args.tabId);
     if (asked && this.#canUseToolTab(params, asked)) this.#endPressHold(asked);
     yield* browserSync(() => this.#requireToolTab(params, args.tabId));
+    yield* this.#stopElementPicking(args.tabId);
     const tab = yield* this.#requireTab(args.tabId);
     if (tab.secret) return yield* browserFailure(new Error(sourceText("error.backend.authActive")));
     const url = yield* browserSync(() => new URL(currentTabUrl(tab)));

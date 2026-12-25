@@ -2,8 +2,9 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { gunzipSync } from "node:zlib";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import type { AcpProviderRefusal } from "./acp-flavor";
 import { OPENCODE_GO_PROVIDER } from "./opencode-config";
 import { openCodeDataDirectory } from "./process-confinement";
@@ -239,7 +240,19 @@ export interface OpenCodeMediaProviders {
   readonly paysForMediaKey: (variable: string) => boolean;
 }
 
-const OPENCODE_CATALOG_KEYS = ["models-dev:v3:catalog", "models-dev:v2:catalog"] as const;
+const CATALOG_META_KEY = /^models-dev:v(\d+):catalog:meta$/u;
+
+export function newestCatalogMeta(database: DatabaseSync): { readonly key: string; readonly value: unknown } | null {
+  const newest = database
+    .prepare("SELECT key, value FROM kv WHERE key GLOB 'models-dev:v*:catalog:meta'")
+    .all()
+    .flatMap(({ key, value }) => {
+      const version = typeof key === "string" ? CATALOG_META_KEY.exec(key)?.[1] : undefined;
+      return version ? [{ version: Number(version), value }] : [];
+    })
+    .sort((left, right) => right.version - left.version)[0];
+  return newest ? { key: `models-dev:v${newest.version}:catalog`, value: newest.value } : null;
+}
 
 const MEDIA_PROVIDERS_WITHOUT_CATALOG: OpenCodeMediaProviders = {
   paysForMedia: (provider) => provider !== OPENCODE_GO_PROVIDER,
@@ -247,45 +260,79 @@ const MEDIA_PROVIDERS_WITHOUT_CATALOG: OpenCodeMediaProviders = {
 };
 
 const CatalogMeta = Schema.fromJsonString(Schema.Struct({ digest: Schema.String }));
-const CatalogBody = Schema.Record(Schema.String, Schema.Unknown);
-const Catalog = Schema.fromJsonString(
-  Schema.Struct({ digest: Schema.String, body: Schema.Union([CatalogBody, Schema.fromJsonString(CatalogBody)]) }),
+const CatalogBody = Schema.Union([Schema.Array(Schema.Unknown), Schema.Record(Schema.String, Schema.Unknown)]);
+const StoredCatalog = Schema.fromJsonString(
+  Schema.Struct({
+    digest: Schema.String,
+    body: Schema.optionalKey(Schema.Unknown),
+    base: Schema.optionalKey(Schema.String),
+  }),
 );
-const decodeCatalogProvider = Schema.decodeUnknownOption(
+const decodeCatalogBody = Schema.decodeUnknownOption(Schema.Union([CatalogBody, Schema.fromJsonString(CatalogBody)]));
+const decodeKeyedProvider = Schema.decodeUnknownOption(
   Schema.Struct({
     env: Schema.optionalKey(Schema.Array(Schema.String)),
     models: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
   }),
 );
+const decodeListedProvider = Schema.decodeUnknownOption(
+  Schema.Struct({
+    info: Schema.Struct({ id: Schema.String }),
+    environment: Schema.optionalKey(Schema.Array(Schema.String)),
+    models: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+  }),
+);
 const isMediaModel = Schema.is(Schema.Struct({ type: Schema.Literals(["image", "video"]) }));
+
+interface CatalogProvider {
+  readonly id: string;
+  readonly keys: readonly string[];
+  readonly models: readonly unknown[];
+}
 
 let catalogCache: { readonly source: string; readonly media: OpenCodeMediaProviders } | null = null;
 
+function catalogProviders(body: typeof CatalogBody.Type): CatalogProvider[] {
+  if (Array.isArray(body))
+    return body.flatMap((entry) =>
+      Option.match(decodeListedProvider(entry), {
+        onNone: () => [],
+        onSome: ({ info, environment = [], models = [] }) => [{ id: info.id, keys: environment, models }],
+      }),
+    );
+  return Object.entries(body).flatMap(([id, entry]) =>
+    Option.match(decodeKeyedProvider(entry), {
+      onNone: () => [],
+      onSome: ({ env = [], models = {} }) => [{ id, keys: env, models: Object.values(models) }],
+    }),
+  );
+}
+
 function mediaProvidersOf(body: typeof CatalogBody.Type): OpenCodeMediaProviders {
-  const providers = new Set(["opencode"]);
-  const keys = new Set(["OPENCODE_API_KEY"]);
-  for (const [id, entry] of Object.entries(body)) {
-    const provider = decodeCatalogProvider(entry);
-    if (Option.isNone(provider) || !Object.values(provider.value.models ?? {}).some(isMediaModel)) continue;
-    providers.add(id);
-    for (const name of provider.value.env ?? []) keys.add(name.toUpperCase());
-  }
+  const paying = catalogProviders(body).filter(({ models }) => models.some(isMediaModel));
+  const providers = new Set(["opencode", ...paying.map(({ id }) => id)]);
+  const keys = new Set(["OPENCODE_API_KEY", ...paying.flatMap((entry) => entry.keys.map((key) => key.toUpperCase()))]);
   return { paysForMedia: (provider) => providers.has(provider), paysForMediaKey: (variable) => keys.has(variable) };
 }
 
+function unpackedCatalog(base: string): string | null {
+  return Result.getOrNull(Result.try(() => gunzipSync(Buffer.from(base, "base64")).toString("utf8")));
+}
+
 function readCatalogMediaProviders(database: DatabaseSync, databasePath: string): OpenCodeMediaProviders {
-  const select = database.prepare("SELECT value FROM kv WHERE key = ?");
-  for (const key of OPENCODE_CATALOG_KEYS) {
-    const meta = Schema.decodeUnknownOption(CatalogMeta)(select.get(`${key}:meta`)?.value);
-    if (Option.isNone(meta)) continue;
-    const source = `${databasePath}\n${key}\n${meta.value.digest}`;
-    if (catalogCache?.source === source) return catalogCache.media;
-    const catalog = Schema.decodeUnknownOption(Catalog)(select.get(key)?.value);
-    const media = Option.isSome(catalog) ? mediaProvidersOf(catalog.value.body) : MEDIA_PROVIDERS_WITHOUT_CATALOG;
-    if (Option.isNone(catalog) || catalog.value.digest === meta.value.digest) catalogCache = { source, media };
-    return media;
-  }
-  return MEDIA_PROVIDERS_WITHOUT_CATALOG;
+  const newest = newestCatalogMeta(database);
+  const meta = Schema.decodeUnknownOption(CatalogMeta)(newest?.value);
+  if (!newest || Option.isNone(meta)) return MEDIA_PROVIDERS_WITHOUT_CATALOG;
+  const source = `${databasePath}\n${newest.key}\n${meta.value.digest}`;
+  if (catalogCache?.source === source) return catalogCache.media;
+  const row = database.prepare("SELECT value FROM kv WHERE key = ?").get(newest.key);
+  const catalog = Schema.decodeUnknownOption(StoredCatalog)(row?.value);
+  const body = Option.flatMap(catalog, ({ base, body }) =>
+    decodeCatalogBody(base === undefined ? body : unpackedCatalog(base)),
+  );
+  const media = Option.isSome(body) ? mediaProvidersOf(body.value) : MEDIA_PROVIDERS_WITHOUT_CATALOG;
+  if (Option.isNone(body) || Option.getOrNull(catalog)?.digest === meta.value.digest) catalogCache = { source, media };
+  return media;
 }
 
 export const readOpenCodeMediaProviders = Effect.fn("OpenCode.readMediaProviders")(function* (env: NodeJS.ProcessEnv) {

@@ -254,6 +254,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "ביטול התשובה",
   "mobile.chat.composer.messageAgent": "הודעה אל {name}",
   "mobile.chat.composer.pasteFailed": "לא ניתן לצרף את הטקסט שהודבק",
+  "mobile.chat.composer.suggestionCount": { one: "הצעה אחת", two: "שתי הצעות", other: "{count} הצעות" },
   "mobile.chat.composer.suggestionUse": "רווח לשימוש",
   "mobile.chat.composer.suggestionHint": "הודעה מוצעת: {text}. יש להקליד רווח כדי להשתמש בה.",
   "mobile.chat.voice.listening": "מאזין…",

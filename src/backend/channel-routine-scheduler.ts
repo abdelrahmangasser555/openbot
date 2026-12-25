@@ -91,7 +91,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     return routine;
   }
 
-  update(input: UpdateChannelRoutineInput): ChannelRoutine {
+  update(input: UpdateChannelRoutineInput & { timezone?: string }): ChannelRoutine {
     const routine = this.#routines.update({ ...input, channelId: this.#requireChannel(input.channelId) });
     this.#changed(routine.channelId);
     return routine;

@@ -691,7 +691,7 @@ export class RoutineScheduler implements RoutineDueSource {
     return routine;
   }
 
-  update(input: UpdateRoutineInput, options: RoutineMutationOptions = {}): Routine {
+  update(input: UpdateRoutineInput & { timezone?: string }, options: RoutineMutationOptions = {}): Routine {
     this.#conversation.requireKnownAgent(input.agentId);
     const fields = input.runIn
       ? { ...input, legacyChat: options.legacyChat === true && input.runIn === "chat" }

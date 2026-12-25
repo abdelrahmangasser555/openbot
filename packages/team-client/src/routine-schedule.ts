@@ -428,7 +428,8 @@ function parseCronField(
     if (rangeSource === undefined)
       throw new RoutineInputError(sourceText("error.backend.routineCronValueInvalid", { field: label }));
     const step = stepSource === undefined ? 1 : Number(stepSource);
-    if (!Number.isInteger(step) || step < 1) throw new RoutineInputError(`The cron ${label} step is invalid.`);
+    if (!Number.isInteger(step) || step < 1)
+      throw new RoutineInputError(sourceText("error.backend.routineCronValueInvalid", { field: label }));
     let start: number;
     let end: number;
     if (rangeSource === "*") {
@@ -437,7 +438,7 @@ function parseCronField(
     } else if (rangeSource.includes("-")) {
       const [rangeStart, rangeEnd, ...extra] = rangeSource.split("-").map(Number);
       if (rangeStart === undefined || rangeEnd === undefined || extra.length > 0)
-        throw new RoutineInputError(`The cron ${label} range is invalid.`);
+        throw new RoutineInputError(sourceText("error.backend.routineCronValueInvalid", { field: label }));
       start = rangeStart;
       end = rangeEnd;
     } else {

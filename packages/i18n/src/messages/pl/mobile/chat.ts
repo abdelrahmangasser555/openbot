@@ -319,6 +319,12 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Anuluj odpowiedź",
   "mobile.chat.composer.messageAgent": "Wiadomość do: {name}",
   "mobile.chat.composer.pasteFailed": "Nie udało się załączyć wklejonego tekstu",
+  "mobile.chat.composer.suggestionCount": {
+    one: "{count} sugestia",
+    few: "{count} sugestie",
+    many: "{count} sugestii",
+    other: "{count} sugestii",
+  },
   "mobile.chat.composer.suggestionUse": "Spacja, aby użyć",
   "mobile.chat.composer.suggestionHint": "Sugerowana wiadomość: {text}. Wpisz spację, aby jej użyć.",
   "mobile.chat.voice.listening": "Słucham…",
@@ -356,8 +362,8 @@ export const messages = {
   "mobile.chat.liveVoice.gptFailed":
     "Nie udało się uruchomić GPT Live Voice. Wyłącz wyciszenie, aby spróbować ponownie.",
   "mobile.chat.liveVoice.gptEnded": "GPT Live Voice zatrzymał się. Wyłącz wyciszenie, aby uruchomić go ponownie.",
-  "mobile.chat.liveVoice.gptFailedTitle": "Nie udało się uruchomić GPT Live Voice",
   "mobile.chat.liveVoice.wordsKept": "Agent nie otrzymał Twoich ostatnich słów. Są w polu wiadomości na jego czacie.",
+  "mobile.chat.liveVoice.gptFailedTitle": "Nie udało się uruchomić GPT Live Voice",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice zatrzymał się",
   "mobile.chat.liveVoice.gptMicrophoneOff":
     "Zezwól OpenBot na użycie mikrofonu w Ustawieniach. Potem wyłącz wyciszenie, aby spróbować ponownie.",

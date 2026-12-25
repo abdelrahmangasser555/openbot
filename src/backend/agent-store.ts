@@ -519,6 +519,11 @@ export class AgentStore {
       record.computerUse = source.computerUse;
       if (source.memory === false) record.memory = false;
       if (source.busyMessageMode) record.busyMessageMode = source.busyMessageMode;
+      if (source.quickAcknowledgement !== undefined) record.quickAcknowledgement = source.quickAcknowledgement;
+      if (source.fastMode !== undefined) record.fastMode = source.fastMode;
+      if (source.ultrafast !== undefined) record.ultrafast = source.ultrafast;
+      if (source.providerAccountId !== undefined) record.providerAccountId = source.providerAccountId;
+      if (source.pinnedAccountId !== undefined) record.pinnedAccountId = source.pinnedAccountId;
       if (source.taskLimit !== undefined) record.taskLimit = source.taskLimit;
       if (source.backupModels) record.backupModels = structuredClone(source.backupModels);
       if (source.browserProfileId !== undefined) {

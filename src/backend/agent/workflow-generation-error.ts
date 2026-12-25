@@ -80,6 +80,19 @@ export function workflowMediaError(cause: unknown, provider: AgentProvider): str
   return workflowProviderError(failure, provider, failed) ?? failed;
 }
 
+export function workflowMediaStoreError(cause: unknown): string {
+  const text = cause instanceof Error ? cause.message : "";
+  return matchingSourceKeys(text).some((key) => MEDIA_STORE_TEXTS.has(key))
+    ? text
+    : sourceText("error.workflow.mediaFailed");
+}
+
+const MEDIA_STORE_TEXTS: ReadonlySet<string> = new Set([
+  "error.attachment.namedFileTooLarge",
+  "error.backend.generatedImageTooLarge",
+  "error.backend.generatedVideoTooLarge",
+]);
+
 const MEDIA_ANSWER_LENGTH = 500;
 
 export function workflowMediaAnswerError(answer: string): string {

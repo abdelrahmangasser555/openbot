@@ -20,6 +20,7 @@ export const messages = {
   "mobile.auth.scanner.cameraFailed": "ไม่สามารถเริ่มกล้อง ลองอีกครั้ง",
   "mobile.auth.camera.pairingReason": "OpenBot ใช้กล้องเพื่อสแกนคิวอาร์โค้ดแบบใช้ครั้งเดียวที่แสดงในแอปเดสก์ท็อปเท่านั้น",
   "mobile.auth.camera.invitationReason": "OpenBot ใช้กล้องเพื่อสแกนคิวอาร์โค้ดคำเชิญเท่านั้น",
+  "mobile.auth.camera.qrCodeReason": "OpenBot ใช้กล้องเพื่อสแกนคิวอาร์โค้ดเท่านั้น",
   "mobile.auth.signIn.title": "เอเจนต์ของคุณ ทุกที่",
   "mobile.auth.signIn.subtitle": "เชื่อมต่อกับ OpenBot บนคอมพิวเตอร์ของคุณ",
   "mobile.auth.signIn.helpTitle": "คิวอาร์โค้ดอยู่ที่ไหน",

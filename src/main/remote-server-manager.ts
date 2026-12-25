@@ -177,6 +177,7 @@ import {
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { Deferred, Effect, Exit, Layer, Option, Result, Scope, Semaphore } from "effect";
 import type { CentralAuthOperationError } from "./central-auth-effects";
+import type { RemoteInvitePreview } from "./central-auth-records";
 import { ComputerActivityReport } from "./computer-activity-report";
 import { contentDispositionFileName } from "./content-disposition";
 import type { HostedServerDesktopService } from "./hosted-server-service";
@@ -1509,23 +1510,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         const preview = yield* transport.previewInvite(invite.token);
         if (preview.hostId !== invite.serverId)
           return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.inviteHostMismatch")) });
-        const publicKey = preview.devicePublicKey;
-        const hostFingerprint = publicKey ? yield* remoteDecode(() => fingerprint(publicKey)) : "";
-        if (
-          !publicKey ||
-          (hostFingerprint !== invite.fingerprint &&
-            !(yield* followHostKeyHandovers({
-              hostId: invite.serverId,
-              trustedFingerprint: invite.fingerprint,
-              advertisedPublicKey: publicKey,
-              handovers: preview.keyHandovers,
-              verify: verifyHostKeySignature,
-            })))
-        ) {
-          return yield* new RemoteWorkflowError({
-            cause: new Error(sourceText("error.remote.inviteIdentityMismatch")),
-          });
-        }
+        const hostFingerprint = yield* trustedInviteFingerprint(invite, preview);
         const accepted = yield* transport
           .acceptInvite(invite.token)
           .pipe(Effect.catchIf(isOwnServerInvitation, () => Effect.succeed({ hostId: invite.serverId })));
@@ -1757,12 +1742,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         const preview = yield* transport.previewInvite(invite.token);
         if (preview.hostId !== invite.serverId)
           return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.inviteHostMismatch")) });
-        const publicKey = preview.devicePublicKey;
-        if (!publicKey || (yield* remoteDecode(() => fingerprint(publicKey))) !== invite.fingerprint) {
-          return yield* new RemoteWorkflowError({
-            cause: new Error(sourceText("error.remote.inviteIdentityMismatch")),
-          });
-        }
+        yield* trustedInviteFingerprint(invite, preview);
         return {
           serverId: preview.hostId,
           serverName: preview.hostName,
@@ -3494,6 +3474,29 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#focusUse.setTarget(focused ? serverId : null);
   }
 }
+
+const trustedInviteFingerprint = Effect.fn("RemoteManager.trustedInviteFingerprint")(function* (
+  invite: InviteLinkPayload,
+  preview: RemoteInvitePreview,
+): Effect.fn.Return<string, RemoteWorkflowError> {
+  const publicKey = preview.devicePublicKey;
+  const hostFingerprint = publicKey ? yield* remoteDecode(() => fingerprint(publicKey)) : "";
+  if (
+    !publicKey ||
+    (hostFingerprint !== invite.fingerprint &&
+      !(yield* followHostKeyHandovers({
+        hostId: invite.serverId,
+        trustedFingerprint: invite.fingerprint,
+        advertisedPublicKey: publicKey,
+        handovers: preview.keyHandovers,
+        verify: verifyHostKeySignature,
+      })))
+  )
+    return yield* new RemoteWorkflowError({
+      cause: new Error(sourceText("error.remote.inviteIdentityMismatch")),
+    });
+  return hostFingerprint;
+});
 
 function sameAppearance(left: ServerAppearance | null | undefined, right: ServerAppearance | null): boolean {
   if (!left || !right) return (left ?? null) === right;

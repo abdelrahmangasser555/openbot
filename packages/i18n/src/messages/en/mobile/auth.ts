@@ -20,6 +20,7 @@ export const messages = defineMessages("mobile.auth", {
   "mobile.auth.camera.pairingReason":
     "OpenBot uses the camera only to scan the one-time QR code shown in the desktop app.",
   "mobile.auth.camera.invitationReason": "OpenBot uses the camera only to scan the invitation QR code.",
+  "mobile.auth.camera.qrCodeReason": "OpenBot uses the camera only to scan the QR code.",
   "mobile.auth.signIn.title": "Your agents, anywhere.",
   "mobile.auth.signIn.subtitle": "Connect to OpenBot on your computer.",
   "mobile.auth.signIn.helpTitle": "Where is the QR code?",

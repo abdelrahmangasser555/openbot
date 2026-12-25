@@ -255,6 +255,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Annuler la réponse",
   "mobile.chat.composer.messageAgent": "Message à {name}",
   "mobile.chat.composer.pasteFailed": "Impossible de joindre le texte collé",
+  "mobile.chat.composer.suggestionCount": { one: "{count} suggestion", other: "{count} suggestions" },
   "mobile.chat.composer.suggestionUse": "Espace pour utiliser",
   "mobile.chat.composer.suggestionHint": "Message suggéré : {text}. Saisissez une espace pour l’utiliser.",
   "mobile.chat.voice.listening": "Écoute…",

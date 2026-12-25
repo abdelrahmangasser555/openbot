@@ -133,7 +133,7 @@ export class AttachmentGateway {
       const messageIndex = snapshot.messages.findIndex((candidate) => candidate.id === message.messageId);
       if (messageIndex >= 0) snapshot.messages.splice(messageIndex, 1);
       yield* this.#mailbox.discardStagedGeneratedAttachments([attachment.id]).pipe(toToolOperationFailed);
-      throw error;
+      return yield* new ToolOperationFailed({ cause: error });
     }
     this.#conversation.publishConversation(snapshot);
     return savedPath;

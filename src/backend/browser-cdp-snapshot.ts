@@ -572,7 +572,7 @@ export const pageContainsText = Effect.fn("Browser.pageContainsText")(function* 
       "Runtime.evaluate",
       {
         expression: `(() => {
-          const needle = ${JSON.stringify(text)};
+          const needle = ${JSON.stringify(text.replace(/\s+/gu, " ").trim())};
           const scanDeadline = performance.now() + ${scanBudgetMs};
           const roots = [document];
           const seen = new Set();

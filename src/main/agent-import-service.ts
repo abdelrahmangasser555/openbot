@@ -447,7 +447,7 @@ export class AgentImportService {
     const { manifest, warnings } = yield* archiveSync(() =>
       decodeImportManifest(manifestBytes, this.agents.memoryLimit()),
     );
-    if (archive.skipped) warnings.push(sourceText("error.import.foldersSkipped", { number: archive.skipped }));
+    if (archive.skipped) warnings.push(sourceText("error.import.foldersSkipped", { count: archive.skipped }));
     if (archive.driveLetterPathsSkipped)
       warnings.push(sourceText("error.import.fullPathsSkipped", { count: archive.driveLetterPathsSkipped }));
 

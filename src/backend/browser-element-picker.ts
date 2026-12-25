@@ -21,8 +21,8 @@ export const PICKER_STOP_SCRIPT = `globalThis.${PICKER_GLOBAL}?.stop()`;
 export const PICKER_CONCEAL_SCRIPT = `globalThis.${PICKER_GLOBAL}?.conceal(true)`;
 export const PICKER_REVEAL_SCRIPT = `globalThis.${PICKER_GLOBAL}?.conceal(false)`;
 
-export function pickerPinsScript(pins: readonly BrowserElementPin[]): string {
-  return `globalThis.${PICKER_GLOBAL}?.setPins(${JSON.stringify(pins)})`;
+export function pickerPinsScript(pins: readonly BrowserElementPin[], full: boolean): string {
+  return `globalThis.${PICKER_GLOBAL}?.setPins(${JSON.stringify(pins)}, ${full})`;
 }
 
 export function pickerOpenScript(id: string): string {
@@ -67,6 +67,7 @@ export function pickerScript(
   labels: BrowserElementPickerLabels,
   pins: readonly BrowserElementPin[],
   startPicking: boolean,
+  full: boolean,
 ): string {
   return `(() => {
   const labels = ${JSON.stringify(labels)};
@@ -81,7 +82,7 @@ export function pickerScript(
   })};
   const existing = globalThis.${PICKER_GLOBAL};
   if (existing) {
-    existing.setPins(initialPins);
+    existing.setPins(initialPins, ${full});
     ${startPicking ? "existing.resume();" : "existing.pause();"}
     return true;
   }
@@ -128,6 +129,7 @@ export function pickerScript(
   let selected = null;
   let editingId = null;
   let pins = initialPins;
+  let full = ${full};
   const pinned = new Map();
   const controls = new WeakMap();
   let pressedControl = null;
@@ -410,7 +412,7 @@ export function pickerScript(
     previewParent = null;
     targetName.textContent = elementLabel(element);
     target.title = shortSubject(element);
-    parentButton.hidden = !element.parentElement || element.parentElement === document.documentElement;
+    parentButton.hidden = full || !element.parentElement || element.parentElement === document.documentElement;
     field.value = note ? note.text : "";
     setSubmitLabel();
     render();
@@ -537,7 +539,7 @@ export function pickerScript(
     if (!element || element === document.documentElement || element === document.body) return;
     const pin = pins.find((entry) => pinned.get(entry.id) === element);
     if (pin) select(element, pin);
-    else select(element, null);
+    else if (!full) select(element, null);
   };
   const onKey = (event) => {
     if (!picking || event.key !== "Escape" || isOurs(event)) return;
@@ -583,8 +585,9 @@ export function pickerScript(
         waiter = { resolve, timer: setTimeout(() => release([]), ${PICKER_WAIT_MS}) };
       });
     },
-    setPins: (next) => {
+    setPins: (next, nextFull) => {
       pins = Array.isArray(next) ? next : [];
+      full = nextFull;
       if (editingId && !pins.some((pin) => pin.id === editingId)) closeCard();
       for (const id of [...pinned.keys()]) if (!pins.some((pin) => pin.id === id)) pinned.delete(id);
       schedule();

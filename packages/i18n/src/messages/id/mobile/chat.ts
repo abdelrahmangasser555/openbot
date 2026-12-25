@@ -277,6 +277,7 @@ export const messages = {
   "mobile.chat.composer.cancelReply": "Batalkan balasan",
   "mobile.chat.composer.messageAgent": "Kirim pesan ke {name}",
   "mobile.chat.composer.pasteFailed": "Gagal melampirkan teks yang ditempel",
+  "mobile.chat.composer.suggestionCount": { other: "{count} saran" },
   "mobile.chat.composer.suggestionUse": "Spasi untuk menggunakan",
   "mobile.chat.composer.suggestionHint": "Saran pesan: {text}. Ketik spasi untuk menggunakannya.",
   "mobile.chat.voice.listening": "Mendengarkan…",

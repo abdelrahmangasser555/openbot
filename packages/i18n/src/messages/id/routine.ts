@@ -26,9 +26,15 @@ export const messages = {
   "routine.summary.weeklySentence": "Pada hari {weekday} pukul {time}",
   "routine.summary.monthly": "tanggal {day} setiap bulan pukul {time}",
   "routine.summary.monthlySentence": "Pada tanggal {day} setiap bulan pukul {time}",
-  "routine.summary.intervalMinutes": "Setiap {amount} menit",
-  "routine.summary.intervalHours": "Setiap {amount} jam",
-  "routine.summary.intervalDays": "Setiap {amount} hari",
+  "routine.summary.intervalMinutes": {
+    other: "Setiap {count} menit",
+  },
+  "routine.summary.intervalHours": {
+    other: "Setiap {count} jam",
+  },
+  "routine.summary.intervalDays": {
+    other: "Setiap {count} hari",
+  },
   "routine.summary.advanced": "Jadwal lanjutan",
   "routine.summary.cron": "Cron {expression}",
   "routine.draftSummary.once": "Sekali pada {date} pukul {time}",
