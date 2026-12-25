@@ -15,7 +15,14 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Result, Schema } from "effect";
 import { readLimitedBody } from "../limited-body";
-import { isReadInFull, type LiveVoiceOwner, type LiveVoiceRelayed, type LiveVoiceReply } from "./live-voice";
+import {
+  includesWords,
+  isReadInFull,
+  type LiveVoiceOwner,
+  type LiveVoiceRelayed,
+  type LiveVoiceReply,
+  UNHEARD_REQUEST_NOTE,
+} from "./live-voice";
 import { openBotVoicePersonality } from "./openbot-personality";
 import { onlyAnnouncesNextStep } from "./plan-continuation";
 
@@ -110,6 +117,8 @@ interface GeminiSession {
   readonly owner: LiveVoiceOwner | null;
   readonly calls: Set<string>;
   readonly turnAnswers: Set<string>;
+  spoken: string;
+  saidUnheard: boolean;
 }
 
 interface PendingAsk {
@@ -222,6 +231,8 @@ export class GeminiLiveVoice {
       owner,
       calls: new Set(),
       turnAnswers: new Set(),
+      spoken: "",
+      saidUnheard: false,
     };
     this.#sessions.set(session.id, session);
     return { sessionId: session.id, token, setup: JSON.stringify({ setup }) } satisfies GeminiLiveSession;
@@ -251,10 +262,18 @@ export class GeminiLiveVoice {
       this.#asks.add(same);
       return;
     }
-    const pending: PendingAsk = { session, callId: input.callId, deliveryId: null, words };
-    this.#asks.add(pending);
     const heard = heardLines(input.heard);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
+    if (!said && this.#isUnheard(session, request)) {
+      this.#sayUnheard(session, input.callId);
+      return;
+    }
+    if (said) {
+      session.spoken = `${said} ${request}`;
+      session.saidUnheard = false;
+    }
+    const pending: PendingAsk = { session, callId: input.callId, deliveryId: null, words };
+    this.#asks.add(pending);
     const sent = yield* this.#hooks
       .send(
         session.agentId,
@@ -324,6 +343,21 @@ export class GeminiLiveVoice {
         text: unsaid.map((answer) => answer.text).join("\n\n"),
       });
     }
+  }
+
+  #isUnheard(session: GeminiSession, request: string): boolean {
+    if (!session.spoken || [...this.#asks].some((ask) => ask.session === session)) return false;
+    return !includesWords(session.spoken, request);
+  }
+
+  #sayUnheard(session: GeminiSession, callId: string): void {
+    if (session.saidUnheard) {
+      this.#sendResult(session, callId, true, GEMINI_LIVE_ANSWERED_MARK);
+      return;
+    }
+    session.saidUnheard = true;
+    logger.warn("The voice made a request that the user did not say.");
+    this.#answer(session, callId, { success: false, text: UNHEARD_REQUEST_NOTE });
   }
 
   #answer(session: GeminiSession, callId: string, reply: LiveVoiceReply): void {

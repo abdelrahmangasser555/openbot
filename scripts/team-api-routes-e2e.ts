@@ -26632,6 +26632,57 @@ try {
       await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId: threadSessionId } });
     }
     {
+      const unheardStart = await call("POST", route.start, { token: bobToken, ...v10, json: start });
+      const unheardSessionId = String(field(unheardStart.body, "sessionId"));
+      const sendsBefore = geminiSends.length;
+      const askUnheard = (callId: string, request: string, spoken?: string) =>
+        call("POST", route.ask, {
+          token: bobToken,
+          ...v10,
+          json: {
+            sessionId: unheardSessionId,
+            callId,
+            request,
+            heard: spoken ? [{ role: "user", text: spoken }] : [],
+          },
+        });
+      const texts = () =>
+        bobSocket.events.flatMap((event) =>
+          event.kind === "answer" && event.sessionId === unheardSessionId ? [[event.callId, event.text]] : [],
+        );
+      const answerLast = async (text: string, count: number) => {
+        geminiReplies.set(`gemini-delivery-${geminiSends.length}`, { success: true, text });
+        geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
+        await bobSocket.until(() => texts().length >= count);
+      };
+      await askUnheard("unheard-1", "Book a seat and a taxi", "Book a seat and a taxi.");
+      await answerLast("Which seat do you want?", 1);
+      const invented = await askUnheard("unheard-2", "Take the window seat");
+      await askUnheard("unheard-3", "The window seat, please");
+      await bobSocket.until(() => texts().length >= 3);
+      const sentInvented = geminiSends.length - sendsBefore - 1;
+      await askUnheard("unheard-4", "a taxi");
+      await answerLast("Booked.", 4);
+      await askUnheard("unheard-5", "Take the aisle seat", "The aisle seat.");
+      check(
+        "Gemini live voice does not send a request that the member did not say, and asks once to repeat it (#39769)",
+        invented.status === 200 &&
+          sentInvented === 0 &&
+          isDeepStrictEqual(texts(), [
+            ["unheard-1", "Which seat do you want?"],
+            ["unheard-2", "I did not hear that from you. Please say it again."],
+            ["unheard-3", GEMINI_LIVE_ANSWERED_MARK],
+            ["unheard-4", "Booked."],
+          ]) &&
+          isDeepStrictEqual(
+            geminiSends.slice(sendsBefore).map(({ relayed }) => relayed.shown),
+            ["Book a seat and a taxi.", "a taxi", "The aisle seat."],
+          ),
+        [summary(invented), texts(), geminiSends.slice(sendsBefore)],
+      );
+      await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId: unheardSessionId } });
+    }
+    {
       const raceStart = await call("POST", route.start, { token: bobToken, ...v10, json: start });
       const raceSessionId = String(field(raceStart.body, "sessionId"));
       const gate: { open?: () => void } = {};

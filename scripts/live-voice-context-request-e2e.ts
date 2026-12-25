@@ -641,8 +641,51 @@ try {
   assert.equal(delivered.at(-1)?.shown, "Find my seat.");
   server.userSays("Find my seat.");
 
-  await server.speechAfter(() => server.handoff("coach", "Which coach?"));
-  server.userSays("Which coach?");
+  await server.speechAfter(() => {
+    server.handoff("coach", "Which coach?");
+    server.userSays("Which coach?");
+  });
+  assert.equal(delivered.at(-1)?.shown, "Which coach?");
+
+  answer = { success: true, text: "Which seat do you want?" };
+  server.userSays("Book a seat.");
+  await server.speechAfter(() => server.handoff("ask-back", "Book a seat."));
+  const beforeInvented = delivered.length;
+  const unheardNote = "I did not hear that from you. Please say it again.";
+  server.voiceSays("Which seat do you want?");
+  server.voiceSays("Take the window seat.");
+  assert.equal(
+    await server.speechAfter(() => server.handoff("invented", "Take the window seat.")),
+    unheardNote,
+    "The voice asks the user to repeat a request that the user did not say.",
+  );
+  server.voiceSays(unheardNote);
+  const spokenBeforeRepeat = server.spoken.length;
+  server.handoff("invented-again", "The window seat, please.");
+  answer = { success: true, text: "**Done**." };
+  await server.speechAfter(() => {
+    server.userSays("Take the aisle seat.");
+    server.handoff("own-answer", "Take the aisle seat.");
+  });
+  assert.deepEqual(
+    delivered.slice(beforeInvented).map(({ shown, request: sent }) => [shown, sent]),
+    [["Take the aisle seat.", "Take the aisle seat."]],
+    "Only the user's own answer goes to the agent.",
+  );
+  assert.deepEqual(server.spoken.slice(spokenBeforeRepeat), ["Done."], "The voice asks once until the user speaks.");
+  assert.equal(server.notes.pop(), unheardNote);
+
+  server.userSays("Could you shoot Anna the bill?");
+  await server.speechAfter(() => server.handoff("other-words", "Send the invoice to Anna."));
+  assert.deepEqual(
+    [delivered.at(-1)?.shown, delivered.at(-1)?.request],
+    ["Could you shoot Anna the bill?", "Could you shoot Anna the bill?"],
+    "The agent gets the user's words, not other words of the voice.",
+  );
+  server.userSays("Reserve the room and order lunch.");
+  await server.speechAfter(() => server.handoff("split-one", "Reserve the room"));
+  await server.speechAfter(() => server.handoff("split-two", "Order lunch."));
+  assert.equal(delivered.at(-1)?.shown, "Order lunch.", "Both parts of one sentence go to the agent.");
   server.userSays("Is there Wi-Fi?");
   await server.speechAfter(() => server.handoff("wifi", "Is there Wi-Fi?"));
   assert.equal(delivered.at(-1)?.shown, "Is there Wi-Fi?");
@@ -1147,14 +1190,16 @@ try {
     await wordsLeft(
       "a request that waits behind another one",
       () => {
+        server.userSays("Call Ann.");
         server.userSays("Book a", false);
         server.handoff("first-request", "Book a table.");
         server.handoff("second-request", "Call Ann.");
         server.handoff("repeated-request", "call Ann");
+        server.handoff("invented-request", "Cancel the trip.");
       },
       true,
     ),
-    "Book a table. Call Ann.",
+    "Call Ann. Book a table.",
   );
   assert.equal(
     await wordsLeft("words after a request that is refused", async () => {
@@ -1173,30 +1218,52 @@ try {
     }),
     "Write to Tom and call Ann.",
   );
-  const handedOver = async (request: string) => {
+  const handedOver = async (request: string, ...transcripts: string[]) => {
     const sent = once(server, "delivery", { signal: AbortSignal.timeout(5_000) });
     server.handoff(request, request);
+    for (const transcript of transcripts) server.userSays(transcript);
     await sent;
     await setImmediate();
   };
   const invoice = "Send the invoice to Anna.";
-  for (const [name, transcripts, left] of [
-    ["with other punctuation", ["send the invoice, to Anna"], ""],
-    ["after a greeting", ["Hi there.", invoice], "Hi there."],
-    ["in two lines", ["Send the invoice", "to Anna."], ""],
-    ["with a lead-in", ["Um, can you send the invoice to Anna?"], "Um, can you send the invoice to Anna?"],
-    ["with the opposite", ["Don't send the invoice to Anna, call Tom."], "Don't send the invoice to Anna, call Tom."],
-    ["with a task after it", ["Send the invoice to Anna, and call Tom."], "and call Tom."],
-    ["with another person", ["Send the invoice to Ana."], "Send the invoice to Ana."],
-    ["with another task", ["Send the report to Anna."], "Send the report to Anna."],
-  ] as const)
-    assert.equal(
-      await wordsLeft(`a late transcript ${name}`, async () => {
-        await handedOver(invoice);
-        for (const transcript of transcripts) server.userSays(transcript);
-      }),
-      left,
-    );
+  for (const [name, transcripts] of [
+    ["with other punctuation", ["send the invoice, to Anna"]],
+    ["after a greeting", ["Hi there.", invoice]],
+    ["in two lines", ["Send the invoice", "to Anna."]],
+    ["with a lead-in", ["Um, can you send the invoice to Anna?"]],
+    ["with a task after it", ["Send the invoice to Anna, and call Tom."]],
+  ] as const) {
+    assert.equal(await wordsLeft(`a late transcript ${name}`, () => handedOver(invoice, ...transcripts)), "");
+    assert.equal(delivered.at(-1)?.shown, transcripts.join("\n"), `The agent gets a late transcript ${name}.`);
+  }
+  assert.equal(
+    await wordsLeft("a late transcript after an earlier remark", async () => {
+      server.userSays("Thanks a lot.");
+      server.voiceSays("You are welcome.");
+      await handedOver(invoice, invoice);
+    }),
+    "",
+  );
+  assert.equal(delivered.at(-1)?.shown, invoice, "The agent gets the request, not the earlier remark.");
+  assert.equal(
+    await wordsLeft("an objection right after a request that the user did not say", async () => {
+      const before = delivered.length;
+      const notes = server.notes.length;
+      server.handoff("not-said-before", "Take the window seat.");
+      server.userSays("I", false);
+      const own = once(server, "delivery", { signal: AbortSignal.timeout(5_000) });
+      server.userSays(" did not say that.", false);
+      server.handoff("objection", "I did not say that.");
+      server.userSays("I did not say that.");
+      await own;
+      assert.deepEqual(
+        delivered.slice(before).map(({ shown }) => shown),
+        ["I did not say that."],
+      );
+      assert.equal(server.notes.length, notes, "The voice does not ask for a repeat while the user speaks.");
+    }),
+    "",
+  );
   assert.equal(
     await wordsLeft("a task like an earlier request that the voice said in other words", async () => {
       server.userSays("Could you shoot Anna the bill?");
@@ -1207,14 +1274,13 @@ try {
   );
   assert.equal(
     await wordsLeft("a late transcript with a new task in Chinese", async () => {
-      await handedOver("把发票发给安娜");
-      server.userSays("把发票发给安娜，再打电话给汤姆");
+      await handedOver("把发票发给安娜", "把发票发给安娜，再打电话给汤姆");
     }),
-    "再打电话给汤姆",
+    "",
   );
   assert.equal(
     await wordsLeft("a part of an earlier request with another meaning", async () => {
-      await handedOver("Don't call Tom.");
+      await handedOver("Don't call Tom.", "Don't call Tom.");
       server.userSays("Call Tom.");
     }),
     "Call Tom.",
@@ -1232,31 +1298,29 @@ try {
   );
   assert.equal(
     await wordsLeft("a Hindi name that differs in its vowel signs", async () => {
-      await handedOver("राम को बुलाओ");
+      await handedOver("राम को बुलाओ", "राम को बुलाओ");
       server.userSays("रीमा को बुलाओ और टॉम को ईमेल करो");
     }),
     "रीमा को बुलाओ और टॉम को ईमेल करो",
   );
   assert.equal(
     await wordsLeft("two requests before their transcript", async () => {
-      await handedOver(invoice);
+      await handedOver(invoice, "Send the invoice to Anna. Call Tom.");
       await handedOver("Call Tom.");
-      server.userSays("Send the invoice to Anna. Call Tom.");
       server.userSays("Fix the pricing page.");
     }),
     "Fix the pricing page.",
   );
   assert.equal(
-    await wordsLeft("a new task after a request with no transcript", async () => {
-      await handedOver("Book a table for two tomorrow.");
+    await wordsLeft("a new task after a request that the user did not say", async () => {
+      await server.speechAfter(() => server.handoff("not-said", "Book a table for two tomorrow."));
       server.userSays("Fix the pricing page.");
     }),
     "Fix the pricing page.",
   );
   assert.equal(
     await wordsLeft("a late transcript in a long call", async () => {
-      await handedOver("Book a table for two tomorrow.");
-      server.userSays("Book a table for two tomorrow.");
+      await handedOver("Book a table for two tomorrow.", "Book a table for two tomorrow.");
       for (let line = 1; line <= 12; line += 1) {
         server.voiceSays("Mm-hm.");
         server.userSays(`Task number ${line}.`);
