@@ -246,7 +246,7 @@ export function ToolAction(props: {
   );
 }
 
-export function download(url: string, name: string) {
+function download(url: string, name: string) {
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -1057,7 +1057,7 @@ export function RunReason(props: { reason: AppTextKey | undefined; children: JSX
   );
 }
 
-export function stopOf(board: WfnBoard, id: string) {
+function stopOf(board: WfnBoard, id: string) {
   return board.status(id) === "running" && !board.running() ? board.stopStep : undefined;
 }
 

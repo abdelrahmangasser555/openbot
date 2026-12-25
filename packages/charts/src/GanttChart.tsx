@@ -43,7 +43,6 @@ import {
 import "@openbot/ui/styles/sliding-tabs.css";
 import "./gantt-chart.css";
 
-export type { GanttTask } from "./gantt-rows";
 export type { GanttScale } from "./gantt-time";
 
 export type GanttChartProps = Readonly<{

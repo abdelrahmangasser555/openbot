@@ -85,7 +85,7 @@ const LOLLIPOP_ACTIVE_RADIUS = 7.5;
 const LOLLIPOP_HALO = 12;
 const LOLLIPOP_GAP = 3;
 
-export type BarOrientation = "vertical" | "horizontal";
+type BarOrientation = "vertical" | "horizontal";
 
 export type BarChartProps = ChartFrameProps &
   Readonly<{

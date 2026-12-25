@@ -2,7 +2,7 @@ import type { DatabaseCore } from "./database-core";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 
-export interface RetentionPruneResult {
+interface RetentionPruneResult {
   threadActivitiesRemoved: number;
   syncTombstonesRemoved: number;
 }

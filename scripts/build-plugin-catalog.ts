@@ -843,8 +843,6 @@ export interface SitePanelPlugin {
 }
 
 export const SITE_PANEL_PLUGINS: readonly SitePanelPlugin[] = ${JSON.stringify(panel)};
-
-export const SITE_PLUGIN_COUNT = ${plugins.length};
 `;
 }
 

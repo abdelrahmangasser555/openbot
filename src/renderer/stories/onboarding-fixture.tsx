@@ -19,7 +19,7 @@ const noProvidersConnectedAgentStatus: AgentStatus = {
   message: "Connect ChatGPT or Claude to create a local agent.",
 };
 
-export const lazyProviders: AgentProviderStatus[] = [
+const lazyProviders: AgentProviderStatus[] = [
   { id: "opencode", state: "not-installed", version: null, message: null },
   { id: "codex", state: "not-installed", version: "0.149.1", message: null },
   { id: "claude", state: "not-installed", version: "2.1.246", message: null },

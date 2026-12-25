@@ -187,7 +187,7 @@ async function main(): Promise<void> {
       return { plugins: catalog.plugins.length, etag: response.headers.get("ETag") };
     });
 
-    await check("the site header panel lists six apps, featured first, and counts all", async () => {
+    await check("the site header panel lists six apps, featured first", async () => {
       const spec: { order: string[]; featured: string[] } = JSON.parse(
         await readFile(join(work, "source", "catalog.json"), "utf8"),
       );
@@ -195,7 +195,6 @@ async function main(): Promise<void> {
         ...spec.order.filter((slug) => spec.featured.includes(slug)),
         ...spec.order.filter((slug) => !spec.featured.includes(slug)),
       ].slice(0, 6);
-      assert.equal(panel.SITE_PLUGIN_COUNT, spec.order.length);
       assert.deepEqual(
         panel.SITE_PANEL_PLUGINS,
         expected.map((slug) => {
@@ -203,7 +202,7 @@ async function main(): Promise<void> {
           return { slug, name, tagline };
         }),
       );
-      return { panel: expected, count: panel.SITE_PLUGIN_COUNT };
+      return { panel: expected };
     });
 
     let etag = "";
