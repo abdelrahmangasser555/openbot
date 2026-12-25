@@ -3668,6 +3668,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     modelOptions: models,
     providers: () => providerAdmin.status().providers,
     limited: usageLimited,
+    startsOnBackup: (agentId) => hostUsageLimits()?.startsOnBackup(agentId) === true,
     update: async (agentId, updates) => {
       await updateRemoteAgent(remoteAgentAdmin, { agentId, ...updates }, workspace.runtime.updateAgent);
       await workspace.refresh();

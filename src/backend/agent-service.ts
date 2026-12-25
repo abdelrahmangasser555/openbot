@@ -3865,6 +3865,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       attention: this.#attention,
       usageLimits: this.#usageLimits,
       waitsForLimit: (agentId) => this.#waitsForLimit(agentId),
+      waitsForHeldBackup: (agentId) => this.#waitsForHeldBackup(agentId),
       agentsWithPoolRoom: this.#agentsWithPoolRoom(),
       workingAgentIds: this.#workingAgentIds(),
     });
@@ -7082,6 +7083,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         )
         .map(usageLimitOf),
       agentId,
+    );
+  }
+
+  #waitsForHeldBackup(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    if (!agent?.backupModels?.automatic) return false;
+    const current = agentModelChoice(agent);
+    return agent.backupModels.order.some(
+      (choice) =>
+        !sameAgentModelChoice(choice, current) &&
+        this.#modelChoiceReady(choice) &&
+        !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)) &&
+        this.#usageLimits.isHeldAfterPassingError(usageLimitOf(choice), agentId),
     );
   }
 

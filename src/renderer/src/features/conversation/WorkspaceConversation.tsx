@@ -167,6 +167,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     failedModels,
     agentFailedModels,
     agentsWithPoolRoom,
+    agentsWaitingForBackup,
     queues,
     workingAgentIds,
   } = useTurns();
@@ -588,6 +589,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     modelOptions: agents.modelOptions,
     providers: () => agentStatus().providers,
     limited: usageLimited,
+    startsOnBackup: (agentId) => agentsWaitingForBackup().includes(agentId),
     update: updateConversationAgent,
   });
   const usageLimitAsk = createMemo((): UsageLimitAskCardProps | undefined => {

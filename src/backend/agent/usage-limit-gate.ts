@@ -103,6 +103,10 @@ interface ProviderFailure extends UsageLimitKey {
   timer: ReturnType<typeof setTimeout>;
 }
 
+function isPassingFailure(failure: ProviderFailure): boolean {
+  return !failure.usageLimit && !failure.spent && !failure.refused && !failure.notOffered && !failure.unlicensed;
+}
+
 interface MoveUp {
   key: string;
   at: number;
@@ -217,14 +221,20 @@ export class UsageLimitGate {
     if (!agent) return false;
     const limit = { ...runAccountOf(agent), model: agent.model };
     const failure = this.#ownFailure(limit, agentId) ?? this.#failureFor(limit, agentId);
-    return (
-      failure !== undefined &&
-      !failure.usageLimit &&
-      !failure.spent &&
-      !failure.refused &&
-      !failure.notOffered &&
-      !failure.unlicensed
-    );
+    return failure !== undefined && isPassingFailure(failure);
+  }
+
+  isHeldAfterPassingError(limit: UsageLimitKey, agentId: string): boolean {
+    if (
+      this.isLimited(limit) ||
+      this.isRemoved(limit, agentId) ||
+      this.isAccountDisabled(limit) ||
+      this.#refusedAccount(limit) !== undefined
+    )
+      return false;
+    const shared = this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model));
+    const failures = [shared, this.#ownFailure(limit, agentId)].filter((failure) => failure !== undefined);
+    return failures.length > 0 && failures.every(isPassingFailure);
   }
 
   mayTry(agentId: string): boolean {

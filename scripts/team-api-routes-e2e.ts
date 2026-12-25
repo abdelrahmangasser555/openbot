@@ -301,6 +301,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY, AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
+import { AGENT_BACKUP_HOLD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-backup-hold-v1";
 import { AGENT_POOL_ROOM_CAPABILITY } from "@openbot/contracts/team-protocol/agent-pool-room-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
@@ -2579,6 +2580,7 @@ const fakeAgents: TeamApiAgents = {
       { agentId: "agent-pi", provider: "claude", model: "claude-sonnet-4-5" },
     ],
     agentsWithPoolRoom: ["agent-ada", "agent-pi"],
+    agentsWaitingForBackup: ["agent-ada", "agent-pi"],
   }),
   getUsage: () =>
     Effect.succeed({
@@ -29153,6 +29155,25 @@ try {
           withPoolRoom.body,
         ),
       [summary(listed), summary(withPoolRoom)],
+    );
+    const withBackupHold = await call("POST", AGENT_USAGE_LIMIT_ROUTES.list, {
+      token: bobToken,
+      capabilities: [...capabilities, AGENT_BACKUP_HOLD_CAPABILITY],
+      protocol: 6,
+      json: {},
+    });
+    check(
+      "a peer without agent-backup-hold gets no list of the agents that start by themselves on a held backup model, and a peer with it gets the list without an agent that it cannot see",
+      isDynamicRecord(listed.body) &&
+        !("agentsWaitingForBackup" in listed.body) &&
+        withBackupHold.status === 200 &&
+        isAgentUsageLimits(withBackupHold.body) &&
+        isDeepStrictEqual(field(withBackupHold.body, "agentsWaitingForBackup"), ["agent-ada"]) &&
+        isDeepStrictEqual(
+          AGENT_USAGE_LIMIT_CODECS.get(AGENT_USAGE_LIMIT_ROUTES.list)?.response(200, withBackupHold.body),
+          withBackupHold.body,
+        ),
+      [summary(listed), summary(withBackupHold)],
     );
     const olderHostAnswer = Object.fromEntries(
       Object.entries(isDynamicRecord(listed.body) ? listed.body : {}).filter(([key]) => key !== "agentFailedModels"),

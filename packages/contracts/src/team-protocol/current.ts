@@ -16,6 +16,7 @@ import { AGENT_ACTIVE_QUEUES_CAPABILITY } from "./agent-active-queues-v1";
 import { AGENT_ADMIN_CAPABILITY } from "./agent-admin-v1";
 import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "./agent-archived-threads-v1";
 import { AGENT_BACKGROUND_WORK_CAPABILITY, AGENT_BACKGROUND_WORK_STOP_CAPABILITY } from "./agent-background-work-v1";
+import { AGENT_BACKUP_HOLD_CAPABILITY } from "./agent-backup-hold-v1";
 import {
   AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
@@ -1362,6 +1363,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [EMAIL_SEND_REFUSALS_CAPABILITY, V10],
   [PROVIDER_ACCOUNT_SPEEDS_CAPABILITY, V10],
   [CHANNEL_STOPPED_WORK_CAPABILITY, V10],
+  [AGENT_BACKUP_HOLD_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

@@ -160,6 +160,7 @@ export function AgentEventBridge() {
     setFailedModels,
     setAgentFailedModels,
     setAgentsWithPoolRoom,
+    setAgentsWaitingForBackup,
     setWorkingAgentIds,
     setWorkElsewhere,
     setWaitedUsageLimits,
@@ -707,6 +708,7 @@ export function AgentEventBridge() {
     setFailedModels((current) => keepEqualList(current, [...(snapshot.failedModels ?? [])]));
     setAgentFailedModels((current) => keepEqualList(current, [...(snapshot.agentFailedModels ?? [])]));
     setAgentsWithPoolRoom((current) => keepEqualList(current, [...(snapshot.agentsWithPoolRoom ?? [])]));
+    setAgentsWaitingForBackup((current) => keepEqualList(current, [...(snapshot.agentsWaitingForBackup ?? [])]));
     setSubagentTurns((current) =>
       keepEqualRecord(
         current,

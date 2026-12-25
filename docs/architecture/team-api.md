@@ -1070,6 +1070,14 @@ client show no "Usage limit reached" and no "Using credits" banner above the mes
 agents. Without the field the banner shows as before. The host sends the released `runtime-snapshot`
 event when the list changes.
 
+The optional `agent-backup-hold-v1` capability (protocol 10) adds `agentsWaitingForBackup` to the
+`agent-usage-limit-v1` list: the visible agents that switch automatically and whose waiting message
+starts by itself on a backup model, because that model is on a short hold after a provider error. A
+backup model at a usage limit, removed, signed out, refused or blocked by Workspace only does not count.
+A member's agent list carries no backup models, so a client cannot know this by itself. The host sends
+the field only to a peer that declares the capability. A client shows no usage-limit card for these
+agents. Without the field the card shows as before.
+
 The optional `agent-setup-guide-v1` capability adds the read-only field `setupGuide: true`
 to the OpenBot agent from desktop setup. Protocol 10 clients get it on the agent list,
 individual agent and avatar responses, and roster changes. The host rejects a request
