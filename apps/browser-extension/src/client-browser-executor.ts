@@ -298,7 +298,7 @@ export async function runOutsideHolds<T>(
   }
 }
 
-async function waitForUser(waiters: Set<() => void>, deadline: number): Promise<string> {
+async function waitForUser(waiters: Set<() => void>, deadline: number) {
   let wake: () => void = () => undefined;
   const ended = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), Math.max(0, deadline - Date.now()));
