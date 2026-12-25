@@ -64,7 +64,7 @@ export function GitHubConnectorPage({
   server: MobileServer;
   query: UseQueryResult<HostGitHubConnectorStatus>;
 }) {
-  const { t, format, errorMessage } = useText();
+  const { t, format, errorMessage, sourceText } = useText();
   const { githubConnector, disconnectGitHubAccount } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
   const status = query.data;
@@ -133,7 +133,11 @@ export function GitHubConnectorPage({
         action.error,
         t("mobile.server.connectors.actionFailed", { name: t("mobile.server.connectors.github.title") }),
       )
-    : (status.error ?? (query.isError ? errorMessage(query.error, t("mobile.server.connectors.readFailed")) : null));
+    : status.error
+      ? sourceText(status.error)
+      : query.isError
+        ? errorMessage(query.error, t("mobile.server.connectors.readFailed"))
+        : null;
 
   return (
     <SettingsContent>

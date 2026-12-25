@@ -201,6 +201,7 @@ import {
   EMAIL_BCC_CAPABILITY,
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_ROUTES,
@@ -312,7 +313,10 @@ import {
 import { ROUTINE_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-models-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-v1";
-import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
+import {
+  ROUTINES_ONCE_CAPABILITY,
+  ROUTINES_ONCE_TIMEZONE_CAPABILITY,
+} from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_AUDIT_CAPABILITY } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SHARED_TABLES_CAPABILITY } from "@openbot/contracts/team-protocol/shared-tables-v1";
 import {
@@ -1146,6 +1150,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canOrderEmail: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_ORDER_CAPABILITY),
     canFollowEmailSync: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_SYNC_CAPABILITY),
     canSendEmailBcc: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_BCC_CAPABILITY),
+    canOpenEmailLinks: (serverId) => has(serverId, EMAIL_CAPABILITY) && has(serverId, EMAIL_LINKS_CAPABILITY),
     canUseEmailSignatureCards: (serverId) =>
       has(serverId, EMAIL_CAPABILITY) &&
       has(serverId, EMAIL_TEMPLATES_CAPABILITY) &&
@@ -1856,7 +1861,16 @@ export function createHostRequestActions({
     listEventRoutines: (owner, serverId) =>
       runTeamRequest(listEventRoutines(eventsAdmin(serverId), { owner }, recovery(serverId))),
     saveEventRoutine: (input, serverId) =>
-      runTeamRequest(saveEventRoutine(eventsAdmin(serverId), input, recovery(serverId), false, onceRoutines(serverId))),
+      runTeamRequest(
+        saveEventRoutine(
+          eventsAdmin(serverId),
+          input,
+          recovery(serverId),
+          false,
+          onceRoutines(serverId),
+          has(serverId, ROUTINES_ONCE_TIMEZONE_CAPABILITY),
+        ),
+      ),
     loadRoutineResultOptions: (serverId) => runTeamRequest(listRoutineResultOptions(routineResultsAdmin(serverId))),
     loadRoutineResultDestination: (input, serverId) =>
       runTeamRequest(getRoutineResultDestination(routineResultsAdmin(serverId), input)),

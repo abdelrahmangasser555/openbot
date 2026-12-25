@@ -5,7 +5,7 @@ import { Spinner, Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
-import { AvatarThumbnail } from "@/features/agents/components/bloub-avatar";
+import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -184,7 +184,17 @@ export function MarketplaceSkillAgentsScreen() {
             return (
               <SettingsRow
                 key={agent.id}
-                leading={<AvatarThumbnail seed={agent.avatarSeed} hue={agent.avatarHue} size={30} />}
+                leading={
+                  <BloubAvatarThumbnail
+                    agentId={agent.id}
+                    serverId={agent.serverId}
+                    seed={agent.avatarSeed}
+                    hue={agent.avatarHue}
+                    color={agent.avatarColor}
+                    avatarUrl={agent.avatarUrl}
+                    size={30}
+                  />
+                }
                 disabled={has || pending}
                 disclosure={false}
                 accessibilityLabel={has ? t("mobile.marketplace.skill.agentHasIt", { name: agent.name }) : agent.name}

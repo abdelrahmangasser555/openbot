@@ -526,9 +526,12 @@ export function languageScore(model: VoiceModel, languages: readonly string[]): 
 
 export const PREFERENCE_LANGUAGES: readonly string[] = [...new Set([...WIDE, ...SPEECH_LANGUAGES])];
 
+const NORWEGIAN_ALIASES: readonly string[] = ["nn", "no"];
+
 function phoneDefaultLanguages(): string[] {
   const codes = phoneLanguages()
     .map((tag) => tag.split(/[-_]/)[0]?.toLowerCase() ?? "")
+    .map((code) => (NORWEGIAN_ALIASES.includes(code) ? "nb" : code))
     .filter((code) => PREFERENCE_LANGUAGES.includes(code));
   const unique = [...new Set(codes)].slice(0, 3);
   return unique.length > 0 ? unique : ["en"];

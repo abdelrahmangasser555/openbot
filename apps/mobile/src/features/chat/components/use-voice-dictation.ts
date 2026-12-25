@@ -46,6 +46,7 @@ import {
 import {
   type ModelRecognition,
   modelCaptureAvailable,
+  modelDictationRunning,
   showNotice,
   speechCaptureAvailable,
   trackTurn,
@@ -92,7 +93,7 @@ function transcriptionOf(options: StartOptions | null): "cloud" | "local" | unde
 let owner: symbol | null = null;
 
 export function voiceDictationRunning(): boolean {
-  return owner !== null;
+  return owner !== null || modelDictationRunning();
 }
 
 const STOP_TIMEOUT_MS = 3000;

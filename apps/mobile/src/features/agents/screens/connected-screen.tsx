@@ -296,7 +296,7 @@ function applyChatDrop(workspace: MobileWorkspaceActions, serverId: string, chan
     const text = currentText();
     showFailureAlert(
       error,
-      "turn",
+      "agent",
       text.t("mobile.agent.section.moveFailed"),
       text.errorMessage(error, text.t("mobile.agent.section.tryAgain")),
     );

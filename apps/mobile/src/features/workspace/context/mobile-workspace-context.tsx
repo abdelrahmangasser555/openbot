@@ -2974,11 +2974,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         const server = serversRef.current.find((candidate) => candidate.id === serverId);
         if (server?.role !== "owner") throw new Error(currentText().t("mobile.workspace.error.removeOwnedServerOnly"));
         await runTeamEffect(directory.removeOwnedHost(server.id));
-        setLocalServerLinks((current) =>
-          current.computers.has(serverId)
-            ? { computers: new Set([...current.computers].filter((id) => id !== serverId)), parents: current.parents }
-            : current,
-        );
+        setLocalServerLinks((current) => ({
+          computers: new Set([...current.computers].filter((id) => id !== serverId)),
+          parents: new Map([...current.parents].filter(([, computerId]) => computerId !== serverId)),
+        }));
         forgetServer(serverId);
       },
       setServerHidden: async (serverId, hidden) => {

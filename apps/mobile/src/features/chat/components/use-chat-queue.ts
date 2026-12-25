@@ -134,24 +134,26 @@ export function useChatQueue(
   const usageLimit =
     (readsUsageLimits && usageLimits.data?.usageLimits.find((limit) => limit.agentId === agentId)) || null;
   const compacting = useContextUsage({ serverId, agentId })?.compacting ?? false;
-  const [error, setError] = useState<{ text: string; cause?: unknown } | null>(null);
   const activeTurnRef = useRef(activeTurnId);
   activeTurnRef.current = activeTurnId;
   const [restored] = useState(() => {
     try {
-      return { edit: decodeQueueEditDraft(SecureStore.getItem(storageKey)), error: null, cause: undefined };
+      return { edit: decodeQueueEditDraft(SecureStore.getItem(storageKey)), error: null };
     } catch (cause) {
       const { t, errorMessage } = currentText();
       return {
         edit: null,
-        error:
-          cause instanceof QueueEditDraftError
-            ? t(DRAFT_ERROR_KEYS[cause.part])
-            : errorMessage(cause, t("mobile.chat.queue.readEditFailed")),
-        cause,
+        error: {
+          text:
+            cause instanceof QueueEditDraftError
+              ? t(DRAFT_ERROR_KEYS[cause.part])
+              : errorMessage(cause, t("mobile.chat.queue.readEditFailed")),
+          cause,
+        },
       };
     }
   });
+  const [error, setError] = useState<{ text: string; cause?: unknown } | null>(restored.error);
   const [edit, setEdit] = useState<QueueEditDraft | null>(restored.edit);
   const editRef = useRef(edit);
   editRef.current = edit;
@@ -458,10 +460,8 @@ export function useChatQueue(
       busy,
       progress,
       error:
-        error?.text ??
-        restored.error ??
-        (query.error ? text.errorMessage(query.error, text.t("mobile.chat.queue.loadFailed")) : null),
-      errorCause: error ? error.cause : restored.error ? restored.cause : (query.error ?? undefined),
+        error?.text ?? (query.error ? text.errorMessage(query.error, text.t("mobile.chat.queue.loadFailed")) : null),
+      errorCause: error ? error.cause : (query.error ?? undefined),
       loading: online && query.isPending,
       canEdit: canEditQueue,
       canRunAsThread,
@@ -471,7 +471,10 @@ export function useChatQueue(
       steerRefused: steers && routineRunsTurn(query.data?.deliveries, activeTurnId),
       begin,
       save,
-      refresh,
+      refresh: () => {
+        setError(null);
+        refresh();
+      },
       changeText: (text: string) =>
         setEdit((current) => (current && !current.pendingSave && !busyRef.current ? { ...current, text } : current)),
       removeAttachment: (id: string) =>
@@ -560,8 +563,6 @@ export function useChatQueue(
       busy,
       progress,
       error,
-      restored.error,
-      restored.cause,
       query.error,
       query.isPending,
       canEditQueue,

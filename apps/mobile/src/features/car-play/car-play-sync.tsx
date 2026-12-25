@@ -57,7 +57,8 @@ const SEND_DELAY_MS = 400;
 const FIRST_PICTURES_MS = 1_500;
 const WORKFLOW_REFRESH_MS = 60_000;
 const RUN_POLL_MS = 3_000;
-const RUN_POLL_LIMIT_MS = 10 * 60_000;
+const RUN_POLL_SLOW_MS = 15_000;
+const RUN_POLL_SLOW_AFTER_MS = 10 * 60_000;
 const SPEECH_LANGUAGES: Readonly<Record<string, string>> = { pt: "pt-BR", zh: "zh-CN" };
 
 let sessionSequence = 0;
@@ -644,9 +645,9 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
 
   const followRun = useCallback(
     (current: WorkflowFlow, runId: string) => {
-      const until = Date.now() + RUN_POLL_LIMIT_MS;
+      const slowFrom = Date.now() + RUN_POLL_SLOW_AFTER_MS;
       const poll = async () => {
-        if (!stillShown(current.session) || Date.now() > until) return;
+        if (!stillShown(current.session)) return;
         try {
           const { run } = await actions.loadWorkflowRun(runId, current.serverId);
           const shown = flowRef.current;
@@ -664,11 +665,13 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
           if (run.status === "approval" && shown.stage !== "approval") {
             setFlow({ ...shown, stage: "approval" });
             void say(t("mobile.car.speech.workflowApproval", { name: current.name }));
+          } else if (run.status === "running" && shown.stage === "approval") {
+            setFlow({ ...shown, stage: "running" });
           }
         } catch {
           if (!stillShown(current.session)) return;
         }
-        setTimeout(() => void poll(), RUN_POLL_MS);
+        setTimeout(() => void poll(), Date.now() < slowFrom ? RUN_POLL_MS : RUN_POLL_SLOW_MS);
       };
       setTimeout(() => void poll(), RUN_POLL_MS);
     },

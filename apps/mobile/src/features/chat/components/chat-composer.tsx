@@ -666,10 +666,8 @@ export const ChatComposer = memo(function ChatComposer({
     if (announcedSuggestions.current === announcement) return;
     announcedSuggestions.current = announcement;
     if (!suggestionsVisible) return;
-    AccessibilityInfo.announceForAccessibility(
-      suggestionCount === 1 ? "1 teammate suggestion" : `${suggestionCount} teammate suggestions`,
-    );
-  }, [suggestionsVisible, suggestionCount, query?.query]);
+    AccessibilityInfo.announceForAccessibility(t("mobile.chat.composer.suggestionCount", { count: suggestionCount }));
+  }, [suggestionsVisible, suggestionCount, query?.query, t]);
 
   const busy = preparing || sendingDictation || dictation?.phase === "starting";
   const attachmentsBlocked = disabled || preparing || sendingDictation;

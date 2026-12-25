@@ -99,7 +99,7 @@ type Phase =
 
 type ViewerStatus =
   | { kind: "connecting" }
-  | { kind: "switching"; display: string; lastError: string | null }
+  | { kind: "switching"; displayId: string; display: string; lastError: string | null }
   | { kind: "connected"; route: ViewerRoute | null }
   | { kind: "failed"; message: string };
 
@@ -302,9 +302,9 @@ export function RemoteDesktopScreen() {
 
   const viewing = phase.type === "viewing" ? phase : null;
   const sessionId = viewing?.session.id ?? null;
+  const switchingDisplayId = viewer.kind === "switching" ? viewer.displayId : null;
   useEffect(() => {
     if (!sessionId || (viewer.kind !== "connecting" && viewer.kind !== "switching")) return;
-    const switching = viewer.kind === "switching";
     const timer = setTimeout(
       () =>
         setViewer((previous) =>
@@ -326,10 +326,10 @@ export function RemoteDesktopScreen() {
                 }
               : previous,
         ),
-      switching ? DISPLAY_SWITCH_MS : STREAM_READY_TIMEOUT_MS,
+      switchingDisplayId === null ? STREAM_READY_TIMEOUT_MS : DISPLAY_SWITCH_MS,
     );
     return () => clearTimeout(timer);
-  }, [sessionId, viewer.kind, t]);
+  }, [sessionId, viewer.kind, switchingDisplayId, t]);
 
   useEffect(() => {
     if (!notice) return;
@@ -476,7 +476,7 @@ export function RemoteDesktopScreen() {
       const generation = running.current.generation;
       const previous = viewing.session.selectedDisplayId;
       if (network.current) network.current = { ...network.current, state: "checking" };
-      setViewer({ kind: "switching", display: display.label, lastError: null });
+      setViewer({ kind: "switching", displayId, display: display.label, lastError: null });
       setPhase({
         ...viewing,
         script: scriptFor(display),

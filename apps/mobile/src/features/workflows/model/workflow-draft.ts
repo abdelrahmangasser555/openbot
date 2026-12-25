@@ -96,7 +96,7 @@ interface DraftStore {
   setSchedule: (nodeId: string, schedule: RoutineSchedule | undefined) => void;
   add: (key: AddKey, list: FlowList, index: number) => string | null;
   addAt: (key: AddKey, place: GraphPlace) => string | null;
-  connect: (nodeId: string) => void;
+  connect: (nodeId: string) => boolean;
   remove: (nodeId: string) => void;
   move: (nodeId: string, direction: -1 | 1) => boolean;
   duplicate: (nodeId: string) => string | null;
@@ -190,9 +190,7 @@ export const useWorkflowDraft = create<DraftStore>((set, get) => {
       set({ draft: { ...draft, graph } });
       return node.id;
     },
-    connect: (nodeId) => {
-      changeOutline((draft, outline) => connectStep(draft.graph, outline, nodeId));
-    },
+    connect: (nodeId) => changeOutline((draft, outline) => connectStep(draft.graph, outline, nodeId)),
     remove: (nodeId) => {
       changeOutline((draft, outline) => removeStep(draft.graph, outline, nodeId));
     },

@@ -413,7 +413,13 @@ export class OutboxStore {
     try {
       while (this.dirty && storage && this.canSave) {
         this.dirty = false;
-        await storage.save({ version: 1, messages: this.messages.filter((message) => !hasUnsavedFiles(message)) });
+        const saved = this.messages.filter((message) => !hasUnsavedFiles(message));
+        const complete = saved.length === this.messages.length;
+        await storage.save({ version: 1, messages: saved });
+        if (complete && this.storageFailed) {
+          this.storageFailed = false;
+          this.publish();
+        }
       }
     } catch {
       this.storageFailed = true;

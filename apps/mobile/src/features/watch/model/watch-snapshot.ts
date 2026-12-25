@@ -65,6 +65,7 @@ const WATCH_TEXT_KEYS = [
   "mobile.watch.done.stopped",
   "mobile.watch.done.onPhone",
   "mobile.watch.listen.reading",
+  "mobile.chat.liveVoice.speakFailed",
   "mobile.watch.reply.none",
   "mobile.watch.offline.title",
   "mobile.watch.offline.detail",

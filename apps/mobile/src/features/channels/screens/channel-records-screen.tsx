@@ -141,7 +141,7 @@ export function ChannelRecordsScreen({ section }: { section: "memories" | "memor
                   <Typography.Paragraph>{item.name}</Typography.Paragraph>
                 </SettingsRow>
               ))}
-          {!memorySection && !allRoutines.length ? (
+          {(memorySection ? memories.data?.length === 0 : !allRoutines.length) ? (
             <SettingsRow>
               <Typography.Paragraph>
                 {t(memorySection ? "mobile.channel.records.noMemories" : "mobile.channel.records.noRoutines")}

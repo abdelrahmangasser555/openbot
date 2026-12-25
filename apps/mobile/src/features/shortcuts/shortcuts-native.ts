@@ -104,11 +104,9 @@ function decodeOpenTarget(payload: string): ShortcutOpenTarget | null {
   }
   if (!isDynamicRecord(value)) return null;
   if (value.screen === "chat" && isString(value.agentId)) {
-    const draft =
-      isString(value.serverId) && isString(value.text) && value.text
-        ? { serverId: value.serverId, text: value.text }
-        : null;
-    return { screen: "chat", agentId: value.agentId, draft };
+    const serverId = isString(value.serverId) ? value.serverId : null;
+    const draft = serverId !== null && isString(value.text) && value.text ? { serverId, text: value.text } : null;
+    return { screen: "chat", agentId: value.agentId, serverId, draft };
   }
   if (value.screen === "voice" && isString(value.agentId) && isString(value.serverId))
     return {

@@ -36,17 +36,27 @@ export type ScanStatus = ScanState["status"];
 const CAMERA_BACKDROP = "radial-gradient(90% 60% at 50% 46%, #2c2a30 0%, #121114 70%)";
 const QR_SCANNER_SETTINGS: CameraViewProps["barcodeScannerSettings"] = { barcodeTypes: ["qr"] };
 
+export interface ScannerTexts {
+  idle: string;
+  reading: string;
+  readingDetail: string | null;
+  cameraReason: string;
+}
+
 function ScannerStatus({
   pairing,
+  texts,
   scanState,
   onRetry,
 }: {
   pairing: boolean;
+  texts: ScannerTexts;
   scanState: ScanState;
   onRetry: () => void;
 }) {
   const { t } = useText();
   const [foreground, accent] = useThemeColor(["foreground", "accent"]);
+  const detail = scanState.status === "connecting" ? texts.readingDetail : t("mobile.auth.scanner.keepCentered");
 
   if (scanState.status === "error") {
     return (
@@ -79,36 +89,30 @@ function ScannerStatus({
         </Surface>
         <View className="min-w-0 flex-1 gap-0.5">
           <Card.Title className="font-sans text-body font-semibold">
-            {scanState.status === "connecting"
-              ? pairing
-                ? t("mobile.auth.scanner.connecting")
-                : t("mobile.auth.scanner.readingInvitation")
-              : pairing
-                ? t("mobile.auth.scanner.scanDesktop")
-                : t("mobile.auth.scanner.scanInvitation")}
+            {scanState.status === "connecting" ? texts.reading : texts.idle}
           </Card.Title>
-          <Card.Description className="font-sans text-caption">
-            {scanState.status === "connecting"
-              ? pairing
-                ? t("mobile.auth.scanner.verifying")
-                : t("mobile.auth.scanner.checkingServer")
-              : t("mobile.auth.scanner.keepCentered")}
-          </Card.Description>
+          {detail ? <Card.Description className="font-sans text-caption">{detail}</Card.Description> : null}
         </View>
       </Card.Body>
     </Card>
   );
 }
 
-function ScannerPill({ pairing, scanState, onRetry }: { pairing: boolean; scanState: ScanState; onRetry: () => void }) {
+function ScannerPill({
+  texts,
+  scanState,
+  onRetry,
+}: {
+  texts: ScannerTexts;
+  scanState: ScanState;
+  onRetry: () => void;
+}) {
   const { t } = useText();
   const text =
     scanState.status === "error"
       ? scanState.message
       : scanState.status === "connecting"
-        ? pairing
-          ? t("mobile.auth.scanner.connecting")
-          : t("mobile.auth.scanner.readingInvitation")
+        ? texts.reading
         : t("mobile.auth.scanner.keepCentered");
   return (
     <View className="items-center gap-3">
@@ -162,6 +166,7 @@ function ScannerCamera({
 export function QrScanner({
   onScan,
   pairing = true,
+  texts: givenTexts,
   embedded: inSheet = false,
   immersive = false,
   scanEnabled = true,
@@ -171,6 +176,7 @@ export function QrScanner({
 }: {
   onScan: (data: string) => Promise<void>;
   pairing?: boolean;
+  texts?: ScannerTexts;
   embedded?: boolean;
   immersive?: boolean;
   scanEnabled?: boolean;
@@ -180,6 +186,21 @@ export function QrScanner({
 }) {
   const embedded = inSheet || immersive;
   const { t, errorMessage } = useText();
+  const texts: ScannerTexts =
+    givenTexts ??
+    (pairing
+      ? {
+          idle: t("mobile.auth.scanner.scanDesktop"),
+          reading: t("mobile.auth.scanner.connecting"),
+          readingDetail: t("mobile.auth.scanner.verifying"),
+          cameraReason: t("mobile.auth.camera.pairingReason"),
+        }
+      : {
+          idle: t("mobile.auth.scanner.scanInvitation"),
+          reading: t("mobile.auth.scanner.readingInvitation"),
+          readingDetail: t("mobile.auth.scanner.checkingServer"),
+          cameraReason: t("mobile.auth.camera.invitationReason"),
+        });
   const insets = useSafeAreaInsets();
   const sideLeft = inSheet ? 0 : insets.left;
   const sideRight = inSheet ? 0 : insets.right;
@@ -257,7 +278,7 @@ export function QrScanner({
   }, [getPermission, permission?.granted]);
 
   const permissionHandled = useRef(false);
-  const cameraReason = pairing ? t("mobile.auth.camera.pairingReason") : t("mobile.auth.camera.invitationReason");
+  const { cameraReason } = texts;
   const askCamera = useCallback(() => {
     if (!permission || permission.granted) return;
     const reason = cameraReason;
@@ -390,7 +411,7 @@ export function QrScanner({
           <View className="absolute items-center" style={{ bottom: "19%", left: sideLeft + 24, right: sideRight + 24 }}>
             {previewReady ? (
               <Animated.View entering={FadeIn.duration(200).delay(reducedMotion ? 0 : 650)}>
-                <ScannerPill pairing={pairing} scanState={scanState} onRetry={retry} />
+                <ScannerPill texts={texts} scanState={scanState} onRetry={retry} />
               </Animated.View>
             ) : null}
           </View>
@@ -399,7 +420,7 @@ export function QrScanner({
             style={[statusStyle, { left: sideLeft + (embedded ? 16 : 20), right: sideRight + (embedded ? 16 : 20) }]}
             className={embedded ? "absolute bottom-4" : "absolute bottom-safe-offset-5"}
           >
-            <ScannerStatus pairing={pairing} scanState={scanState} onRetry={retry} />
+            <ScannerStatus pairing={pairing} texts={texts} scanState={scanState} onRetry={retry} />
           </Animated.View>
         )}
         <Animated.View

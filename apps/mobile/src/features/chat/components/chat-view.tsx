@@ -1083,7 +1083,7 @@ export function ChatView({
     const submittedReply = replyTarget;
     setReplyTarget(null);
     const replaces = takeEditedMessages();
-    if (selection && body && files.length === 0) {
+    if (selection && body) {
       deliver(
         serializeSelectionInstruction(body, selectionQuote),
         hostMessageId(selection.message.id),
