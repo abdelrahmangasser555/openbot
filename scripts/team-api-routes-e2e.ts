@@ -31285,19 +31285,23 @@ try {
     const waitingFrom = bobSocket.events.length;
     const waiting = runTool([bobId], { action: "open", target: "https://example.com/" });
     await bobSocket.until(() => bobSocket.events.length === waitingFrom + 1);
+    const lostName = sharedComputer(bobId)?.name ?? "no computer";
     const stopped = await call("POST", CLIENT_COMPUTER_ROUTES.presence, {
       token: bobToken,
       ...v10,
       json: { sharing: false },
     });
     const stoppedResult = await waiting;
+    const notLost = await runTool([adaId], { action: "list_machines" });
     check(
-      "a member who stops sharing ends the waiting command, and the computer goes away",
+      "a member who stops sharing ends the waiting command, the computer goes away, and only that member's agent learns that it was lost",
       stopped.status === 200 &&
         !stoppedResult.success &&
-        text(stoppedResult) === text(notRequester) &&
+        text(stoppedResult).includes("cannot reach a computer of the person") &&
+        text(stoppedResult).includes(`"${lostName}" less than a minute ago`) &&
+        !text(notLost).includes(lostName) &&
         sharedComputer(bobId) === null,
-      [summary(stopped), stoppedResult],
+      [summary(stopped), stoppedResult, notLost],
     );
 
     await call("POST", CLIENT_COMPUTER_ROUTES.presence, { token: bobToken, ...v10, json: { sharing: true, computer } });

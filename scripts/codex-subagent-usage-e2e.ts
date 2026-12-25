@@ -30,6 +30,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { ClientComputerHub } = await import("../src/main/client-computer-hub");
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -100,6 +101,9 @@ const ask = (method, params) => new Promise((done) => {
 const readAgent = (threadId, turnId) =>
   ask("item/tool/call", { threadId, turnId, callId: "read-" + replies.size, namespace: "openbot", tool: "read_agent", arguments: {} })
     .then((result) => (result && result.success ? JSON.parse(result.contentItems[0].text).id : "refused"));
+const listMachines = (threadId, turnId) =>
+  ask("item/tool/call", { threadId, turnId, callId: "machines-" + replies.size, namespace: "openbot", tool: "tool_call", arguments: { name: "openbot.user_computer", arguments: { action: "list_machines" } } })
+    .then((result) => (result && result.success ? result.contentItems[0].text.split('"')[1] : "refused"));
 const consent = (threadId, turnId) =>
   ask("mcpServer/elicitation/request", { threadId, turnId, serverName: "probe", mode: "form", message: 'Allow the probe MCP server to run tool "echo"?', requestedSchema: { type: "object", properties: {} }, _meta: { codex_approval_kind: "mcp_tool_call", persist: ["always"] } })
     .then((result) => result?.action ?? "refused");
@@ -175,6 +179,7 @@ const handOver = async (threadId, turnId, order) => {
     }
   }
   const read = await readAgent(helper, next);
+  const computer = await listMachines(helper, next);
   const approval = await consent(helper, next);
   request(helper, next, 2000);
   const path = ${JSON.stringify(handOverPath)} + "-" + order;
@@ -182,7 +187,7 @@ const handOver = async (threadId, turnId, order) => {
   while (!fs.existsSync(path + "-checked") && !interrupted.has(next)) await new Promise((done) => setTimeout(done, 25));
   if (!interrupted.has(next)) finish(helper, next);
   const ended = await readAgent(helper, next);
-  save(path, { read, approval, ended, end: interrupted.has(next) ? "stopped" : "completed" });
+  save(path, { read, computer, approval, ended, end: interrupted.has(next) ? "stopped" : "completed" });
 };
 const endInParentTurn = async (threadId, turnId) => {
   const helper = "helper-ends-early";
@@ -318,6 +323,7 @@ interface UsageRecord {
 
 interface HelperAccess {
   read: string;
+  computer: string;
   approval: string;
   ended: string;
   end: string;
@@ -353,10 +359,21 @@ await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+const clientComputer = new ClientComputerHub();
+const requester = { id: "member-requester", name: "Bob" };
+for (const [memberId, name] of [
+  [requester.id, "Requester laptop"],
+  ["member-other", "Other laptop"],
+] as const)
+  clientComputer.setPresence(memberId, `session-${memberId}`, {
+    sharing: true,
+    computer: { id: memberId, name, platform: "linux", home: "/home/member", shell: "bash", access: "full" },
+  });
 const agents = new AgentService({
   store,
   mailbox,
   browser,
+  clientComputer,
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
 });
@@ -576,7 +593,7 @@ try {
   const accessAfterParentTurn: Record<string, HelperAccess> = {};
   report.accessAfterParentTurn = accessAfterParentTurn;
   for (const order of ["message-first", "queued", "sent-input", "long-work", "older-work", "stopped"]) {
-    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: `Please hand over ${order}.` }));
+    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: `Please hand over ${order}.` }, requester));
     await waitFor(`the parent turn of ${order} to end`, () => idle(agent.id));
     writeFileSync(`${handOverPath}-${order}-ended`, "");
     if (order === "long-work") continue;
@@ -595,7 +612,14 @@ try {
       ?.subagents?.at(-1)?.status;
     accessAfterParentTurn[order] = { ...JSON.parse(readFileSync(path, "utf8")), working, usage, row };
   }
-  const goesOn = { read: agent.id, approval: "accept", ended: "refused", working: true, usage: 2100 };
+  const goesOn = {
+    read: agent.id,
+    computer: "Requester laptop",
+    approval: "accept",
+    ended: "refused",
+    working: true,
+    usage: 2100,
+  };
   const finished = { ...goesOn, end: "completed", row: "completed" };
   const stopped = { ...goesOn, end: "stopped", row: "stopped" };
   assert.deepEqual(
@@ -607,6 +631,7 @@ try {
       "older-work": { ...finished, row: undefined },
       stopped: {
         read: "refused",
+        computer: "refused",
         approval: "decline",
         ended: "refused",
         end: "completed",
@@ -615,7 +640,7 @@ try {
         row: "stopped",
       },
     },
-    "A resumed helper keeps its tools after its parent turn ends, shows as working and can be stopped.",
+    "A resumed helper keeps its tools and the computer of its requester after its parent turn ends, shows as working and can be stopped.",
   );
 
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Please end the helper early." }));
@@ -650,6 +675,7 @@ try {
   process.exitCode = 1;
 } finally {
   await runCauseEffect(agents.stop()).catch(() => {});
+  clientComputer.dispose();
   closeReader();
   database.close();
   mkdirSync(OUT, { recursive: true });
