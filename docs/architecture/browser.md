@@ -1297,7 +1297,10 @@ same card, which opens its Vault item form with the agent's values and answers t
 form's field ids. Another remote client shows the ordinary form. Messaging threads refuse the tool.
 
 The browser host owns the protection state and serializes entry behind existing browser work. CDP
-resolves fields before consent and checks the document and origin again before entry. The host
+resolves fields before consent and checks the document and origin again before entry. After it enters a
+password, the field must hold the exact value, or the same number of one mask character (`*`, `•` or
+`●`), because some pages keep the real value in another field. A value of
+another length fails. The host
 ends a running recording and keeps the part before the entry for `recording_stop` (`stoppedReason:
 "secret-entry"`), suppresses page diagnostics, blocks inspection and capture, rejects remote input,
 and invalidates existing live-view streams. Capture protection remains after same-document navigation

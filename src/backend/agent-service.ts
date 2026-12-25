@@ -293,6 +293,7 @@ import type { ApprovalAutomationPolicy } from "./agent/approval-automation";
 import { AttachmentGateway } from "./agent/attachment-gateway";
 import { AGENT_ATTACHMENT_ITEM_TYPE, buildAttentionQueue } from "./agent/attention-queue";
 import {
+  type AgentPersonWait,
   type ApprovalResponder,
   AttentionRegistry,
   type LateAnswerKind,
@@ -521,7 +522,7 @@ import {
   readAgentInstructionsFile,
   saveAgentInstructionsFile,
 } from "./agent/workspace-instructions";
-import { confinedWritesAllowed, effectiveAgentFolders } from "./agent/workspace-sandbox";
+import { confinedReadsAllowed, confinedWritesAllowed, effectiveAgentFolders } from "./agent/workspace-sandbox";
 import type { AgentApiKeys } from "./agent-api-keys";
 import { type AgentClient, type AgentProvider, fixedContextCompaction } from "./agent-client";
 import type { AgentTables } from "./agent-data/agent-tables";
@@ -2077,12 +2078,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return agent !== undefined && workspaceAccessEnforced(agent);
       },
       confinedWritesAllowed: (agentId, threadId, paths) => {
-        const saved = store.get(agentId);
-        if (!saved) return false;
-        const agent = threadId
-          ? this.#threads.withThreadFolders(saved, this.#conversation.publicThreadId(agentId, threadId))
-          : saved;
-        return confinedWritesAllowed(agent, store.sharedRoot, paths);
+        const agent = this.#agentWithThreadFolders(agentId, threadId);
+        return agent !== undefined && confinedWritesAllowed(agent, store.sharedRoot, paths);
+      },
+      confinedReadsAllowed: (agentId, threadId, paths) => {
+        const agent = this.#agentWithThreadFolders(agentId, threadId);
+        return agent !== undefined && confinedReadsAllowed(agent, store.sharedRoot, paths);
       },
       beforeFileChangeAccepted: (client, threadId, agentId, paths) => {
         const workspace = store.get(agentId)?.workspacePath;
@@ -2856,6 +2857,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                     (agent) =>
                       (agent.usageLimitReturn?.provider === limit.provider &&
                         agent.usageLimitReturn.model === limit.model) ||
+                      this.#waitsOnAccount(agent, limit) ||
                       this.#runsLanesOn(agent.id, limit.provider),
                   ),
                 (agent) => Effect.sync(() => this.#drain.scheduleDrain(agent.id)),
@@ -3614,6 +3616,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         steerAgentMessage: (recipientAgentId, deliveryId) =>
           this.#steerAgentMessage(recipientAgentId, deliveryId, true),
         providerWait: (agentId, deliveryId) => this.#providerWait(agentId, deliveryId),
+        personWaits: (agentId, deliveryId) => this.#personWaits(agentId, deliveryId),
         searchWeb: (agentId, query) =>
           this.#searchWeb(agentId, query).pipe(Effect.mapError(({ cause }) => new ToolOperationFailed({ cause }))),
         providerVersion: (provider) => this.getStatus().providers?.find((row) => row.id === provider)?.version ?? null,
@@ -3975,6 +3978,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const work = this.#activeWork((agentId) => this.#queueWaits(agentId));
     if (this.#turn.holdsRestartForBackgroundWork(Date.now())) work.push("background-work");
     return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
+  }
+
+  #agentWithThreadFolders(agentId: string, threadId: string | null) {
+    const saved = this.#store.get(agentId);
+    return saved && threadId
+      ? this.#threads.withThreadFolders(saved, this.#conversation.publicThreadId(agentId, threadId))
+      : saved;
   }
 
   #queueWaits(agentId: string): boolean {
@@ -5975,6 +5985,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const changed = !sameAgentModelChoice(chosen(before), chosen(after));
     if (changed) this.#usageLimits.chosen(after.id, usageLimitOf(chosen(after)));
     if (changed || confirmed) this.#lowUsage.chosen(after, chosen(after));
+    if (changed) this.#drain.scheduleDrain(after.id);
   }
 
   #accountPin(
@@ -6766,6 +6777,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ) ||
       this.channels.ownsWaitingWork(agentId)
     );
+  }
+
+  #waitsOnAccount(agent: AgentSummary, { provider, accountId }: UsageLimitKey): boolean {
+    const run = runAccountOf(agent);
+    return run.provider === provider && run.accountId === accountId && this.#hasWaitingWork(agent.id);
   }
 
   #poolMove(agent: AgentSummary): AgentModelChoice | null {
@@ -11521,12 +11537,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const agent = this.#store.get(recipientAgentId);
     const entry = this.#mailbox.runningTurnEntry(deliveryId);
     if (!agent || entry === null) return Effect.succeed(null);
-    const taskId = this.#mailbox.taskIdForDelivery(deliveryId);
-    const task = taskId === null ? null : this.#runningTask(recipientAgentId, taskId);
-    const snapshot = taskId === null ? this.#conversation.snapshotToUpdate(recipientAgentId) : task?.snapshot;
+    const { taskId, task, snapshot } = this.#deliveryLane(recipientAgentId, deliveryId);
     if (!snapshot) return Effect.succeed(null);
     const ownTurn = this.#ownTurnReason(recipientAgentId, entry, snapshot.activeTurnId, taskId, deliveryId);
     return this.#steerWhenBusy(agent, task, snapshot, deliveryId, false, wait, Effect.void, false, ownTurn);
+  }
+
+  #deliveryLane(agentId: string, deliveryId: string) {
+    const taskId = this.#mailbox.taskIdForDelivery(deliveryId);
+    const task = taskId === null ? null : this.#runningTask(agentId, taskId);
+    return { taskId, task, snapshot: taskId === null ? this.#conversation.snapshotToUpdate(agentId) : task?.snapshot };
+  }
+
+  #personWaits(agentId: string, deliveryId: string): AgentPersonWait[] {
+    const turnId = this.#deliveryLane(agentId, deliveryId).snapshot?.activeTurnId;
+    return turnId ? this.#attention.waitsInTurn(agentId, turnId) : [];
   }
 
   #ownTurnReason(

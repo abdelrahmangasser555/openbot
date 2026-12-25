@@ -12,6 +12,7 @@ import type {
 import {
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
+  isAgentAnswer,
   MESSAGING_LIMITS,
   NO_ANSWER_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
@@ -1236,7 +1237,7 @@ export class MessagingThreads {
     }
     const answer =
       status === "completed" && turnId
-        ? ([...this.#turnMessages(link, turnId)].reverse().find(isAnswer)?.text ?? null)
+        ? ([...this.#turnMessages(link, turnId)].reverse().find(isAgentAnswer)?.text ?? null)
         : null;
     this.#publish({
       type: "finished",
@@ -1343,7 +1344,7 @@ export class MessagingThreads {
     quiet: boolean,
   ): Effect.fn.Return<void, MessagingThreadFailed> {
     const messages = yield* threadsStep(() => this.#turnMessages(link, turnId));
-    const answer = [...messages].reverse().find(isAnswer)?.text ?? null;
+    const answer = [...messages].reverse().find(isAgentAnswer)?.text ?? null;
     const files: MessagingAnswerFile[] = [];
     for (const message of messages) {
       if (message.author === "user") continue;

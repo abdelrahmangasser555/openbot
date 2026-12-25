@@ -182,6 +182,7 @@ import {
   isNoResponseRequestedAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
+  keptQuietAnswer,
   mayBecomeNoResponseRequestedAnswer,
   mayBecomeNoUpdateAnswer,
   mayBecomeRoutineNoUpdateLookalike,
@@ -196,6 +197,7 @@ import {
   teammateRequest,
   teammateUpdate,
   writesNoAnswer,
+  writesOnlyText,
 } from "./routine-quiet-runs";
 import {
   addReportToAnswer,
@@ -837,6 +839,7 @@ export class TurnLifecycle {
   readonly #loopRestartChats = new Map<string, Map<string, number>>();
   readonly #loopRestartTurns = new Set<string>();
   readonly #noUpdateTurns = new Set<string>();
+  readonly #answeredBeforeNoUpdate = new Set<string>();
   readonly #turnOutcomes = new Map<string, RoutineRunOutcome>();
   readonly #reportChecks = new Map<string, { taskId: string | null; stopped: boolean }>();
   readonly #turnPlanMarks = new Map<string, TurnPlanMark>();
@@ -1254,6 +1257,7 @@ export class TurnLifecycle {
     this.#emptyAnswerRetries.clear();
     this.#runningTurns.clear();
     this.#noUpdateTurns.clear();
+    this.#answeredBeforeNoUpdate.clear();
     this.#turnOutcomes.clear();
     this.#reportChecks.clear();
     this.#turnPlanMarks.clear();
@@ -4692,7 +4696,7 @@ export class TurnLifecycle {
       this.#continuesQuietTurns(running?.continues, deliveries) ||
       this.#quietResultTurn(this.#threadSnapshot(agentId, threadId), turnId, deliveries)
     ) {
-      this.#noUpdateTurns.add(turnId);
+      this.#acceptNoUpdate(agentId, threadId, turnId);
       if (this.#reportedFailures.has(turnId)) return "shown";
       this.#armQuietEnd(agentId, turnId);
       return "quiet";
@@ -4709,13 +4713,28 @@ export class TurnLifecycle {
       )
     )
       return null;
-    this.#noUpdateTurns.add(turnId);
+    this.#acceptNoUpdate(agentId, threadId, turnId);
     if (this.#reportedFailures.has(turnId)) return "shown";
     if (this.#quietRoutineTurn(agentId, threadId, deliveries, true)) {
       this.#armQuietEnd(agentId, turnId);
       return "quiet";
     }
     return this.#quietRoutineTurn(agentId, threadId, deliveries, true, () => true) ? "unanswered" : "shown";
+  }
+
+  #acceptNoUpdate(agentId: string, threadId: string, turnId: string): void {
+    if (!this.#noUpdateTurns.has(turnId)) this.#noteAnswerBeforeNoUpdate(agentId, threadId, turnId);
+    this.#noUpdateTurns.add(turnId);
+  }
+
+  #noteAnswerBeforeNoUpdate(agentId: string, threadId: string, turnId: string): void {
+    if (
+      !this.#noUpdateSteps.has(turnId) &&
+      this.#threadSnapshot(agentId, threadId).messages.some(
+        (message) => message.author === "assistant" && message.turnId === turnId && keptQuietAnswer(message),
+      )
+    )
+      this.#answeredBeforeNoUpdate.add(turnId);
   }
 
   #quietAfterNoUpdate(agentId: string, threadId: string, turnId: string): boolean {
@@ -5037,6 +5056,7 @@ export class TurnLifecycle {
       const noUpdateSteps = this.#noUpdateSteps.get(turnId);
       this.#noUpdateSteps.delete(turnId);
       const noUpdateCalled = this.#noUpdateTurns.delete(turnId);
+      const answeredBeforeNoUpdate = this.#answeredBeforeNoUpdate.delete(turnId);
       const taskStarted = this.#taskStartTurns.delete(turnId);
       const planMark = this.#turnPlanMarks.get(turnId);
       this.#turnPlanMarks.delete(turnId);
@@ -5611,8 +5631,11 @@ export class TurnLifecycle {
       const lateResult =
         settles &&
         noUpdateCalled &&
-        writesNoAnswer(snapshot, turnId) &&
-        this.#quietResultTurn(snapshot, turnId, deliveries);
+        ((writesNoAnswer(snapshot, turnId) && this.#quietResultTurn(snapshot, turnId, deliveries)) ||
+          (!answeredBeforeNoUpdate &&
+            !deliveries.some(({ delivery }) => this.#mailbox.steeredIntoOtherWork(delivery.id)) &&
+            writesOnlyText(snapshot, turnId) &&
+            this.#resultsAfterAnswer(snapshot, turnId, deliveries)));
       const quietTurn =
         settles &&
         (this.#continuesQuietTurns(running?.continues, deliveries) ||
@@ -6540,6 +6563,7 @@ export class TurnLifecycle {
     this.#contextFullTurns.delete(turnId);
     this.#compactionRefusedTurns.delete(turnId);
     this.#noUpdateTurns.delete(turnId);
+    this.#answeredBeforeNoUpdate.delete(turnId);
     this.#taskStartTurns.delete(turnId);
   }
 
@@ -7049,6 +7073,7 @@ export class TurnLifecycle {
       else if (mcpTool) running.openMcpTools.set(item.id, mcpTool);
     }
     const failure = completed ? toolFailureText(item, (text) => this.#hooks.redactMcp(text)) : null;
+    if (isToolItem(item) && isNoUpdateToolCall(item)) this.#noteAnswerBeforeNoUpdate(agentId, threadId, turnId);
     this.#observeTraceStep(turnId, item, { completed, toolProgress, failure });
     const progress = toolProgress ?? (lastToolClosed ? sourceText("status.agent.toolResultReviewing") : null);
     if (progress) {

@@ -101,6 +101,7 @@ export interface AgentClient {
   unsentPrompt?(externalThreadId: string): UnsentPrompt | null;
   runsTypedCommand?(externalThreadId: string, text: string): Effect.Effect<boolean>;
   blockedThreads?(): ReadonlySet<string>;
+  mustResume?(externalThreadId: string): boolean;
   readonly replaceForNextTurn?: (threadIds: readonly string[]) => Effect.Effect<boolean>;
   prepareCompaction?(
     externalThreadId: string,

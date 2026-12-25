@@ -18,6 +18,7 @@ import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "
 import type { PlanUpdateStep } from "./agent/plan-updates";
 import { isSpentBalanceDiagnostic, isUsageLimitDiagnostic } from "./agent/provider-diagnostics";
 import { reportsMissingKimiGitBash } from "./agent-client";
+import { copilotReadPaths } from "./copilot-path-request";
 import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import {
@@ -183,6 +184,7 @@ export interface AcpFlavor {
   partialModelsAtStart?: true;
   noModelsAfterRetry?(argv: readonly string[], process: { pid: number | null; startedAt: number }): string;
   accountWithoutModels?(reason: string): boolean;
+  unreachableWithoutModels?(reason: string): boolean;
   processWideModel?: true;
   setsConfigOnlyOnChange?: true;
   modelSetUnsaved?(error: RequestError): boolean;
@@ -327,6 +329,7 @@ export interface AcpFlavor {
   toolNameInTitle?: true;
   serverToolTitle?: true;
   webRequest?(toolCall: RequestPermissionRequest["toolCall"]): boolean;
+  untrustedReadPaths?(toolCall: RequestPermissionRequest["toolCall"], cwd: string, command: string | null): string[];
   sessionMeta?: NewSessionRequest["_meta"];
   openedSessionNotice?: { method: string; params: DynamicRecord };
   workspaceAsAdditionalDirectory?: true;
@@ -383,6 +386,7 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   openToolStallMs: 30 * 60_000,
   clientMeta: { "github.com/copilot": { events: ["session.error", "session.info"] } },
   replyEvent: copilotReplyEvent,
+  untrustedReadPaths: copilotReadPaths,
 };
 
 function copilotReplyEvent(method: string, params: DynamicRecord): AcpReplyEvent | null {
@@ -1215,7 +1219,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     unsentTaskTurns: KIMI_TASK_TURNS,
     messagePerId: true,
   },
-  copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
+  copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000, untrustedReadPaths: copilotReadPaths },
   "cursor-agent": { ...CUSTOM_ACP_FLAVOR, trustFolder: trustCursorFolder, turnStallMs: CURSOR_TURN_STALL_MS },
   devin: {
     ...CUSTOM_ACP_FLAVOR,

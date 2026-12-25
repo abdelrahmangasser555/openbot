@@ -249,6 +249,7 @@ import { systemHourCycle } from "./system-hour-cycle";
 import { TeardownRegistry } from "./teardown-registry";
 import type { TraceFile } from "./trace-file";
 import { setIpcCallObserver } from "./trusted-ipc";
+import { saveBrowserBeforeInstall } from "./update-browser-save";
 import { macShipItDirectory, shipItInstallInProgress } from "./update-install-guard";
 import { holdWakeOverUpdateRestart } from "./update-restart-wake-hold";
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
@@ -2622,7 +2623,7 @@ async function prepareForUpdateInstall(deadlineMs = UPDATE_INSTALL_TIMEOUT_MS): 
   holdWakeOverUpdateRestartWhenKeptAwake();
   holdRoutinesOverUpdateRestart();
   recordExit("update");
-  if (services) await runCauseEffect(services.browser.flushPersistentStorage());
+  if (services) await Effect.runPromise(saveBrowserBeforeInstall(services.browser.flushPersistentStorage()));
   await prepareForShutdown(deadlineMs);
 }
 

@@ -4925,6 +4925,65 @@ try {
       return { later };
     });
 
+  const pickBackup = (agentId: string) =>
+    runCauseEffect(service.updateAgent({ agentId, provider: "claude", model: BACKUP }));
+  for (const [name, start, model, holdsBackup] of [
+    ["when another agent's hold on the model ends", () => passTime(12), PRIMARY, false],
+    ["when the user picks another model of the provider", pickBackup, BACKUP, false],
+    ["when the user picks a held model of the provider", pickBackup, BACKUP, true],
+  ] as const)
+    await higherBackupCheck(`a message that waits beside a thread starts ${name}`, async () => {
+      await rm(heldTurnFile, { force: true });
+      const busy = await withBackup("Busy");
+      const refused = await withBackup("Refused");
+      if (holdsBackup) {
+        const order = [
+          { provider: "claude" as const, model: BACKUP },
+          { provider: "codex" as const, model: CODEX_MODEL },
+        ];
+        for (const { id } of [busy, refused])
+          await runCauseEffect(service.updateAgent({ agentId: id, backupModels: { automatic: true, order } }));
+        const holder = await withBackup("Holder");
+        const backupModels = { automatic: true, order: [{ provider: "claude" as const, model: PRIMARY }] };
+        await runCauseEffect(
+          service.updateAgent({ agentId: holder.id, provider: "claude", model: BACKUP, backupModels }),
+        );
+        const held = await send(holder.id, "rate-limit-backup");
+        assert.equal(held.status, "completed", `The message completes on the other model: ${held.error}`);
+      }
+      const before = turns().length;
+      const task = await runCauseEffect(service.startTask({ agentId: busy.id, text: "held-answer" }));
+      await waitFor("the thread to start", () =>
+        turns()
+          .slice(before)
+          .some((turn) => turn.input.includes("held-answer")),
+      );
+      const moved = await send(refused.id, "rate-limit-hold");
+      assert.equal(moved.status, "completed", `The refused message completes: ${moved.error}`);
+      const movedTo = holdsBackup ? CODEX_MODEL : BACKUP;
+      assert.equal(agentOf(refused.id).model, movedTo, "The rate limit moved the other agent to its backup model.");
+      const receipt = await runCauseEffect(service.sendMessage({ agentId: busy.id, text: "beside the thread" }));
+      const deliveryId = receipt.deliveries[0]?.id;
+      assert.ok(deliveryId, "The message has a delivery.");
+      await passTime(2);
+      const status = () => mailbox.getDelivery(deliveryId)?.delivery.status;
+      assert.equal(status(), "queued", "The hold keeps the message in the queue while the thread works.");
+      await start(busy.id);
+      await waitFor("the message to complete beside the thread", () => status() === "completed");
+      const threadTurn = service.readTask(busy.id, task.id).activeTurnId;
+      assert.notEqual(threadTurn, null, "The thread still works.");
+      const ran = turns()
+        .slice(before)
+        .filter((turn) => turn.input.includes("beside the thread"))
+        .map((turn) => turn.model);
+      assert.deepEqual(ran, [model], "The message ran one time.");
+      writeFileSync(heldTurnFile, "release");
+      await waitFor("the thread to complete", () =>
+        service.readTask(busy.id, task.id).messages.some((message) => message.text === "Done."),
+      );
+      return { ran };
+    });
+
   await higherBackupCheck("an error that cannot run again after a move up sends the next message down", async () => {
     const agent = await onFirstBackup("Step up acted");
     failing([PRIMARY]);

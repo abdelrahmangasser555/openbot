@@ -10,6 +10,7 @@ import {
   decodeHostWhatsAppOverview,
   type MessagingConnection,
   NO_ANSWER_NOTICE_ITEM_TYPE,
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   type WhatsAppLinkState,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
@@ -1875,6 +1876,43 @@ async function run() {
         await assert.rejects(postAs(agents, "agent-whatsapp-e2e", OWNER_JID, text), /Nothing was posted/);
       assert.equal(phone.sent.length, sentBefore, "A quiet token was posted.");
       return { refused: true };
+    });
+
+    await step("quiet follow-up turn: text folded after routine_no_update posts nothing (#35580)", async () => {
+      const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER_JID, "dm");
+      assert.ok(link, "No conversation for the owner's chat.");
+      const scope = Effect.runSync(Scope.make());
+      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-folded-quiet-follow-up" };
+      const finished: { followUp: boolean; quiet: boolean; answer: string | null }[] = [];
+      const stopListening = agents.messaging.onActivity((activity) => {
+        if (activity.type === "finished" && activity.turnId === turn.turnId)
+          finished.push({ followUp: activity.followUp, quiet: activity.quiet === true, answer: activity.answer });
+      });
+      agents.messaging.event({ type: "turn-started", ...turn, origin: "unknown" }, scope);
+      const notes = "Turn ended without posting anything.";
+      const snapshot = database.readConversation(link.agentId, link.threadId);
+      snapshot.messages.push({
+        id: `${turn.turnId}:answer`,
+        turnId: turn.turnId,
+        author: "assistant",
+        text: notes,
+        itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+        createdAt: new Date().toISOString(),
+        status: "completed",
+      });
+      database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
+      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed", quiet: true }, scope);
+      await until(() => finished.length > 0, "the end of the quiet follow-up turn");
+      stopListening();
+      assert.deepEqual(finished, [{ followUp: true, quiet: true, answer: null }]);
+      const marker = message({ chat: OWNER_JID, fromMe: true, text: "folded quiet marker" });
+      phone.current().receive([marker]);
+      await until(() => phone.reactedTo(marker.key.id), "the marker after the quiet follow-up turn");
+      const sentTexts = phone.sent.flatMap((sent) =>
+        "text" in sent.content && typeof sent.content.text === "string" ? [sent.content.text] : [],
+      );
+      assert.ok(!sentTexts.some((text) => text.includes(notes)), "The folded text of the quiet turn reached WhatsApp.");
+      return { finished };
     });
 
     await step(

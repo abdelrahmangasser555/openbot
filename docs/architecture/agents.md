@@ -219,6 +219,13 @@ the relayed result (`MailboxStore.hasSentResultFor`), so both decide the same. T
 request and a reply from a later turn do not count. The import also reads the stored file and question
 messages of the turn, because the provider history does not hold them. A reply to a message of the
 agent can hold the result that the user asked for, so it is never quiet.
+A teammate result that comes after the agent already answered in the same chat
+(`#resultsAfterAnswer`, #19898) is the exception: it ends quiet after a `routine_no_update` call. Text
+that the agent writes in that turn becomes quiet answers too, because the tool told it that the turn
+ends without a message (#35580). A file, an image or a question keeps the turn shown. So does an
+answer that the turn wrote before its first `routine_no_update` call, such as the answer to an earlier
+result steered into the same turn, and a message that was steered into the turn
+(`steeredIntoOtherWork`), because the text can be its answer: the turn then ends as it did before #35580.
 
 A quiet turn can start background work, such as a background command or subagent. When it ends while
 no turn runs, Claude starts a turn of its own to answer it, and no delivery started that turn. The
@@ -2359,6 +2366,9 @@ as a provider error (`UsageLimitGate.failed`), puts the message back in the queu
 next ready backup runs it. Before, the message failed and the agent stayed on the model that did not
 answer, so each new message failed too. With no ready backup, the message fails with the error as
 before (#32557).
+An agent that runs a thread cannot move, so a message in its main chat waits for the end of the hold.
+At that time (`UsageLimitHooks.released`), or when the user picks another model of the same provider,
+the agent's queue drains again (#39440).
 The step in which a channel lead routes a message does the same when a request that starts its session
 (`initialize`, `config/read` or `thread/start`) has no answer in time (`routingStartTimeout`): the lead
 moves to its backup, and the message is routed again. With no ready backup, the task stops with
@@ -2700,6 +2710,11 @@ are 2,147,483,647 ms. An explicit shorter wait still works. The settings specify
 returns control to the model. They do not limit how long the shell process can run. A model
 that calls a native tool alone can still get a session ID and make another request.
 
+OpenBot ends a Codex turn that sends nothing for 15 minutes. The time starts at the `turn/start`
+reply, because a thread that lost its subscription runs a turn without a `turn/started` event. After
+such a turn ends, OpenBot sends `thread/resume` before the next turn, so its events come back.
+`bun run test:codex-hung-app-server` checks this.
+
 After an hour without activity in a tool, OpenBot checks with Codex before it ends a quiet
 command. The limit for a persistent turn is 25 hours. For a command that still has its initial
 wait, the live terminal must match the item and process IDs. If Codex already got a session ID,
@@ -2864,6 +2879,8 @@ in the person's turn would make them refuse the person's own request (#11165).
 For each of these waits in a chat or a thread, the `send_message` result gives `queuedBecause`
 (`OwnTurnReason`) and a `note` that says why the message waits and what the sender can do (#35995).
 A setting, a provider or a routine run that stops every steer to the recipient is named first.
+When the recipient's provider cannot steer, `queuedBecause` is `provider-unsupported`. Its `note` says that the
+message is saved and starts by itself, and names the approval, answer or browser step that the blocking turn waits for (#39519).
 When no turn runs and the message waits for the recipient's provider, `queuedBecause` is `sign-in` or
 `provider-restart` (`ProviderWait`), with a `note` (#37945). There is no reason when a backup model takes
 the message at once.
