@@ -328,6 +328,7 @@ async function modelsWhileAnotherProviderStarts(): Promise<NonNullable<Report["s
     `#!/bin/sh\ncase "$1" in --version) echo "${runtimeLock.kimi.version}"; exit 0;; esac\nexec sleep 60\n`,
   );
   await chmod(kimi, 0o755);
+  const savedKimiPath = process.env.OPENBOT_KIMI_PATH;
   process.env.OPENBOT_KIMI_PATH = kimi;
   const providers = providerRuntime(folder, {
     requestTimeoutMs: 8_000,
@@ -343,7 +344,8 @@ async function modelsWhileAnotherProviderStarts(): Promise<NonNullable<Report["s
   } finally {
     for (const client of await runCauseEffect(providers.dispose())) await runCauseEffect(client.stop());
     await started;
-    delete process.env.OPENBOT_KIMI_PATH;
+    if (savedKimiPath === undefined) delete process.env.OPENBOT_KIMI_PATH;
+    else process.env.OPENBOT_KIMI_PATH = savedKimiPath;
   }
 }
 

@@ -66,7 +66,7 @@ export class ModelCatalog {
   #models = withPublicIds(structuredClone(FALLBACK_MODELS));
   readonly #sources = new Map<AgentProvider, ProviderModelSource>();
   readonly #startSettings = new WeakMap<AgentClient, string>();
-  readonly #listedClients = new WeakSet<AgentClient>();
+  readonly #listedProviders = new Set<AgentProvider>();
 
   constructor(options: ModelCatalogOptions) {
     this.#options = options;
@@ -233,8 +233,7 @@ export class ModelCatalog {
           if (scope && scope.provider !== provider) return notRead;
           const client = clients.get(provider);
           if (!client) {
-            if (catalog.hiddenWhenSignedOut && this.#options.isSignedOut(provider))
-              this.replaceProviderModels(provider, []);
+            if (catalog.hiddenWhenSignedOut && this.#options.isSignedOut(provider)) this.#show(provider, []);
             return notRead;
           }
           const startedAt = performance.now();
@@ -251,7 +250,7 @@ export class ModelCatalog {
             const listedNone = catalog.fallback !== undefined && listed === 0;
             if (!replaced(provider)) {
               if (listedNone) this.#keepModels(provider, catalog);
-              else this.#publish(provider, client, sorted);
+              else this.#publish(provider, sorted);
             }
             return { provider, fresh: !listedNone, timedOut: false, failed: false, sourceChanged };
           }).pipe(
@@ -290,7 +289,7 @@ export class ModelCatalog {
     const client = this.#options.client(provider);
     const catalog = BUILT_IN_PROVIDER_DRIVERS.find((driver) => driver.id === provider)?.catalog ?? {};
     if (!client) return false;
-    const alreadyListed = () => options.onlyFirstList === true && this.#listedClients.has(client);
+    const alreadyListed = () => options.onlyFirstList === true && this.#listedProviders.has(provider);
     if (alreadyListed()) return false;
     const startedAt = performance.now();
     const result = yield* Effect.result(this.read(client, catalog, this.#options.requestTimeoutMs));
@@ -311,7 +310,7 @@ export class ModelCatalog {
     if ((catalog.fallback || options.quiet) && listed === 0) return false;
     yield* this.#readSource(provider, client, catalog);
     if (this.#options.client(provider) !== client || alreadyListed()) return false;
-    this.#listedClients.add(client);
+    this.#listedProviders.add(provider);
     this.replaceProviderModels(provider, models);
     return true;
   });
@@ -320,15 +319,19 @@ export class ModelCatalog {
     return this.#models.filter((model) => model.provider === provider);
   }
 
-  #publish(provider: AgentProvider, client: AgentClient, models: AgentModelOption[]): void {
-    this.#listedClients.add(client);
+  #publish(provider: AgentProvider, models: AgentModelOption[]): void {
+    this.#listedProviders.add(provider);
+    this.#show(provider, models);
+  }
+
+  #show(provider: AgentProvider, models: AgentModelOption[]): void {
     if (isDeepStrictEqual(this.#modelsOf(provider), models)) return;
     this.replaceProviderModels(provider, models);
     this.#options.modelsChanged?.();
   }
 
   #keepModels(provider: AgentProvider, catalog: ProviderModelCatalog): void {
-    if (catalog.fallback) this.replaceProviderModels(provider, catalog.fallback(this.#modelsOf(provider)));
+    if (catalog.fallback) this.#show(provider, catalog.fallback(this.#modelsOf(provider)));
   }
 
   replaceProviderModels(provider: AgentProvider, models: AgentModelOption[]): void {

@@ -860,8 +860,8 @@ adds its rule there, not in the catalog.
 
 A refresh shows the models of each provider when its own read ends, and does not wait for the slowest
 provider (#40571). A failed read keeps the models that are listed at that time. When several providers
-start together, such as at launch, a provider that is ready before the others gets one early read
-(`listModelsWhileOthersStart`). This read only shows the models. The refresh after all starts still
+start together, such as at launch, a provider that is ready before the others and has listed no models
+since OpenBot started gets one early read (`listModelsWhileOthersStart`). This read only shows the models. The refresh after all starts still
 decides if an agent must leave a model, because the first list of a provider can be partial.
 
 Claude sets `relistWhileRunning`, so a Claude Code that the user updates shows its new models within
