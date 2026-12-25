@@ -609,6 +609,45 @@ async function checkThread(page: Page): Promise<void> {
   );
 }
 
+async function checkThreadDiagram(page: Page): Promise<void> {
+  await openStory(page, THREAD);
+  const diagram = ["```mermaid", "flowchart TD", ...[1, 2, 3, 4, 5].map((n) => `  A${n} --> A${n + 1}`), "```"].join(
+    "\n",
+  );
+  const loaded = history.map((message) =>
+    message.id === "history-29" ? { ...message, body: `${diagram}\n\n${paragraph}` } : message,
+  );
+  const show = (steps: number, answer: string | null, running: boolean) =>
+    updateStoryArgs(page, THREAD, {
+      messages: [...loaded, ...answerMessages("thread", { steps, notes: [], answer })],
+      steps: Array.from({ length: steps }, (_, index) => ({
+        id: `s-${index}`,
+        kind: "thinking",
+        text: `Part ${index}`,
+      })),
+      answerId: answer === null ? null : "thread:assistant",
+      running,
+    });
+  await show(1, null, true);
+  const drawn = await page.locator(`${THREAD_AREA} [data-preview-kind="mermaid"] img`).elementHandle();
+  assert.ok(drawn, "The diagram is missing.");
+  await page.waitForTimeout(CARD_WAIT_MS);
+  await scrollToLatest(page, THREAD_AREA);
+  await record(page, "ask", THREAD_AREA);
+  await show(1, "Yes.", true);
+  await page.waitForTimeout(FRAME_WAIT_MS);
+  await show(1, "Yes. The plan is ready.", true);
+  await show(1, "Yes. The plan is ready.", false);
+  await page.waitForTimeout(CARD_WAIT_MS);
+  const samples = await recorded(page);
+  const keptDiagram = await drawn.evaluate((image) => image.isConnected);
+  check(
+    "Side thread: a turn end keeps a finished diagram and stays at the latest message",
+    keptDiagram && last(samples).below <= 1,
+    { keptDiagram, frames: samples.length, after: last(samples) },
+  );
+}
+
 async function checkThreadQuestion(page: Page): Promise<void> {
   await openStory(page, THREAD_QUESTION, THREAD_AREA);
   const turnId = "thread-turn";
@@ -714,10 +753,10 @@ async function checkThreadQuestion(page: Page): Promise<void> {
 const browser = await chromium.launch({ channel: "chrome", args: ["--disable-smooth-scrolling"] });
 try {
   const size = { viewport: { width: 1100, height: 820 } };
-  const pages = await Promise.all(Array.from({ length: 6 + LATE_RECORDS.length }, () => browser.newPage(size)));
+  const pages = await Promise.all(Array.from({ length: 7 + LATE_RECORDS.length }, () => browser.newPage(size)));
   for (const page of pages) page.setDefaultTimeout(120_000);
-  const [classic, natural, thread, loaded, cards, threadQuestion, ...late] = pages;
-  assert.ok(classic && natural && thread && loaded && cards && threadQuestion, "A page is missing.");
+  const [classic, natural, thread, loaded, cards, threadQuestion, threadDiagram, ...late] = pages;
+  assert.ok(classic && natural && thread && loaded && cards && threadQuestion && threadDiagram, "A page is missing.");
   await Promise.all([
     checkChat(classic, "classic"),
     checkChat(natural, "natural"),
@@ -725,13 +764,14 @@ try {
     checkPages(loaded),
     checkCards(cards),
     checkThreadQuestion(threadQuestion),
+    checkThreadDiagram(threadDiagram),
     ...late.map((page, index) => {
       const record = LATE_RECORDS[index];
       assert.ok(record, "A late record is missing.");
       return checkLateRecord(page, record);
     }),
   ]);
-  report.passed = report.checks.length === 27 && report.checks.every(({ passed }) => passed);
+  report.passed = report.checks.length === 28 && report.checks.every(({ passed }) => passed);
 } finally {
   await browser.close();
   mkdirSync(out, { recursive: true });

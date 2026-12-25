@@ -56,22 +56,26 @@ export function CodePreview(props: {
   let resize: HTMLDivElement | undefined;
   let views: HTMLDivElement | undefined;
 
-  createEffect(
+  const diagramRequest = createMemo(
     () => {
-      diagramAttempt();
+      const attempt = diagramAttempt();
       return props.kind === "mermaid" && !props.streaming && !remoteBlocked()
-        ? { source: props.block.code, scheme: documentColorScheme() }
+        ? { source: props.block.code, scheme: documentColorScheme(), attempt }
         : null;
     },
-    (drawn) => {
-      const run = ++diagramRun;
-      if (drawn === null) return;
-      setDiagram({ status: "drawing" });
-      void mermaidDiagram(drawn.source, drawn.scheme).then((result) => {
-        if (run === diagramRun) setDiagram(result);
-      });
+    {
+      equals: (previous, next) =>
+        previous?.source === next?.source && previous?.scheme === next?.scheme && previous?.attempt === next?.attempt,
     },
   );
+  createEffect(diagramRequest, (drawn) => {
+    const run = ++diagramRun;
+    if (drawn === null) return;
+    setDiagram({ status: "drawing" });
+    void mermaidDiagram(drawn.source, drawn.scheme).then((result) => {
+      if (run === diagramRun) setDiagram(result);
+    });
+  });
   onSettled(() => () => {
     diagramRun += 1;
   });
