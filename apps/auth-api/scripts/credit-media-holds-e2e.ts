@@ -117,7 +117,7 @@ function holds(rig: Rig) {
       jobId: String(row.job_id),
       status: String(row.status),
       outcome: row.outcome === null ? null : String(row.outcome),
-      providerJobId: row.providerJobId === null ? null : String(row.provider_job_id),
+      providerJobId: row.provider_job_id === null ? null : String(row.provider_job_id),
     }));
 }
 

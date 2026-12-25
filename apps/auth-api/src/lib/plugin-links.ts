@@ -4,8 +4,20 @@ import { OPENBOT_SITE_URL } from "./site-metadata";
 const PLUGIN_INDEX_ROUTE = "/plugins";
 export const PLUGIN_DETAIL_ROUTE = "/plugins/$slug";
 
-export function pluginPath(slug: string): string {
+const PLUGIN_PATH = /^\/plugins\/[a-z0-9][a-z0-9-]{0,62}$/u;
+
+export type PluginPath = `${typeof PLUGIN_INDEX_ROUTE}/${string}`;
+
+export function pluginPath(slug: string): PluginPath {
   return `${PLUGIN_INDEX_ROUTE}/${slug}`;
+}
+
+export function isPluginPath(path: string): path is PluginPath {
+  return PLUGIN_PATH.test(path);
+}
+
+export function pluginSlugFromPath(path: PluginPath): string {
+  return path.slice(PLUGIN_INDEX_ROUTE.length + 1);
 }
 
 export function pluginIconPath(slug: string, appId?: string): string {

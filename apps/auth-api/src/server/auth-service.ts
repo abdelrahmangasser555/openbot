@@ -1172,7 +1172,7 @@ export class AuthService {
       return yield* new AuthServiceError(
         429,
         "rate_limited",
-        "Too many sign-in attempts. Try again later.",
+        key.startsWith("start:") ? sourceText("error.team.tooManySignInAttempts") : sourceText("error.kind.rateLimit"),
         retryAfterSeconds,
       );
     }

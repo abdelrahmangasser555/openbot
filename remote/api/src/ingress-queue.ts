@@ -130,6 +130,11 @@ export class IngressQueue {
     this.#bytes = 0;
   }
 
+  get sealing(): boolean {
+    for (const queue of this.#queues.values()) if (queue.some((entry) => !entry.sealed)) return true;
+    return false;
+  }
+
   handOver(): HandedOverQueue {
     const now = this.#now();
     const entries: HandedOverQueue["entries"] = [];
@@ -148,7 +153,11 @@ export class IngressQueue {
       }
     }
     const keys = [...this.#keys];
-    this.#queues.clear();
+    for (const [hostId, queue] of [...this.#queues]) {
+      const sealing = queue.filter((entry) => !entry.sealed);
+      if (sealing.length > 0) this.#queues.set(hostId, sealing);
+      else this.#queues.delete(hostId);
+    }
     this.#bytes = 0;
     return { keys, entries };
   }

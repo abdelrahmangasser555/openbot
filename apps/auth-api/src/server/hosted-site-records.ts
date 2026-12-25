@@ -259,6 +259,8 @@ const RESERVED_PREFIXES = new Set([
   "www",
 ]);
 
+const SLUG_PADDING = ["interactive", "static", "website"];
+
 export function slugWords(value: string): string[] {
   const words = value
     .normalize("NFKD")
@@ -268,7 +270,10 @@ export function slugWords(value: string): string[] {
     .trim()
     .split(/\s+/u)
     .filter((word, index, all) => word.length >= 2 && !RESERVED_PREFIXES.has(word) && all.indexOf(word) === index);
-  while (words.length < 3) words.push(["interactive", "static", "website"][words.length] ?? "project");
+  while (words.length < 3) {
+    const choices = [...SLUG_PADDING.slice(words.length), ...SLUG_PADDING];
+    words.push(choices.find((word) => !words.includes(word)) ?? "project");
+  }
   return words;
 }
 

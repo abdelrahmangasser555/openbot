@@ -1,6 +1,8 @@
 import { FIRST_TOUCH_CAMPAIGN_FIELDS, type FirstTouch, parseFirstTouch } from "@openbot/contracts/first-touch";
 import { Effect, Schema } from "effect";
 import { safeScreenPath } from "../lib/analytics";
+import { isPluginPath, pluginSlugFromPath } from "../lib/plugin-links";
+import { findPlugin } from "../lib/plugins";
 import type { AccountAnalytics, AttributionSource } from "./account-analytics";
 
 const CHECKOUT_ATTRIBUTION_WINDOW_MS = 24 * 60 * 60_000;
@@ -33,7 +35,12 @@ export class AccountAttributionError extends Schema.TaggedError<AccountAttributi
 
 export function requestFirstTouch(value: unknown): FirstTouch | null {
   const touch = parseFirstTouch(value);
-  return touch && safeScreenPath(touch.landingPage) === touch.landingPage ? touch : null;
+  return touch && isKnownLandingPage(touch.landingPage) ? touch : null;
+}
+
+function isKnownLandingPage(path: string): boolean {
+  if (isPluginPath(path)) return findPlugin(pluginSlugFromPath(path)) !== null;
+  return safeScreenPath(path) === path;
 }
 
 export class AccountAttribution {

@@ -16,6 +16,7 @@ import { COMMERCIAL_LICENSE_ROUTE } from "./commercial-license";
 import { CONTACT_TOPICS } from "./contact";
 import { CONTENT_COLLECTIONS } from "./content";
 import { type CollectionId, type ContentCollection, findArticle } from "./content-collection";
+import { CREDITS_ROUTE } from "./credits-page";
 import { DOWNLOAD_PLATFORM_ORDER, type DownloadPlatform } from "./download-platforms";
 import { DPA_ROUTE } from "./dpa";
 import {
@@ -27,6 +28,7 @@ import {
 } from "./landing-links";
 import { MARKETPLACE_TAB_ROUTES } from "./marketplace-routes";
 import { MOBILE_APPS } from "./mobile-apps";
+import { isPluginPath, type PluginPath } from "./plugin-links";
 import { PRICING_ROUTE } from "./pricing-page";
 import { PRIVACY_POLICY_ROUTE } from "./privacy-policy";
 import { localizedPagePath, TRANSLATED_SITE_LOCALES } from "./site-paths";
@@ -139,6 +141,9 @@ export type LandingScreenPath =
   | "/join"
   | "/contact"
   | "/billing/return"
+  | "/changelog"
+  | "/agents"
+  | typeof CREDITS_ROUTE
   | typeof TEAMS_ROUTE
   | typeof PRICING_ROUTE
   | typeof BRAND_ROUTE
@@ -149,6 +154,7 @@ export type LandingScreenPath =
   | typeof CLA_ROUTE
   | DownloadPagePath
   | MarketplaceTabPath
+  | PluginPath
   | CollectionIndexRoute
   | `${CollectionIndexRoute}/${string}`;
 
@@ -156,6 +162,9 @@ const FIXED_SCREEN_PATHS = [
   "/",
   "/join",
   "/contact",
+  "/changelog",
+  "/agents",
+  CREDITS_ROUTE,
   TEAMS_ROUTE,
   PRICING_ROUTE,
   BRAND_ROUTE,
@@ -173,7 +182,7 @@ const FIXED_SCREEN_PATHS = [
 ] as const satisfies readonly LandingScreenPath[];
 
 export function safeScreenPath(path: string): LandingScreenPath {
-  if (isOneOf(FIXED_SCREEN_PATHS, path)) return path;
+  if (isOneOf(FIXED_SCREEN_PATHS, path) || isPluginPath(path)) return path;
   const article = articleFromPath(path);
   if (!article) return "/";
   return `/${article.collection}/${article.slug}`;

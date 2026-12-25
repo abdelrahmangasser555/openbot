@@ -91,7 +91,7 @@ export const storeAccountAvatar = Effect.fn("AvatarStorage.store")(function* (
   const avatarUrl = `/v1/avatars/${encodeURIComponent(user.id)}?v=${version}`;
   const updated = yield* Effect.result(updateAvatar(service, token, avatarUrl, user.avatarUrl));
   if (Result.isFailure(updated)) {
-    yield* avatarCall(() => bucket.delete(key));
+    yield* avatarCall(() => bucket.delete(key)).pipe(Effect.catch(() => Effect.void));
     return yield* updated.failure;
   }
   yield* deletePreviousAvatar(bucket, user);

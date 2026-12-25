@@ -705,7 +705,6 @@ async function gatewayFlow() {
     [422, "media_request_refused", "refused"],
     [401, "media_unavailable", "refused"],
     [402, "media_unavailable", "refused"],
-    [429, "media_busy", "refused"],
   ];
   for (const [status, code, outcome] of refusedStatuses) {
     upstream.setSubmitStatus(status);
@@ -742,6 +741,25 @@ async function gatewayFlow() {
       (await balance(owner)) === 297,
     { unsafeSubmit, unsafeSubmitView },
   );
+
+  upstream.setSubmitStatus(429);
+  const busyRequest = submission("image-one");
+  const busy = await failure(service.submit(owner, OWNER, busyRequest));
+  upstream.setSubmitStatus(200);
+  const heldAfterBusy = await balance(owner);
+  const afterBusy = await run(service.submit(owner, OWNER, busyRequest));
+  const busySubmits = upstream.submits.filter((item) => item.request.jobId === busyRequest.request.jobId);
+  check(
+    "a busy gateway keeps the hold, and the same job sent again starts",
+    busy.code === "media_busy" &&
+      heldAfterBusy === 295.5 &&
+      afterBusy.status === "queued" &&
+      afterBusy.credits === 1.5 &&
+      busySubmits.length === 2,
+    { busy, heldAfterBusy, afterBusy, submits: busySubmits.length },
+  );
+  upstream.setStatus(upstream.lastJobId(), "failed");
+  await run(service.job(owner, afterBusy.jobId));
 
   upstream.setSubmitStatus(500);
   const retryRequest = submission("image-one");
@@ -1031,7 +1049,7 @@ async function gatewayFlow() {
         .length === 1 &&
       sent(OWNER, { action: "media_released", wallet: "server", outcome: "failed", reason: "no_output" }).length ===
         1 &&
-      sent(OWNER, { action: "media_released", outcome: "refused", reason: "upstream_said_no" }).length === 4 &&
+      sent(OWNER, { action: "media_released", outcome: "refused", reason: "upstream_said_no" }).length === 3 &&
       sent(OWNER, { action: "media_released", outcome: "failed", reason: "not_found" }).length >= 1 &&
       tracked.every(
         (event) =>
@@ -1822,15 +1840,17 @@ async function submitWaitFlow() {
     const refused = await unclear(() => upstream.setSubmitStatus(422));
     const limited = await unclear(() => upstream.setSubmitStatus(429));
     check(
-      "the audit does not mark a definite refusal as unclear, and the refusal releases its hold at once",
-      [refused, limited].every(
-        ({ hold, records }) =>
-          hold?.status === "released" &&
-          hold.outcome === "refused" &&
-          records.length === 1 &&
-          records[0]?.detail.operation === "submit" &&
-          records[0].detail.submit_result === undefined,
-      ),
+      "the audit does not mark a refusal or a busy gateway as unclear, and only the refusal releases its hold at once",
+      refused.hold?.status === "released" &&
+        refused.hold.outcome === "refused" &&
+        limited.error.code === "media_busy" &&
+        limited.hold?.status === "held" &&
+        [refused, limited].every(
+          ({ records }) =>
+            records.length === 1 &&
+            records[0]?.detail.operation === "submit" &&
+            records[0].detail.submit_result === undefined,
+        ),
       { refused, limited },
     );
 
@@ -1838,16 +1858,17 @@ async function submitWaitFlow() {
     const heldBalance = await available();
     clock = accepted + CREDIT_HOLD_START_GRACE_MS - 1;
     await run(service.sweep());
-    const before = unclearJobs.map(({ jobId }) => holdOf(jobId)?.status);
+    const waitingJobs = [...unclearJobs, limited];
+    const before = waitingJobs.map(({ jobId }) => holdOf(jobId)?.status);
     clock = accepted + CREDIT_HOLD_START_GRACE_MS;
     await run(service.sweep());
-    const after = unclearJobs.map(({ jobId }) => holdOf(jobId));
+    const after = waitingJobs.map(({ jobId }) => holdOf(jobId));
     check(
-      "an unclear job keeps its hold until the start grace ends",
-      unclearJobs.every(
+      "an unclear or busy job keeps its hold until the start grace ends",
+      waitingJobs.every(
         ({ error, hold }) => error.code === "media_busy" && hold?.status === "held" && hold.provider_job_id === null,
       ) &&
-        heldBalance === start - 1.5 * 4 &&
+        heldBalance === start - 1.5 * 5 &&
         before.every((status) => status === "held") &&
         after.every((hold) => hold?.status === "released" && hold.outcome === "abandoned") &&
         spends() === 1 &&

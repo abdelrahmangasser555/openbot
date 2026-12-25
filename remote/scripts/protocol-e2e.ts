@@ -178,6 +178,28 @@ await check("Ingress queue keeps each message and seals each delivery", async ()
   queue.close();
 });
 
+await check("A queue handover keeps a delivery that is not sealed yet for the next handover", async () => {
+  const keyPair = await createIngressQueueKeyPair();
+  const queue = new IngressQueue(() => Effect.succeed({ hostId: "host", state: "starting" }));
+  queue.rememberKey("host", keyPair.publicKey);
+  const kept = Effect.runPromise(
+    queue.keep("host", { platform: "telegram", botId: "1", chatId: "2" }, queueRouteKey("telegram", "1:2"), {
+      type: "telegram-delivery",
+      version: 1,
+      botId: "1",
+      chatId: "2",
+      bodyBase64: "one",
+    }),
+  );
+  assert.equal(queue.sealing, true);
+  assert.equal(queue.handOver().entries.length, 0);
+  assert.equal(await kept, "queued");
+  assert.equal(queue.sealing, false);
+  assert.equal(queue.handOver().entries.length, 1);
+  assert.equal(queue.handOver().entries.length, 0);
+  queue.close();
+});
+
 await check("Team framing rejects malformed fragments and decodes ordered fragments", () => {
   const payload = JSON.stringify({ type: "request", value: "x".repeat(2_000) });
   const frames = encodeTeamWebRtcPayload(payload, 256, 7);

@@ -304,7 +304,7 @@ function firstName(name: string | null): string | null {
 function shortName(name: string | null): string {
   const words = (name ?? "").trim().split(/\s+/u).filter(Boolean);
   const first = firstName(name) ?? "";
-  const last = words.length > 1 ? words[words.length - 1]?.[0] : undefined;
+  const last = words.length > 1 ? [...(words[words.length - 1] ?? "")][0] : undefined;
   return last ? `${first} ${last.toUpperCase()}.` : first;
 }
 
