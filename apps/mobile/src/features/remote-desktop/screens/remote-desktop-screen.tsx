@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useUniwind } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
-import { checkDeviceUnlock } from "@/features/app-lock/model/app-lock";
+import { confirmWithDevice } from "@/features/app-lock/model/app-lock";
 import { ChatGlassButton, ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import {
   useMobileWorkspaceActions,
@@ -196,7 +196,7 @@ export function RemoteDesktopScreen() {
         return setPhase({ type: "failed", message: t("mobile.server.remoteDesktop.unsupported") });
       if (unlock) {
         unlocking.current = true;
-        const result = await checkDeviceUnlock(
+        const result = await confirmWithDevice(
           t("mobile.server.remoteDesktop.unlockPrompt"),
           t("common.cancel"),
         ).finally(() => {

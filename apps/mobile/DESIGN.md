@@ -439,7 +439,7 @@ Reuse the settings compositions in `src/features/settings/components/settings-co
 Groups use HeroUI `ListGroup` without shadows, regular-weight primary text, smaller muted
 supporting text, and inset hairline separators. Section captions use normal casing. Avoid heavy
 labels, uppercase section titles, decorative cards and tinted gray backgrounds. Account portraits
-can use `ProfileAvatar neutral`; agent colors still convey their own identities.
+can use `ProfileAvatar`; agent colors still convey their own identities.
 
 Action rows use the same flat grouped surface as navigation rows. Sign-out and photo-removal
 rows do not have chevrons; destructive actions use `text-danger-text` instead of a filled red block.

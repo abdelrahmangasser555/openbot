@@ -10,7 +10,6 @@ import { useChannels } from "@/features/channels/components/use-channels";
 import { lowPowerSupported } from "@/features/low-power/model/power-source";
 import { MobileSearchResultRow } from "@/features/search/components/search-result-row";
 import {
-  MOBILE_SEARCH_FILTERS,
   type MobileSearchFilter,
   type MobileSearchSetting,
   mobileSearchSources,
@@ -114,9 +113,6 @@ export function MobileSearchResults({
   const motion = useTransitionMode("searchTransitions");
   const filesSupported = canSearchFiles(serverId);
   const channelState = useChannels(serverId);
-  const filters = MOBILE_SEARCH_FILTERS.filter(
-    (candidate) => (candidate !== "channels" || channelState.supported) && (candidate !== "files" || filesSupported),
-  );
   const channels = useMemo(
     () =>
       channelState.supported
@@ -264,7 +260,7 @@ export function MobileSearchResults({
   };
   const loadMore = () => void (filter === "files" ? fetchMoreFiles() : fetchMoreMessages());
   const selectFilter = (next: MobileSearchFilter) => {
-    if (next === filter || !filters.includes(next)) return;
+    if (next === filter) return;
     void haptics.selection();
     setFilter(next);
   };

@@ -136,7 +136,7 @@ function supportedLocales(module: Recognizer): Promise<SupportedLocales> {
 }
 
 function keyboardLanguage(): Promise<string | null> {
-  return speechNative?.keyboardLanguage?.().catch(() => null) ?? Promise.resolve(null);
+  return speechNative?.keyboardLanguage().catch(() => null) ?? Promise.resolve(null);
 }
 
 async function automaticLocale(supported: readonly string[], keyboard: Promise<string | null>): Promise<string> {

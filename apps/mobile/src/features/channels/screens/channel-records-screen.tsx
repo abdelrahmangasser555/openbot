@@ -26,10 +26,11 @@ export function ChannelRecordsScreen({ section }: { section: "memories" | "memor
   const available = online && channels.some((channel) => channel.id === channelId);
   const key = queryKeys.channelInfo(queryScope, serverId, channelId);
   const memorySection = section === "memories" || section === "memory";
-  const options = { enabled: available, retry: false, staleTime: 0, gcTime: 0 };
   const memories = useQuery({
-    ...options,
     enabled: available && memorySection,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
     queryKey: queryKeys.channelInfo(queryScope, serverId, channelId, "memories"),
     queryFn: () => store.memories(serverId, channelId),
   });

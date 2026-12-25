@@ -686,10 +686,8 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         const detail = await actions.startWorkflowRun(current.workflowId, current.serverId);
         const shown = flowRef.current;
         if (shown?.kind !== "workflow" || shown.session !== current.session) return;
-        const started: WorkflowFlow = { ...shown, runId: detail.run.id };
-        setFlow(started);
         void say(t("mobile.car.speech.workflowStarted", { name: current.name }));
-        followRun(started, detail.run.id);
+        followRun(shown, detail.run.id);
       } catch {
         const shown = flowRef.current;
         if (shown?.kind !== "workflow" || shown.session !== current.session) return;
@@ -713,7 +711,6 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         workflowId,
         name: workflow.title,
         stage: "confirm",
-        runId: null,
       });
       void say(t("mobile.car.speech.workflowConfirm", { name: workflow.title }));
     },

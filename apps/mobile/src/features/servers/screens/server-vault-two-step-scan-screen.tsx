@@ -22,7 +22,6 @@ export function ServerVaultTwoStepScanScreen() {
     );
   return (
     <QrScanner
-      embedded
       pairing={false}
       texts={{
         idle: t("mobile.server.vault.twoStep.scan"),

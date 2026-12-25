@@ -1,7 +1,5 @@
 import { CameraView, type CameraViewProps, useCameraPermissions } from "expo-camera";
-import { Stack } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
-import { StatusBar } from "expo-status-bar";
 import { Alert, Button, Card, Spinner, Surface, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -19,7 +17,6 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { PermissionNeededView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
-import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { ScanLine } from "@/shared/ui/icons";
@@ -44,12 +41,10 @@ export interface ScannerTexts {
 }
 
 function ScannerStatus({
-  pairing,
   texts,
   scanState,
   onRetry,
 }: {
-  pairing: boolean;
   texts: ScannerTexts;
   scanState: ScanState;
   onRetry: () => void;
@@ -64,9 +59,7 @@ function ScannerStatus({
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>
-              {pairing ? t("mobile.auth.scanner.connectFailed") : t("mobile.auth.scanner.codeFailed")}
-            </Alert.Title>
+            <Alert.Title>{t("mobile.auth.scanner.codeFailed")}</Alert.Title>
             <Alert.Description selectable>{scanState.message}</Alert.Description>
           </Alert.Content>
         </Alert>
@@ -167,7 +160,6 @@ export function QrScanner({
   onScan,
   pairing = true,
   texts: givenTexts,
-  embedded: inSheet = false,
   immersive = false,
   scanEnabled = true,
   onModeChange,
@@ -177,14 +169,12 @@ export function QrScanner({
   onScan: (data: string) => Promise<void>;
   pairing?: boolean;
   texts?: ScannerTexts;
-  embedded?: boolean;
   immersive?: boolean;
   scanEnabled?: boolean;
   onModeChange?: (mode: ScannerMode) => void;
   onStatusChange?: (status: ScanStatus) => void;
   renderOverlay?: (camera: boolean) => ReactNode;
 }) {
-  const embedded = inSheet || immersive;
   const { t, errorMessage } = useText();
   const texts: ScannerTexts =
     givenTexts ??
@@ -192,7 +182,7 @@ export function QrScanner({
       ? {
           idle: t("mobile.auth.scanner.scanDesktop"),
           reading: t("mobile.auth.scanner.connecting"),
-          readingDetail: t("mobile.auth.scanner.verifying"),
+          readingDetail: null,
           cameraReason: t("mobile.auth.camera.pairingReason"),
         }
       : {
@@ -202,8 +192,8 @@ export function QrScanner({
           cameraReason: t("mobile.auth.camera.invitationReason"),
         });
   const insets = useSafeAreaInsets();
-  const sideLeft = inSheet ? 0 : insets.left;
-  const sideRight = inSheet ? 0 : insets.right;
+  const sideLeft = immersive ? insets.left : 0;
+  const sideRight = immersive ? insets.right : 0;
   const scanLocked = useRef(false);
   const completed = useRef(false);
   const scanPending = useRef(false);
@@ -221,7 +211,6 @@ export function QrScanner({
   const [foreground, setForeground] = useState(AppState.currentState === "active");
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [scanState, setScanState] = useState<ScanState>({ status: "idle" });
-  const foregroundColor = useThemeColor("foreground");
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const connecting = useSharedValue(0);
@@ -339,25 +328,14 @@ export function QrScanner({
   }
 
   if (!permission) {
-    return (
-      <>
-        {!embedded ? <Stack.Screen options={{ headerTintColor: foregroundColor }} /> : null}
-        <View className="flex-1 items-center justify-center bg-background">{renderOverlay?.(false)}</View>
-      </>
-    );
+    return <View className="flex-1 items-center justify-center bg-background">{renderOverlay?.(false)}</View>;
   }
 
   if (!permission.granted) {
     return (
       <>
-        {!embedded ? <Stack.Screen options={{ headerTintColor: foregroundColor }} /> : null}
         <View className="flex-1 bg-background" style={{ paddingLeft: sideLeft, paddingRight: sideRight }}>
-          <PermissionNeededView
-            permission="camera"
-            message={cameraReason}
-            canAskAgain={permission.canAskAgain}
-            onAsk={askCamera}
-          />
+          <PermissionNeededView message={cameraReason} canAskAgain={permission.canAskAgain} onAsk={askCamera} />
         </View>
         {renderOverlay?.(false)}
       </>
@@ -365,73 +343,58 @@ export function QrScanner({
   }
 
   return (
-    <>
-      {!embedded ? (
-        <Stack.Screen
-          options={{
-            headerTransparent: isIOS,
-            headerStyle: isAndroid ? { backgroundColor: "#000000" } : undefined,
-            headerTintColor: "#ffffff",
+    <View
+      className={immersive ? "flex-1 bg-black" : "flex-1 bg-sheet"}
+      style={immersive ? { experimental_backgroundImage: CAMERA_BACKDROP } : undefined}
+    >
+      {cameraLive ? (
+        <ScannerCamera
+          key={cameraAttempt}
+          onCameraReady={() => {
+            setReadyFor(cameraKey);
           }}
+          onMountError={() => {
+            setScanState({ status: "error", source: "camera", message: t("mobile.auth.scanner.cameraFailed") });
+            setReadyFor(cameraKey);
+          }}
+          onBarcodeScanned={({ data }) => void connect(data)}
         />
       ) : null}
-      {!embedded ? <StatusBar style="light" /> : null}
-      <View
-        className={immersive ? "flex-1 bg-black" : embedded ? "flex-1 bg-sheet" : "flex-1 bg-black"}
-        style={immersive ? { experimental_backgroundImage: CAMERA_BACKDROP } : undefined}
-      >
-        {cameraLive ? (
-          <ScannerCamera
-            key={cameraAttempt}
-            onCameraReady={() => {
-              setReadyFor(cameraKey);
-            }}
-            onMountError={() => {
-              setScanState({ status: "error", source: "camera", message: t("mobile.auth.scanner.cameraFailed") });
-              setReadyFor(cameraKey);
-            }}
-            onBarcodeScanned={({ data }) => void connect(data)}
-          />
-        ) : null}
 
-        {immersive ? null : (
-          <Animated.View
-            pointerEvents="none"
-            style={frameStyle}
-            className="absolute inset-0 items-center justify-center px-10 pb-24"
-          >
-            <View
-              className="rounded-[28px] border-2 border-white"
-              style={{ borderCurve: "continuous", height: scannerFrameSize, width: scannerFrameSize }}
-            />
-          </Animated.View>
-        )}
-
-        {immersive ? (
-          <View className="absolute items-center" style={{ bottom: "19%", left: sideLeft + 24, right: sideRight + 24 }}>
-            {previewReady ? (
-              <Animated.View entering={FadeIn.duration(200).delay(reducedMotion ? 0 : 650)}>
-                <ScannerPill texts={texts} scanState={scanState} onRetry={retry} />
-              </Animated.View>
-            ) : null}
-          </View>
-        ) : (
-          <Animated.View
-            style={[statusStyle, { left: sideLeft + (embedded ? 16 : 20), right: sideRight + (embedded ? 16 : 20) }]}
-            className={embedded ? "absolute bottom-4" : "absolute bottom-safe-offset-5"}
-          >
-            <ScannerStatus pairing={pairing} texts={texts} scanState={scanState} onRetry={retry} />
-          </Animated.View>
-        )}
+      {immersive ? null : (
         <Animated.View
-          pointerEvents={isConnecting ? "none" : "box-none"}
-          accessibilityElementsHidden={isConnecting}
-          importantForAccessibility={isConnecting ? "no-hide-descendants" : "auto"}
-          style={[StyleSheet.absoluteFill, controlsStyle]}
+          pointerEvents="none"
+          style={frameStyle}
+          className="absolute inset-0 items-center justify-center px-10 pb-24"
         >
-          {renderOverlay?.(true)}
+          <View
+            className="rounded-[28px] border-2 border-white"
+            style={{ borderCurve: "continuous", height: scannerFrameSize, width: scannerFrameSize }}
+          />
         </Animated.View>
-      </View>
-    </>
+      )}
+
+      {immersive ? (
+        <View className="absolute items-center" style={{ bottom: "19%", left: sideLeft + 24, right: sideRight + 24 }}>
+          {previewReady ? (
+            <Animated.View entering={FadeIn.duration(200).delay(reducedMotion ? 0 : 650)}>
+              <ScannerPill texts={texts} scanState={scanState} onRetry={retry} />
+            </Animated.View>
+          ) : null}
+        </View>
+      ) : (
+        <Animated.View style={[statusStyle, { left: 16, right: 16 }]} className="absolute bottom-4">
+          <ScannerStatus texts={texts} scanState={scanState} onRetry={retry} />
+        </Animated.View>
+      )}
+      <Animated.View
+        pointerEvents={isConnecting ? "none" : "box-none"}
+        accessibilityElementsHidden={isConnecting}
+        importantForAccessibility={isConnecting ? "no-hide-descendants" : "auto"}
+        style={[StyleSheet.absoluteFill, controlsStyle]}
+      >
+        {renderOverlay?.(true)}
+      </Animated.View>
+    </View>
   );
 }

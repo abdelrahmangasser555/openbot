@@ -127,11 +127,7 @@ export function MarketplaceSkillAgentsScreen() {
   }
 
   return (
-    <SheetScrollView
-      className="bg-sheet"
-      contentContainerClassName="gap-5 px-4 pb-safe-offset-5 pt-5"
-      contentInsetAdjustmentBehavior="automatic"
-    >
+    <SheetScrollView className="bg-sheet" contentContainerClassName="gap-5 px-4 pb-safe-offset-5 pt-5">
       <Stack.Screen
         options={{ title: t("mobile.marketplace.skill.chooseAgents"), headerBackButtonDisplayMode: "minimal" }}
       />

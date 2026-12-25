@@ -452,7 +452,7 @@ export function TurnThinkingScreen() {
     [messages, progressUpdates, inChannel, agentId],
   );
   const steps = useMemo(
-    () => turnThinkingSteps(messages, turnId, lines, bubbleIds),
+    () => turnThinkingSteps(messages, turnId, lines ?? [], bubbleIds),
     [messages, turnId, lines, bubbleIds],
   );
   const times = useMemo(() => turnTimes(messages, turnId), [messages, turnId]);

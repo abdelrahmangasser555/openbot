@@ -157,7 +157,6 @@ export interface HomeSearch {
   prepare: () => void;
   openSearch: () => void;
   closeSearch: () => void;
-  leave: () => void;
   input: RefObject<TextInputInstance | null>;
   progress: SharedValue<number>;
   closing: SharedValue<number>;
@@ -167,7 +166,6 @@ export interface HomeSearch {
   clearTarget: () => void;
   fillTask: (text: string) => void;
   targetMatches: MobileAgent[] | null;
-  startTask: (agent: MobileAgent, text: string) => void;
   submit: () => void;
   sending: boolean;
   result: TaskStartResult | null;
@@ -360,7 +358,6 @@ export function useHomeSearch(): HomeSearch {
     prepare,
     openSearch,
     closeSearch,
-    leave: closeSearch,
     input,
     progress,
     closing,
@@ -370,7 +367,6 @@ export function useHomeSearch(): HomeSearch {
     clearTarget,
     fillTask,
     targetMatches,
-    startTask,
     submit,
     sending,
     result,
@@ -461,7 +457,7 @@ function HomeSearchBody({ search }: { search: HomeSearch }) {
   const { target, targetMatches, chooseTarget } = search;
   const chooseWithText = useCallback((agent: MobileAgent) => chooseTarget(agent, trimmedQuery), [chooseTarget]);
   const agents = useMobileWorkspaceSelector((current) => current.activeAgents);
-  const idle = <HomeSearchIdle onLeave={search.leave} canUseTasks={search.canUseTasks} />;
+  const idle = <HomeSearchIdle onLeave={search.closeSearch} canUseTasks={search.canUseTasks} />;
   return (
     <BlurSwap swapKey={targetMatches ? "targets" : "search"} mode={motion}>
       {targetMatches ? (
@@ -493,9 +489,9 @@ function HomeSearchBody({ search }: { search: HomeSearch }) {
               </ScrollView>
             </>
           ) : null}
-          {!target && text && search.canUseTasks ? <SearchTasks query={text} onLeave={search.leave} /> : null}
+          {!target && text && search.canUseTasks ? <SearchTasks query={text} onLeave={search.closeSearch} /> : null}
           {target ? null : (
-            <MobileSearchResults query={search.query} active={search.open} idle={idle} onLeave={search.leave} />
+            <MobileSearchResults query={search.query} active={search.open} idle={idle} onLeave={search.closeSearch} />
           )}
         </>
       )}
@@ -1028,7 +1024,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
   const open = sorted.filter((task) => task.state === "running" || taskNeedsYou(task));
   const [before = "", after = ""] = t("mobile.search.thread.newFor", { name: NAME_MARK }).split(NAME_MARK);
   const message = () => {
-    search.leave();
+    search.closeSearch();
     openSearchedChat(pane, agent);
   };
   return (
@@ -1105,7 +1101,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
               key={task.id}
               task={task}
               onPress={() => {
-                search.leave();
+                search.closeSearch();
                 router.push({
                   pathname: "/task/[taskId]",
                   params: { serverId: agent.serverId, agentId: agent.id, taskId: task.id },
@@ -1134,9 +1130,7 @@ function SearchTasks({ query, onLeave }: { query?: string; onLeave: () => void }
   const { agents, tasks } = useServerTasks(serverId);
   const needle = query ? foldSearchText(query) : "";
   const shown = newestFirst(
-    tasks.filter((task) =>
-      needle ? foldSearchText(task.title).includes(needle) : isAgentTaskOpen(task) && taskNeedsYou(task),
-    ),
+    tasks.filter((task) => (needle ? foldSearchText(task.title).includes(needle) : taskNeedsYou(task))),
   ).slice(0, SEARCH_TASK_LIMIT);
   if (shown.length === 0) return null;
   return (

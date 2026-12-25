@@ -2,7 +2,7 @@ import { cloudSpeechModel, SPEECH_LANGUAGES } from "@openbot/contracts/ipc";
 import type { MobileTextKey, MobileTranslate } from "@openbot/i18n/mobile";
 import { phoneLanguages } from "@/shared/lib/phone-languages";
 import type { ModelDownload } from "./model-download";
-import { isLocalRecognition, localModelOf, localRecognitionInBinary } from "./recognition-models";
+import { localModelOf } from "./recognition-models";
 import { supertonicModel } from "./supertonic-model";
 import {
   ELEVENLABS_SPEECH_MODEL_IDS,
@@ -479,12 +479,11 @@ const SPEAK_MODELS: readonly VoiceModel[] = [
 ];
 
 export function voiceModels(kind: VoiceModelKind): readonly VoiceModel[] {
-  if (kind === "speak") return SPEAK_MODELS;
-  return LISTEN_MODELS.filter((model) => !isLocalRecognition(model.id) || localRecognitionInBinary(model.id));
+  return kind === "speak" ? SPEAK_MODELS : LISTEN_MODELS;
 }
 
 export function voiceModel(kind: VoiceModelKind, id: string): VoiceModel | null {
-  return (kind === "speak" ? SPEAK_MODELS : LISTEN_MODELS).find((model) => model.id === id) ?? null;
+  return voiceModels(kind).find((model) => model.id === id) ?? null;
 }
 
 export function chosenModelId(
