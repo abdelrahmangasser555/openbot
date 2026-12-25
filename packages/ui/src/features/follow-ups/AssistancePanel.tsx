@@ -405,7 +405,7 @@ function PrimaryForm(props: ServerControls & Pick<PanelProps, "selectMount"> & {
       </Show>
       <div ref={limits} class="follow-up-settings-rows follow-up-limits">
         <div id={`${prefix}-details`} hidden={!details()}>
-          <fieldset class="follow-up-settings-rows" disabled={locked()}>
+          <fieldset data-own-save={draft() ? "pending" : "done"} class="follow-up-settings-rows" disabled={locked()}>
             <LimitInput
               value={current().limit}
               spent={props.snapshot.usage.costMicros}
@@ -605,7 +605,11 @@ function AccountLimit(props: {
       props.setDraft(null);
   }
   return (
-    <fieldset class="follow-up-settings-rows follow-up-account-limit" disabled={props.disabled}>
+    <fieldset
+      class="follow-up-settings-rows follow-up-account-limit"
+      disabled={props.disabled}
+      data-own-save={props.draft ? "pending" : "done"}
+    >
       <LimitInput
         account
         spent={props.account.costMicros}
