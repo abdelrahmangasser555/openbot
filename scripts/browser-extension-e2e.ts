@@ -280,7 +280,21 @@ await context.addInitScript((base64) => {
     return output.stream;
   };
 }, readFileSync(speech).toString("base64"));
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const listTasks = (agentId: string): Promise<AgentTasksSnapshot> =>
+  host.page.evaluate((id) => window.openbot.agent.listTasks(id), agentId);
+const taskIds = async (agentId: string) => new Set((await listTasks(agentId)).tasks.map((task) => task.id));
+async function newTask(agentId: string, before: ReadonlySet<string>, label: string, timeoutMs?: number) {
+  const { tasks } = await waitFor(
+    host.page,
+    label,
+    () => listTasks(agentId),
+    (snapshot) => snapshot.tasks.some((task) => !before.has(task.id)),
+    timeoutMs,
+  );
+  const task = tasks.find((entry) => !before.has(entry.id));
+  assert.ok(task, `No new thread: ${label}`);
+  return task;
+}
 
 async function settle(page: Page): Promise<void> {
   await page.evaluate(() =>
@@ -425,7 +439,7 @@ try {
   const serverTitle = page.getByRole("button", { name: english("extension.home.serverMenu") });
   await serverTitle.waitFor({ timeout: 60_000 });
   const hostName = ((await serverTitle.textContent()) ?? "").trim();
-  const agentButton = page.getByRole("button", { name: new RegExp(`^${literal(agentName)}\\b`) }).first();
+  const agentButton = page.getByRole("button", { name: new RegExp(`^${RegExp.escape(agentName)}\\b`) }).first();
   await agentButton.waitFor({ timeout: UI_WAIT_MS });
   report.signIn = { invalidExtensionRefused: true, cancelShown: true, homeShowsServer: true, homeShowsAgent: true };
   await worker.evaluate(`(async () => {
@@ -496,22 +510,12 @@ try {
   report.settings = { nameShown: settingsShowName, titleSaved: true, titleRestored: true };
   assert.ok(settingsShowName, "The settings panel does not show the agent's name.");
 
-  const before = new Set(
-    (await host.page.evaluate((id) => window.openbot.agent.listTasks(id), agentId)).tasks.map((entry) => entry.id),
-  );
+  const before = await taskIds(agentId);
   await page.getByRole("button", { name: english("extension.chat.threadsMenu", { name: agentName }) }).click();
   await page.getByRole("menuitem", { name: english("extension.chat.newThread") }).click();
   await composer.fill(threadText);
   await composer.press("Enter");
-  const tasks = await waitFor(
-    host.page,
-    "the host lists the extension thread",
-    (): Promise<AgentTasksSnapshot> => host.page.evaluate((id) => window.openbot.agent.listTasks(id), agentId),
-    (snapshot) => snapshot.tasks.some((task) => !before.has(task.id)),
-    90_000,
-  );
-  const task = tasks.tasks.find((entry) => !before.has(entry.id));
-  assert.ok(task, "The host has no thread for the extension message.");
+  const task = await newTask(agentId, before, "the host lists the extension thread", 90_000);
   const taskInput = { agentId, taskId: task.id };
   await waitFor(
     host.page,
@@ -793,9 +797,7 @@ try {
   }
   const xAgentId = await xAgent();
   assert.ok(xAgentId, "The X agent is not on the host.");
-  const tasksBefore = new Set(
-    (await host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId)).tasks.map((entry) => entry.id),
-  );
+  const tasksBefore = await taskIds(xAgentId);
   await writeReply();
   await xPage
     .locator('[data-testid="replyComposerSubmit"][data-openbot-x-reply="armed"]')
@@ -816,14 +818,7 @@ try {
     byUser: document.body.dataset.postedByUser === "true",
   }));
   await shot(xPage, "8-x-posted");
-  const xTasks = await waitFor(
-    host.page,
-    "The X agent has a new thread",
-    (): Promise<AgentTasksSnapshot> => host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId),
-    (snapshot) => snapshot.tasks.some((entry) => !tasksBefore.has(entry.id)),
-  );
-  const xTask = xTasks.tasks.find((entry) => !tasksBefore.has(entry.id));
-  assert.ok(xTask, "The X agent has no thread for the post.");
+  const xTask = await newTask(xAgentId, tasksBefore, "The X agent has a new thread");
   const xThread = await waitFor(
     host.page,
     "the X agent thread has the post",
@@ -869,9 +864,7 @@ try {
   assert.ok(postedByUserClick, "The page posted the reply from a click that the extension made.");
 
   const redesignQuestion = `Is the redesign claim true? ${run}`;
-  const redesignTasksBefore = new Set(
-    (await host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId)).tasks.map((entry) => entry.id),
-  );
+  const redesignTasksBefore = await taskIds(xAgentId);
   await xPage.goto(`${xBase}${X_REDESIGN_PATH}`);
   await xPage.locator("textarea").click();
   await xPage.keyboard.type(`@OpenBot_ ${redesignQuestion}`);
@@ -882,14 +875,7 @@ try {
   await xPage.waitForFunction(() => document.body.dataset.posted !== undefined, null, { timeout: 5_000 });
   const redesignPosted = (await xPage.evaluate(() => document.body.dataset.posted ?? "")).includes(redesignQuestion);
   const redesignPostedByUserClick = await xPage.evaluate(() => document.body.dataset.postedByUser === "true");
-  const redesignTasks = await waitFor(
-    host.page,
-    "The X agent has a thread for the redesigned page",
-    (): Promise<AgentTasksSnapshot> => host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId),
-    (snapshot) => snapshot.tasks.some((entry) => !redesignTasksBefore.has(entry.id)),
-  );
-  const redesignTask = redesignTasks.tasks.find((entry) => !redesignTasksBefore.has(entry.id));
-  assert.ok(redesignTask, "The X agent has no thread for the post on the redesigned page.");
+  const redesignTask = await newTask(xAgentId, redesignTasksBefore, "The X agent has a thread for the redesigned page");
   const redesignThread = await waitFor(
     host.page,
     "the redesigned page thread has the post",
@@ -975,19 +961,10 @@ try {
   const waitingLine = page.getByRole("button", { name: english("extension.x.outbox.title", { count: 1 }) });
   await waitingLine.waitFor({ timeout: UI_WAIT_MS });
   await shot(page, "9-x-waiting");
-  const queuedBefore = new Set(
-    (await host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId)).tasks.map((entry) => entry.id),
-  );
+  const queuedBefore = await taskIds(xAgentId);
   await page.getByRole("button", { name: english("extension.x.sendNow") }).click();
   await waitingLine.waitFor({ state: "hidden", timeout: 60_000 });
-  const queuedTasks = await waitFor(
-    host.page,
-    "The X agent has a thread for the queued post",
-    (): Promise<AgentTasksSnapshot> => host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId),
-    (snapshot) => snapshot.tasks.some((entry) => !queuedBefore.has(entry.id)),
-  );
-  const queuedTask = queuedTasks.tasks.find((entry) => !queuedBefore.has(entry.id));
-  assert.ok(queuedTask);
+  const queuedTask = await newTask(xAgentId, queuedBefore, "The X agent has a thread for the queued post");
   await waitFor(
     host.page,
     "the queued thread has the post",
@@ -997,8 +974,6 @@ try {
   );
   report.xQueue = { waitingShown: true, sentByRetry: true, queueEmpty: (await outbox()) === 0 };
   assert.ok(report.xQueue.queueEmpty, "The queue keeps a post that the server has.");
-  await toHome(page);
-
   await toHome(page);
   const accountId = await page.evaluate<string>(
     `chrome.storage.local.get("openbot.session.v1").then((items) => items["openbot.session.v1"].user.id)`,
@@ -1046,13 +1021,10 @@ try {
     nextAt: Date.now() + 3_600_000,
   };
   await page.evaluate(`chrome.storage.local.set({ "${outboxKey}": [${JSON.stringify(restartPost)}] })`);
-  const restartBefore = new Set(
-    (await host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId)).tasks.map((entry) => entry.id),
-  );
+  const restartBefore = await taskIds(xAgentId);
   await context.close();
   context = await chromium.launchPersistentContext(profile, launchOptions);
-  const listXTasks = (): Promise<AgentTasksSnapshot> =>
-    host.page.evaluate((id) => window.openbot.agent.listTasks(id), xAgentId);
+  const listXTasks = () => listTasks(xAgentId);
   const restartArrived = (snapshot: AgentTasksSnapshot) => snapshot.tasks.some((entry) => !restartBefore.has(entry.id));
   let deliveredBy: "start" | "panel" = "start";
   let restartTasks = await waitFor(
