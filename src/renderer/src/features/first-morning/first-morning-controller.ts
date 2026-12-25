@@ -92,10 +92,11 @@ export function createFirstMorning(chat: FirstMorningChat) {
     current: RoutineEditorRecord,
     missing: NonNullable<AcceptedFirstMorning["missingEnd"]>,
   ): Promise<void> {
+    if (!source.setEndTime) return;
     if ((current.endsAt ?? null) === missing.from) {
       try {
         if (Date.parse(missing.to) > Date.now()) {
-          await source.setEndTime?.(current.id, missing.to);
+          await source.setEndTime(current.id, missing.to);
           setRoutine({ ...current, endsAt: missing.to });
         } else setRoutine((await source.save(routineActiveSaveInput(current, false))).routine);
       } catch {
@@ -198,7 +199,7 @@ export function createFirstMorning(chat: FirstMorningChat) {
   async function accept(): Promise<void> {
     const saved = untrack(record);
     const source = untrack(port);
-    if (saved?.stage !== "offered" || !source) return;
+    if (saved?.stage !== "offered" || !source?.endTimes) return;
     const { accountId, serverId, agentId, group, startedAt, task } = saved;
     const plan = firstMorningPlan(new Date(), localTimeZone());
     const { created, endFailure } = await create(source, task, plan).catch((caught: unknown) => {
@@ -253,7 +254,7 @@ export function createFirstMorning(chat: FirstMorningChat) {
   async function changeToWeekly(): Promise<void> {
     const saved = untrack(accepted);
     const source = untrack(port);
-    if (!saved || !source) return;
+    if (!saved || !source?.endTimes) return;
     const current = (await source.list()).find(({ id }) => id === saved.routineId);
     if (!current) return;
     const { schedule, endsAt } = weeklyMorningPlan(routineScheduleOf(current), current.timezone, new Date());
@@ -270,7 +271,7 @@ export function createFirstMorning(chat: FirstMorningChat) {
     }
     saveMissingEnd(current.id, undefined);
     trackFirstMorning("changed_weekly", saved.group, serverKind());
-    setRoutine(source.endTimes ? { ...changed, endsAt } : changed);
+    setRoutine({ ...changed, endsAt });
   }
 
   function trackChoice(action: "changed_time" | "phone" | "keep_awake"): void {
@@ -280,7 +281,8 @@ export function createFirstMorning(chat: FirstMorningChat) {
 
   const card = createMemo(() => {
     const stage = record()?.stage;
-    if (!inChat() || !port()) return undefined;
+    const source = port();
+    if (!inChat() || !source || (stage === "offered" && !source.endTimes)) return undefined;
     return stage === "offered" || stage === "confirming" ? stage : undefined;
   });
   const planned = createMemo(() => {
@@ -293,7 +295,7 @@ export function createFirstMorning(chat: FirstMorningChat) {
       id,
       name,
       timezone,
-      weekly: schedule.kind === "weekly",
+      offersWeekly: schedule.kind !== "weekly" && port()?.endTimes === true,
       endMissing: accepted()?.missingEnd !== undefined,
       next: active ? nextMorning(schedule, timezone, now) : undefined,
       last: lastMorning(schedule, timezone, now, current.endsAt),

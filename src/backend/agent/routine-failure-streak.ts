@@ -118,7 +118,12 @@ export function fixedByOtherModel(streak: RoutineFailureStreak): boolean {
 }
 
 export function slowsRoutine(streak: RoutineFailureStreak): boolean {
-  return streak.pausedAt === null && streak.count >= SLOW_AFTER_FAILURES;
+  return streak.pausedAt === null && streak.holdUntil !== null;
+}
+
+export function withoutIdleHold(streak: RoutineFailureStreak, nextRunAt: string): RoutineFailureStreak {
+  const delaysRun = streak.holdUntil !== null && Date.parse(nextRunAt) < Date.parse(streak.holdUntil);
+  return delaysRun ? streak : { ...streak, holdUntil: null };
 }
 
 export function holdsRoutine(streak: RoutineFailureStreak, now: Date): boolean {

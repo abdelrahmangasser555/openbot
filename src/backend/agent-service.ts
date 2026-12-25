@@ -1068,6 +1068,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const agent = this.#store.get(agentId);
       return agent !== undefined && providerForAgent(agent) === provider && this.#drain.ownSignInRefused(agent);
     },
+    (agentId, provider) => this.#drain.hasWorkForSignIn(agentId, provider),
   );
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
   readonly #accountsThatAnswered = new Set<string>();
@@ -12457,13 +12458,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #otherSignInModels(agent: AgentSummary): AgentModelChoice[] {
     const current = agentModelChoice(agent);
-    const saved = (agent.backupModels?.order ?? []).map(
-      ({ provider, model, providerAccountId }): AgentModelChoice => ({
-        provider,
-        model,
-        ...(providerAccountId ? { providerAccountId } : {}),
-      }),
-    );
+    const saved = (agent.backupModels?.order ?? []).map((choice) => agentModelChoice(choice));
     const available = this.#endpoints.available();
     const others = [...new Set(available.map((option) => option.provider))].flatMap((provider): AgentModelChoice[] => {
       const option = startingModel(provider, available, { provider, model: null });
@@ -12489,13 +12484,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #retryModels(agent: AgentSummary): AgentModelChoice[] {
     const current = agentModelChoice(agent);
     const accountId = current.providerAccountId;
-    const backups = (agent.backupModels?.order ?? []).map(
-      ({ provider, model, providerAccountId }): AgentModelChoice => ({
-        provider,
-        model,
-        ...(providerAccountId ? { providerAccountId } : {}),
-      }),
-    );
+    const backups = (agent.backupModels?.order ?? []).map((choice) => agentModelChoice(choice));
     const sameProvider = this.#agentModels(agent)
       .filter((option) => option.provider === current.provider && option.listing !== "older")
       .map(
@@ -12694,6 +12683,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #emit(event: AgentEvent, memberId?: string): void {
     if (event.type === "agents-changed") event = { ...event, agents: withoutWorkflowBuilder(event.agents) };
     recordAgentRestartActivity(event);
+    if (event.type === "agents-changed" || event.type === "queue-changed") this.signInWaits.workChanged();
     if (event.type === "usage-changed") {
       for (const provider of AGENT_PROVIDERS) this.#refreshPoolInUse(provider);
       this.#announcePoolRoom();
@@ -12909,7 +12899,7 @@ const MODEL_SWITCH_NOTE_REASONS = {
   "no-backup-ready": "usage-limit-ended",
 } as const satisfies Record<ModelSwitchNote, ModelSwitchReason>;
 
-function agentModelChoice(agent: AgentSummary): AgentModelChoice {
+function agentModelChoice(agent: AgentSummary | AgentBackupModelChoice): AgentModelChoice {
   return {
     provider: agent.provider,
     model: agent.model,

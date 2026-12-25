@@ -130,6 +130,7 @@ try {
         },
         host: {
           getStatus: () => ({ configured: team.configured, phase }),
+          anyHostSaved: () => team.anyHostSaved,
           publishFirstTime: () => {
             publishes += 1;
             phase = "error";
@@ -281,6 +282,16 @@ try {
       "a computer that its owner unpublished stays unpublished",
       publishes === 1 && phoneRequests === requestsBefore && team.getIdentity()?.enabledOnLaunch === false,
     );
+    await runCauseEffect(team.activateAccount({ ...signedIn.user, id: randomUUID(), email: "second@example.com" }));
+    const configuredForSecond = team.configured;
+    clock += 24 * 60 * 60_000;
+    await runCauseEffect(waitingPhone.check());
+    check(
+      "a computer that another account published does not publish itself",
+      !configuredForSecond && publishes === 1 && phoneRequests === requestsBefore,
+      { configuredForSecond, publishes },
+    );
+    await runCauseEffect(team.activateAccount(signedIn.user));
 
     const ids = async (host: MobileConnectHostBinding | null) =>
       (await runCauseEffect(desktop.listMobileConnectedDevices(host?.hostId ?? null))).map(

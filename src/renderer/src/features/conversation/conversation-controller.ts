@@ -323,6 +323,9 @@ export function createStableConversationState(
     const all = [...agents, ...channelsAndThreads];
     return (
       attachmentUploads.any() ||
+      Object.values(pendingSends.unsentDrafts())
+        .flat()
+        .some((unsent) => !persistDrafts || unsent.channel) ||
       channelsAndThreads.some((draft) => draft.attachments.length > 0) ||
       all.some((draft) => hasDraftContent(draft) && (!persistDrafts || draft.replyToMessageId !== null))
     );

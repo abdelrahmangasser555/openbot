@@ -83,6 +83,7 @@ import {
   RoutineFailureStreaks,
   type RoutineRunsOn,
   slowsRoutine,
+  withoutIdleHold,
 } from "./routine-failure-streak";
 import { isNoUpdateAnswer, quietRoutineRun } from "./routine-quiet-runs";
 import { routineRunAnswer } from "./routine-run-answer";
@@ -1626,10 +1627,7 @@ export class RoutineScheduler implements RoutineDueSource {
       else this.#routines.updateRunStatus(run.id, status, error);
     } else {
       const failed = status === "failed" ? this.#failedRoutine(run, this.#deliveryFailure(delivery)) : null;
-      const failure =
-        delivery.status === "failed" && delivery.turnId
-          ? this.#providerFailure(run, failed?.pausesAt == null)
-          : undefined;
+      const failure = delivery.status === "failed" && delivery.turnId ? this.#providerFailure(run, failed) : undefined;
       this.#transitionRunWithConversation(run, status, error, failure);
       if (failed) this.#settleFailure(failed);
       else if (status === "succeeded") this.#endFailureStreak(run);
@@ -1675,17 +1673,22 @@ export class RoutineScheduler implements RoutineDueSource {
         routine.updatedAt,
         now,
       );
-      return { routine, streak, pausesAt: pausesRoutine(streak, now) ? now : null };
+      return {
+        routine,
+        streak: withoutIdleHold(streak, routine.trigger.nextRunAt),
+        pausesAt: pausesRoutine(streak, now) ? now : null,
+      };
     });
   }
 
   #settleFailure({ routine, streak, pausesAt }: FailedRoutine): void {
     this.#failureStep(routine.agentId, () => {
+      const previous = this.#streaks.of(routine);
       this.#streaks.save(routine.id, streak);
       if (streak.kind === "sign-in" && streak.provider)
         this.#hooks.signInFailed?.({ provider: streak.provider, accountId: streak.accountId });
       if (pausesAt === null) {
-        if (slowsRoutine(streak)) this.stateChanged(routine.agentId);
+        if (slowsRoutine(streak) || (previous && slowsRoutine(previous))) this.stateChanged(routine.agentId);
         return;
       }
       const report = this.#pauseAfterFailures(routine, streak, pausesAt);
@@ -1770,10 +1773,10 @@ export class RoutineScheduler implements RoutineDueSource {
     return this.#hooks.redactMcp?.(name) ?? redactText(name);
   }
 
-  #providerFailure(run: RoutineRun, warns: boolean): RoutineProviderFailure | undefined {
+  #providerFailure(run: RoutineRun, failed: FailedRoutine | null): RoutineProviderFailure | undefined {
     const count = this.#routines.nextProviderFailureCount(run);
     if (!count) return undefined;
-    if (count !== PROVIDER_FAILURE_WARNING_AT || !warns) return { count };
+    if (count !== PROVIDER_FAILURE_WARNING_AT || (failed && failed.pausesAt !== null)) return { count };
     const name = this.#shownName(run.routineName);
     return {
       count,
@@ -1784,7 +1787,12 @@ export class RoutineScheduler implements RoutineDueSource {
         status: "completed",
         createdAt: new Date().toISOString(),
         itemType: TURN_FAILURE_NOTICE_ITEM_TYPE,
-        text: sourceText("error.backend.routineProviderFailuresSlowed", { name }),
+        text: sourceText(
+          failed && slowsRoutine(failed.streak)
+            ? "error.backend.routineProviderFailuresSlowed"
+            : "error.backend.routineProviderFailures",
+          { name },
+        ),
       },
     };
   }

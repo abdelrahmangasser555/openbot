@@ -12,6 +12,7 @@ interface WaitingPhoneHostOptions {
   accountId: () => string | null;
   host: {
     getStatus(): Pick<HostStatus, "configured" | "phase">;
+    anyHostSaved(): boolean;
     publishFirstTime(): Effect.Effect<unknown, RemoteWorkflowError>;
   };
   savedServers: () => readonly AccountServer[];
@@ -45,13 +46,12 @@ export class WaitingPhoneHost {
   ): Effect.fn.Return<void, RemoteWorkflowError> {
     const accountId = this.#options.accountId();
     yield* this.announceWhenOnline();
-    if (!accountId || this.#options.host.getStatus().configured || hasRemoteServer(this.#options.savedServers()))
-      return;
+    if (!accountId || this.#options.host.anyHostSaved() || hasRemoteServer(this.#options.savedServers())) return;
     yield* this.#changeUnannounced((unannounced) => unannounced.delete(accountId));
     if (!this.#isDue(accountId)) return;
     if (!(yield* this.#options.hasPhone())) return;
     if (hasRemoteServer(yield* this.#options.refreshServers())) return;
-    if (accountId !== this.#options.accountId() || this.#options.host.getStatus().configured) return;
+    if (accountId !== this.#options.accountId() || this.#options.host.anyHostSaved()) return;
     yield* this.#changeUnannounced((unannounced) => unannounced.add(accountId));
     yield* this.#options.host.publishFirstTime();
     if (this.#options.host.getStatus().configured) yield* this.announceWhenOnline();

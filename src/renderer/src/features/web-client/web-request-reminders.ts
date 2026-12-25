@@ -1,7 +1,6 @@
 import {
   type RequestReminder,
   RequestReminders,
-  type RequestRemindersOptions,
   type SavedRequestReminder,
 } from "@openbot/team-client/request-reminders";
 import { z } from "zod";
@@ -61,7 +60,6 @@ export function createWebRequestReminders(options: {
   accountId: string;
   hostOnline: (hostId: string) => boolean;
   deliver: (reminder: RequestReminder) => void;
-  every?: RequestRemindersOptions["every"];
 }): RequestReminders {
   const { accountId } = options;
   const storageKey = `${STORAGE_PREFIX}${accountId}`;
@@ -73,11 +71,9 @@ export function createWebRequestReminders(options: {
       const requests = claimForThisTab(accountId, reminder);
       if (requests.length > 0) options.deliver({ ...reminder, requests });
     },
-    every:
-      options.every ??
-      ((intervalMs, run) => {
-        const timer = setInterval(run, intervalMs);
-        return () => clearInterval(timer);
-      }),
+    every: (intervalMs, run) => {
+      const timer = setInterval(run, intervalMs);
+      return () => clearInterval(timer);
+    },
   });
 }

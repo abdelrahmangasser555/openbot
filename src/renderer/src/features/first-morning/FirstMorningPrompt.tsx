@@ -1,6 +1,7 @@
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, Loading, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Loading, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { usePlatform } from "../../platform";
 import { chatPromptFits } from "../conversation/chat-prompt-fits";
 import { QuestionPromptBubble } from "../conversation/conversation-cards";
 import { useConversationViewScope } from "../conversation/conversation-scope";
@@ -23,6 +24,8 @@ export interface FirstMorningPromptProps {
 export function FirstMorningPrompt(props: FirstMorningPromptProps) {
   const { t, format, errorMessage } = useText();
   const view = useConversationViewScope();
+  const { appFocused } = usePlatform();
+  const [offeredAt, setOfferedAt] = createSignal(new Date());
   const visible = () => props.morning.card() !== undefined && !view.props.activeTurnId && chatPromptFits(view);
 
   createEffect(visible, (shown) => {
@@ -70,7 +73,7 @@ export function FirstMorningPrompt(props: FirstMorningPromptProps) {
   }
 
   const offer = createMemo(() => {
-    const now = new Date();
+    const now = offeredAt();
     const { firstRunAt, timezone, schedule, endsAt } = firstMorningPlan(now, localTimeZone());
     const last = lastMorning(schedule, timezone, now, endsAt);
     const choices: FirstMorningChoice[] = [
@@ -78,6 +81,7 @@ export function FirstMorningPrompt(props: FirstMorningPromptProps) {
       { label: t("onboarding.chat.phone.no"), run: props.morning.decline },
     ];
     return {
+      firstRunAt,
       title: t("onboarding.chat.morning.question"),
       detail: [
         t("onboarding.chat.morning.detail", {
@@ -88,6 +92,22 @@ export function FirstMorningPrompt(props: FirstMorningPromptProps) {
       ],
       choices,
     };
+  });
+
+  function renewPassedOffer(): void {
+    const now = new Date();
+    if (Date.parse(untrack(offer).firstRunAt) <= now.getTime()) setOfferedAt(now);
+  }
+
+  createEffect(
+    () => offer().firstRunAt,
+    (firstRunAt) => {
+      const timer = setTimeout(renewPassedOffer, Math.max(0, Date.parse(firstRunAt) - Date.now()) + 1_000);
+      return () => clearTimeout(timer);
+    },
+  );
+  createEffect(appFocused, (focused) => {
+    if (focused) renewPassedOffer();
   });
 
   const confirmation = createMemo(() => {
@@ -106,7 +126,9 @@ export function FirstMorningPrompt(props: FirstMorningPromptProps) {
         : []),
       ...(stayAwake ? [{ label: t("settings.keepAwake.title"), run: () => keepAwake(stayAwake) }] : []),
       { label: t("onboarding.chat.morning.time"), run: openTime },
-      ...(planned?.weekly ? [] : [{ label: t("onboarding.chat.morning.weekly"), run: props.morning.changeToWeekly }]),
+      ...(planned?.offersWeekly
+        ? [{ label: t("onboarding.chat.morning.weekly"), run: props.morning.changeToWeekly }]
+        : []),
       { label: t("onboarding.chat.morning.undo"), run: props.morning.undo },
     ];
     return {

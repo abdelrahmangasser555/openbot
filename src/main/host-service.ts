@@ -1274,8 +1274,12 @@ export class HostService extends EventEmitter<HostEvents> {
     yield* this.#registerRemoteHost(register, yield* remoteDecode(() => this.#requiredOwnerMemberId()), true);
   }).bind(this);
 
+  anyHostSaved(): boolean {
+    return this.#options.store.anyHostSaved;
+  }
+
   readonly publishFirstTime = Effect.fn("HostService.publishFirstTime")(function* (this: HostService) {
-    if (this.#options.defaultServerDeleted || this.#options.store.configured) return this.getStatus();
+    if (this.#options.defaultServerDeleted || this.anyHostSaved()) return this.getStatus();
     if (this.#boundAccountId !== this.#signedInAccountId()) return this.getStatus();
     yield* this.configure({ serverName: "OpenBot" }, false, true);
     return yield* this.start(true);

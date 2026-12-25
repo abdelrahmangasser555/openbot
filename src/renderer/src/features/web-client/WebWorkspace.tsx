@@ -372,7 +372,7 @@ import {
   WorkflowsCanvas,
   WrappedDialog,
 } from "../../lazy-views";
-import { PlatformProvider } from "../../platform";
+import { PlatformProvider, usePlatform } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { type LoadingCover, noticeLoadingScene } from "../../startup-animation-preference";
 import { WorkspaceFrame } from "../../WorkspaceFrame";
@@ -2978,7 +2978,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const hostId = workspace.state.host?.hostId;
     return hostId ? (readChannelSelection()[props.accountId]?.[hostId] ?? null) : null;
   };
-  const canMarkRead = () => document.hasFocus() && mobilePane() === "conversation" && !pageCovered();
+  const { appFocused } = usePlatform();
+  const chatShown = () => mobilePane() === "conversation" && !pageCovered();
+  const canMarkRead = () => document.hasFocus() && chatShown();
   let channelBaseline: { scope: string; channels: ChannelSummary[] } | null = null;
   const channels = createChannelsController({
     port: () => channelsPort,
@@ -3900,7 +3902,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     messages: () => view.messages,
     isOwnSender: isOwnAgentChatSender,
     turnActive: () => Boolean(workspace.conversation()?.page?.activeTurnId),
-    seen: canMarkRead,
+    seen: () => appFocused() && chatShown(),
     runtime,
   });
   const firstMorningCard = createMemo(() =>

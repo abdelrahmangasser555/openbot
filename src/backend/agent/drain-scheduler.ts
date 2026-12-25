@@ -696,6 +696,18 @@ export class DrainScheduler {
     });
   }
 
+  hasWorkForSignIn(agentId: string, provider: AgentProvider): boolean {
+    const taskIds = new Set([null, ...this.#tasks.openTaskIds(agentId), ...this.#mailbox.queuedTaskIds(agentId)]);
+    return [...taskIds].some(
+      (taskId) =>
+        this.#laneProvider({ agentId, taskId }) === provider &&
+        (this.#mailbox.laneActive(agentId, taskId) ||
+          this.#mailbox
+            .laneQueuedIds(agentId, taskId, true)
+            .some((id) => this.#waitsForSignIn(this.#mailbox.getDelivery(id)?.delivery))),
+    );
+  }
+
   ownSignInRefused(agent: AgentSummary): boolean {
     return runAccountOf(agent).accountId === null && this.#providers.ownCredentialRefused(providerForAgent(agent));
   }

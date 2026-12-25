@@ -744,6 +744,11 @@ async function refusedPlan() {
         statuses: [refused, again].map((row) => service.statusOf(row.deliveryId)),
       },
     );
+    pass(
+      "The wait for the sign-in ends when no message waits for it",
+      service.signInWaits.at(-1) === "settled",
+      service.signInWaits,
+    );
 
     const local = await service.send(agent, "LOCAL-COMMAND");
     pass(

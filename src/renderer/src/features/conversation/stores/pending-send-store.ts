@@ -19,6 +19,8 @@ export const PENDING_SEND_ID_PREFIX = "pending:";
 
 type PendingSendState = "waiting" | "sending" | "expired" | "failed" | "sent";
 
+type UnsentDraft = Pick<ComposerDraft, "text" | "attachments"> & Pick<PendingSend, "channel">;
+
 export interface PendingSend {
   clientMessageId: string;
   target: ConversationTarget;
@@ -606,12 +608,12 @@ export function createPendingSendStore(saving: PendingSendSaving = "none") {
     publish(key);
   }
 
-  function unsentDrafts(): Record<string, Pick<ComposerDraft, "text" | "attachments">[]> {
+  function unsentDrafts(): Record<string, UnsentDraft[]> {
     return Object.fromEntries(
       Object.entries(sends).flatMap(([key, queue]) => {
         const unsent = queue
           .filter((send) => pendingSendHoldsQueue(send) && !savedIds.has(send.clientMessageId))
-          .map((send) => ({ text: send.draft.text, attachments: send.draft.attachments }));
+          .map((send) => ({ text: send.draft.text, attachments: send.draft.attachments, channel: send.channel }));
         return unsent.length ? [[key, unsent]] : [];
       }),
     );

@@ -1120,10 +1120,8 @@ export function AgentDock(props: AgentDockProps) {
         ...props.availableChannels.map((channel) => agentDockSeatKey({ kind: "channel", id: channel.id })),
       ]),
   );
-  const hasUnsavedDraft = createMemo(
-    () =>
-      Object.entries(state.drafts).some(([id, text]) => text.trim() !== "" && reachableKeys().has(id)) ||
-      Object.entries(state.attachments).some(([id, attachments]) => attachments.length > 0 && reachableKeys().has(id)),
+  const hasUnsavedDraft = createMemo(() =>
+    Object.entries(state.drafts).some(([id, text]) => text.trim() !== "" && reachableKeys().has(id)),
   );
   createEffect(
     () => ({ unsaved: hasUnsavedDraft(), report: untrack(() => props.onUnsavedDraftChange) }),

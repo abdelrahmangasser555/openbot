@@ -759,6 +759,19 @@ try {
     return { hold };
   });
 
+  await step("Failures of a daily routine do not say that it runs less often", async () => {
+    setSystemTime(at("08:01"));
+    await freshFixture("daily-failures");
+    const id = createEvery("Daily failing report", 1_440);
+    for (let run = 0; run < 3; run++) await settleScheduled(id, "failed", "provider_unavailable", 1_440);
+    assert.equal(routine(id).active, true);
+    assert.equal(routine(id).failureHold ?? null, null, "The wait delays no run, so the routine is not slowed.");
+    const text = current().notices().at(-1)?.text;
+    assert.equal(text, sourceText("error.backend.routineProviderFailures", { name: "Daily failing report" }));
+    assert.deepEqual(current().errors, []);
+    return { text };
+  });
+
   await step("The deletion of an agent deletes the failure records of its routines", async () => {
     setSystemTime(at("08:01"));
     await freshFixture("deleted-agent");

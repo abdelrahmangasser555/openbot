@@ -332,6 +332,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
                         : "settings-identity-name-input"
                     }
                     id="server-settings-name"
+                    data-own-save={identityDirty() ? "pending" : "done"}
                     size="md"
                     maxlength={INPUT_LIMITS.serverName}
                     placeholder={t("server.settings.namePlaceholder")}

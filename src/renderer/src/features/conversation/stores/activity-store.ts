@@ -362,7 +362,7 @@ export function createActivityStore(deps: ActivityStoreDeps) {
   const silentTurnStart = createMemo<{ turn: AgentRuntimeSilentTurn; update: string | null } | null>((previous) => {
     const turnId = deps.props.activeTurnId;
     const turn = turnId ? deps.props.silentTurns?.[turnId] : undefined;
-    if (!turn) return null;
+    if (!turn || !deps.props.loaded) return null;
     const same = previous?.turn.turnId === turn.turnId && previous.turn.since === turn.since;
     return { turn, update: same ? previous.update : untrack(turnUpdate) };
   });

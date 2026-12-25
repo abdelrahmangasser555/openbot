@@ -394,6 +394,10 @@ export class TeamStore {
     return this.#state !== null;
   }
 
+  get anyHostSaved(): boolean {
+    return this.#file.hosts.length > 0;
+  }
+
   getIdentity(): TeamIdentity | null {
     return this.#state ? identityOf(this.#state) : null;
   }
