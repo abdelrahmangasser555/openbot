@@ -327,6 +327,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.emailClosedByMessage": "The email was not sent. Closed by a new message.",
   "status.agent.vaultAdded": "Saved to Vault: {name}",
   "status.agent.vaultUpdated": "Changed in Vault: {name}",
+  "status.agent.apiKeySame": "Same key as before: {name}",
   "status.agent.vaultDeleted": "Deleted from Vault: {name}",
   "status.agent.vaultSave": "Save to Vault",
   "status.agent.apiKeyScope.label": "Save for",

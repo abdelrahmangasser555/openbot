@@ -230,6 +230,7 @@ export const messages = {
   "status.agent.emailClosedByMessage": "ยังไม่ได้ส่งอีเมล ปิดเนื่องจากมีข้อความใหม่",
   "status.agent.vaultAdded": "บันทึกในห้องนิรภัยแล้ว: {name}",
   "status.agent.vaultUpdated": "เปลี่ยนในห้องนิรภัยแล้ว: {name}",
+  "status.agent.apiKeySame": "คีย์เดียวกับก่อนหน้านี้: {name}",
   "status.agent.vaultDeleted": "ลบออกจากห้องนิรภัยแล้ว: {name}",
   "status.agent.vaultSave": "บันทึกในห้องนิรภัย",
   "status.agent.apiKeyScope.label": "บันทึกสำหรับ",

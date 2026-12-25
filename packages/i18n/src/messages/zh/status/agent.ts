@@ -215,6 +215,7 @@ export const messages = {
   "status.agent.emailClosedByMessage": "邮件未发送。因新消息而关闭。",
   "status.agent.vaultAdded": "已存入保险库：{name}",
   "status.agent.vaultUpdated": "保险库中已更改：{name}",
+  "status.agent.apiKeySame": "与之前相同的密钥：{name}",
   "status.agent.vaultDeleted": "已从保险库中移除：{name}",
   "status.agent.vaultSave": "保存到保险库",
   "status.agent.apiKeyScope.label": "保存给",

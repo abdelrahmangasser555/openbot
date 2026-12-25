@@ -76,6 +76,7 @@ export class AgentApiKeys {
     const vault = this.#readyVault();
     const folder = join(this.#root, agent.id);
     if (!vault) {
+      const changed = !(yield* this.holds(agent.id, name, value));
       yield* this.#files.withPermit(
         Effect.gen(function* () {
           const copies = yield* readWrittenKeys(folder);
@@ -87,16 +88,33 @@ export class AgentApiKeys {
           yield* writeFileAtomically(path, keyFileText(value), { createDirectory: true }).pipe(Effect.mapError(failed));
         }),
       );
-      return { name, path } satisfies SavedApiKey;
+      return { name, path, changed } satisfies SavedApiKey & { changed: boolean };
     }
-    yield* this.#files.withPermit(
+    const { changed } = yield* this.#files.withPermit(
       vault
         .saveApiKey({ name, key: value }, agent, true)
-        .pipe(Effect.mapError(failed), Effect.andThen(this.#removeOldKey(agent.id, name))),
+        .pipe(Effect.mapError(failed), Effect.tap(this.#removeOldKey(agent.id, name))),
     );
     const keys = yield* this.list(agent.id);
     const saved = keys.find((key) => key.name === name && key.source === undefined);
-    return saved ?? (yield* failed());
+    return saved ? { ...saved, changed } : yield* failed();
+  });
+
+  readonly holds = Effect.fn("AgentApiKeys.holds")(function* (
+    this: AgentApiKeys,
+    agentId: string,
+    name: string,
+    value: string,
+  ) {
+    if (!AGENT_ID_PATTERN.test(agentId) || !API_KEY_NAME_PATTERN.test(name)) return false;
+    for (const folder of [join(this.#root, agentId), join(this.#root, VAULT_FOLDER, agentId)]) {
+      const saved = yield* Effect.promise(() => readFile(join(folder, name), "utf8").catch(() => null));
+      if (saved !== null) return isSameKey(saved, value);
+    }
+    const listed = this.#readyVault()
+      ?.apiKeys(agentId)
+      .find((key) => key.name === name);
+    return listed !== undefined && isSameKey(listed.value, value);
   });
 
   guardVaultChange<E>(change: Effect.Effect<VaultEnteredAgentKey | null, E>): Effect.Effect<void, E> {
@@ -472,6 +490,10 @@ function keyFileText(value: string): string {
   if (!LINE_BREAK.test(value)) return value;
   const lines = value.split(LINE_BREAK).map((line) => line.trimEnd());
   return `${lines.join("\n").trim()}\n`;
+}
+
+function isSameKey(saved: string, value: string): boolean {
+  return keyFileText(saved.trim()) === keyFileText(value.trim());
 }
 
 function writeIfChanged(path: string, value: string): Effect.Effect<void, AgentApiKeyFailed> {

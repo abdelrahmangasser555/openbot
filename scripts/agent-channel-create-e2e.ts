@@ -974,6 +974,45 @@ try {
       vaultKey("FORM_TOKEN") === formKey,
     removedShared.text,
   );
+  const vaultNotes = async () =>
+    (await runCauseEffect(agents.readConversation(lead.id))).messages.filter((message) =>
+      message.text?.includes("in Vault: SAME_TOKEN"),
+    ).length;
+  const sameKey = "e2e-same-key-40268-f6";
+  const saveSame = (label: string, args: object) =>
+    callFromChat(label, lead.id, "save_api_key", { name: "SAME_TOKEN", key: sameKey, ...args });
+  await callFromChat("save a key", lead.id, "save_api_key", { name: "SAME_TOKEN", key: "e2e-old-key-40268" });
+  const different = await saveSame("save a different key", {});
+  const notesAfterChange = await vaultNotes();
+  const sameAgain = await saveSame("save the same key again", {});
+  pass(
+    "Saving the same key again says that nothing changed, and the chat gets no Vault note (#40268)",
+    different.text.includes('"status":"updated"') &&
+      !different.text.includes("same key") &&
+      sameAgain.success &&
+      sameAgain.text.includes('"status":"unchanged"') &&
+      sameAgain.text.includes("This is the same key that was saved before") &&
+      !sameAgain.text.includes(sameKey) &&
+      notesAfterChange === 1 &&
+      (await vaultNotes()) === 1,
+    `${different.text}\n${sameAgain.text}\nnotes ${notesAfterChange}, ${await vaultNotes()}`,
+  );
+  const newNotes = await saveSame("save the same key with new notes", { notes: "For the e2e server" });
+  pass(
+    "Saving the same key with new notes changes the Vault and says that the key is the same (#40268)",
+    newNotes.text.includes('"status":"updated"') && newNotes.text.includes("This is the same key"),
+    newNotes.text,
+  );
+  await saveOwnKey("SHARED_LATER_TOKEN", sameKey);
+  const sharedLater = await callFromChat("share an own key", lead.id, "save_api_key", {
+    name: "SHARED_LATER_TOKEN",
+    key: sameKey,
+  });
+  pass(
+    "Sharing an own key with the same value is an addition with the same key (#40268)",
+    sharedLater.text.includes('"status":"added"') && sharedLater.text.includes("This is the same key"),
+    sharedLater.text,
+  );
   await saveOwnKey("OWN_TOKEN", "e2e-own-key-35833-e5");
   const removedOwn = await callFromChat("remove an own key", lead.id, "remove_api_key", { name: "OWN_TOKEN" });
   pass(

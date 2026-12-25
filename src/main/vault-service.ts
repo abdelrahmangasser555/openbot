@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import {
   cardBrand,
   checkVaultCardLimit,
@@ -712,7 +713,7 @@ export class VaultService {
     agent: VaultAgent,
     only: boolean,
   ) {
-    const outcome: { saved: (VaultAgentResult & { created: boolean }) | null } = { saved: null };
+    const outcome: { saved: (VaultAgentResult & { created: boolean; changed: boolean }) | null } = { saved: null };
     yield* this.#change((record) => {
       const named = record.apiKeys.filter((item) => item.name === apiKey.name);
       const existing = named.find((item) => (only ? onlyFor(item, agent.id) : item.agents === undefined));
@@ -734,8 +735,9 @@ export class VaultService {
         agent.name,
       );
       const saved = itemName(next.record, next.id);
-      outcome.saved = saved && { ...saved, created: !existing };
-      return next.record;
+      const changed = !isDeepStrictEqual(next.record.apiKeys, record.apiKeys);
+      outcome.saved = saved && { ...saved, created: !existing, changed };
+      return changed ? next.record : record;
     });
     return outcome.saved ?? (yield* vaultError("error.vault.itemMissing"));
   });

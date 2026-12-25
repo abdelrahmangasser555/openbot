@@ -737,9 +737,26 @@ export function apiKeyWaitingResult(blockId: string): DynamicToolResult {
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
-export function apiKeyLateAnswerText(title: string, saved: SavedApiKey | null): string {
+export const SAME_API_KEY_NOTE =
+  "This is the same key that was saved before, so its file has the same content and can keep its old time. The save did not fail. If the key does not work, tell the user that it is the same key as before, and ask them to check it.";
+
+export interface AnsweredApiKey {
+  key: SavedApiKey;
+  same: boolean;
+  changed: boolean;
+}
+
+export function apiKeyLateAnswerText(title: string, saved: AnsweredApiKey | null): string {
   if (saved === null) return "";
-  return [title ? quoted(title) : "", `\`${saved.name}\``, `\`${saved.path}\``].filter(Boolean).join("\n\n");
+  const { name, path } = saved.key;
+  return [
+    title ? quoted(title) : "",
+    `\`${name}\``,
+    `\`${path}\``,
+    saved.same ? sourceText("status.agent.apiKeySame", { name }) : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export function vaultLateAnswerText(title: string, savedName: string | null): string {
@@ -872,14 +889,15 @@ export function apiKeyFormSpec(input: {
   });
 }
 
-export function apiKeyPromptResult(blockId: string, saved: SavedApiKey | null): DynamicToolResult {
+export function apiKeyPromptResult(blockId: string, saved: AnsweredApiKey | null): DynamicToolResult {
   const value = saved
     ? {
-        status: "saved",
+        status: saved.same && !saved.changed ? "unchanged" : "saved",
         blockId,
-        name: saved.name,
-        path: saved.path,
-        ...(saved.source ? { source: saved.source } : {}),
+        name: saved.key.name,
+        path: saved.key.path,
+        ...(saved.key.source ? { source: saved.key.source } : {}),
+        ...(saved.same ? { next: SAME_API_KEY_NOTE } : {}),
       }
     : { status: "skipped", blockId };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };

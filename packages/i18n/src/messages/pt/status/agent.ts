@@ -224,6 +224,7 @@ export const messages = {
   "status.agent.teammateAnswered": "{name} respondeu a esta pergunta.",
   "status.agent.uiBlockClosedByMessage": "Fechado por uma nova mensagem",
   "status.agent.emailClosedByMessage": "O e-mail não foi enviado. Fechado por uma nova mensagem.",
+  "status.agent.apiKeySame": "Mesma chave de antes: {name}",
   "status.agent.apiKeyScope.label": "Salvar para",
   "status.agent.apiKeyScope.vault": "Todos os agentes (Vault)",
   "status.agent.apiKeyScope.agent": "Apenas este agente",

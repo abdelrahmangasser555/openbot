@@ -221,6 +221,14 @@ person enters is newer than that file. So "Only this agent" saves the value and 
 the file lock, before a sync can read it. `VaultService.save` and `VaultService.delete`, which the
 Vault page uses on each client, do the same through `AgentApiKeys.guardVaultChange` (#38487).
 
+A key file that already has the value is not written again, so it keeps its time. The answers say this,
+or an agent reports a failed save (#40268). `AgentApiKeys.holds` compares the new value, before the save,
+with the value that this agent can read already. For the same value, `save_api_key` and the form add
+`SAME_API_KEY_NOTE`, and the status is `unchanged` when the Vault did not change either. New notes or
+another scope are a change. An `unchanged` save adds no Vault note to the chat. The stored outcome of the
+form says "Same key as before"; only a desktop or web client before 0.77.0 shows it, because newer key
+cards have their own text.
+
 When the agent already has a secret, such as one that the user pasted in the chat, `openbot.save_api_key`
 saves it in the encrypted Vault as an `apiKey` item for every agent (`VaultItems.saveApiKey`), and
 `openbot_browser.save_vault_item kind=login` saves a website password (`VaultItems.saveLogin`). Both

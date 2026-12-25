@@ -63,7 +63,7 @@ import { createOpenBotLogger, redactText, registerSecretValue, toLogValue } from
 import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Option, Result, Schema } from "effect";
 import { getDomain } from "tldts";
-import type { AgentApiKeys, SavedApiKey } from "../agent-api-keys";
+import type { AgentApiKeys } from "../agent-api-keys";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import {
   type BrowserOperationError,
@@ -126,6 +126,7 @@ import { ForbiddenAttentionAnswer, InactiveAttentionRequest, UnlistedPromptAnswe
 import { nearPaymentText } from "./near-payment-message";
 import { isPlanApprovalRequest } from "./plan-approval";
 import {
+  type AnsweredApiKey,
   API_KEY_FIELD_ID,
   API_KEY_SCOPE_AGENT,
   API_KEY_SCOPE_FIELD_ID,
@@ -806,6 +807,15 @@ function vaultChange(args: BrowserToolArguments<"save_vault_item">): VaultAgentS
   };
   if (!args.id && !Object.values(fields).some((value) => value?.trim())) return "Give at least one contact field.";
   return { kind: "contact", id: args.id, fields };
+}
+
+interface ApiKeyAnswer extends AnsweredApiKey {
+  created: boolean | null;
+}
+
+function apiKeyOutcomeKey({ created, same, changed }: ApiKeyAnswer) {
+  if (created) return "status.agent.vaultAdded";
+  return same && !changed ? "status.agent.apiKeySame" : "status.agent.vaultUpdated";
 }
 
 function vaultFailure(action: "save" | "delete", failure: PasswordVaultError): DynamicToolResult {
@@ -1538,7 +1548,7 @@ export class AttentionRegistry {
       const result = done
         ? confirmedActionPromptResult(done.pending.uiBlock?.blockId ?? "", done.output)
         : pending.uiBlock?.apiKey
-          ? apiKeyPromptResult(pending.uiBlock.blockId, saved?.key ?? null)
+          ? apiKeyPromptResult(pending.uiBlock.blockId, saved)
           : pending.uiBlock?.vault
             ? vaultPromptResult(pending.uiBlock.blockId, savedItem?.item ?? null)
             : pending.uiBlock?.location
@@ -1599,9 +1609,10 @@ export class AttentionRegistry {
               pending.uiBlock.health.action === "read" ? "status.agent.health.shared" : "status.agent.health.saved",
             ).slice(0, UI_BLOCK_LIMITS.outcome);
           else if (saved && saved.created !== null)
-            state.outcome = sourceText(saved.created ? "status.agent.vaultAdded" : "status.agent.vaultUpdated", {
-              name: saved.key.name,
-            }).slice(0, UI_BLOCK_LIMITS.outcome);
+            state.outcome = sourceText(apiKeyOutcomeKey(saved), { name: saved.key.name }).slice(
+              0,
+              UI_BLOCK_LIMITS.outcome,
+            );
           this.#resolvePersistedPrompt(
             pending,
             frozenResponse ? promptResolution(pending.questions, answers) : { status: "cancelled" },
@@ -1620,7 +1631,7 @@ export class AttentionRegistry {
       const lateAnswer = !pending.detached
         ? ""
         : pending.uiBlock?.apiKey
-          ? apiKeyLateAnswerText(pending.uiBlock.spec.title ?? "", saved?.key ?? null)
+          ? apiKeyLateAnswerText(pending.uiBlock.spec.title ?? "", saved)
           : pending.uiBlock?.vault
             ? vaultLateAnswerText(pending.uiBlock.spec.title ?? "", savedItem ? savedItem.item.name : null)
             : pending.uiBlock
@@ -1674,7 +1685,7 @@ export class AttentionRegistry {
     });
     if (!answer) return null;
     const { pending, apiKeys, vaultItems, name, value } = answer;
-    const save: Effect.Effect<{ key: SavedApiKey; created: boolean | null }, AttentionOperationFailed> = vaultItems
+    const save: Effect.Effect<Omit<ApiKeyAnswer, "same">, AttentionOperationFailed> = vaultItems
       ? Effect.gen({ self: this }, function* () {
           const saved = yield* vaultItems
             .saveApiKey({ name, key: value }, this.#vaultAgent(pending.agentId), false)
@@ -1686,13 +1697,14 @@ export class AttentionRegistry {
             return yield* new AttentionOperationFailed({
               cause: new Error(sourceText("error.backend.apiKeySaveFailed")),
             });
-          return { key, created: saved.created };
+          return { key, created: saved.created, changed: saved.changed };
         })
       : apiKeys.save(this.#vaultAgent(pending.agentId), name, value).pipe(
           toAttentionOperationFailed,
-          Effect.map((key) => ({ key, created: null })),
+          Effect.map(({ changed, ...key }) => ({ key, created: null, changed })),
         );
-    const saved = yield* save.pipe(
+    const saved = yield* apiKeys.holds(pending.agentId, name, value).pipe(
+      Effect.flatMap((same) => save.pipe(Effect.map((result) => ({ ...result, same })))),
       Effect.ensuring(
         Effect.sync(() => {
           pending.saving = false;

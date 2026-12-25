@@ -145,7 +145,7 @@ export interface VaultItems {
     apiKey: VaultAgentApiKey,
     agent: VaultAgent,
     only: boolean,
-  ): Effect.Effect<VaultAgentResult & { created: boolean }, PasswordVaultError>;
+  ): Effect.Effect<VaultAgentResult & { created: boolean; changed: boolean }, PasswordVaultError>;
   removeAgentApiKey(agentId: string, name: string): Effect.Effect<boolean, PasswordVaultError>;
   addEntered(item: VaultEnteredItem, agent: VaultAgent): Effect.Effect<VaultAgentResult, PasswordVaultError>;
 }

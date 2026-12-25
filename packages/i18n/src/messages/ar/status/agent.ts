@@ -237,6 +237,7 @@ export const messages = {
   "status.agent.emailClosedByMessage": "لم تُرسل الرسالة الإلكترونية. أُغلق برسالة جديدة.",
   "status.agent.vaultAdded": "تم الحفظ في الخزنة: {name}",
   "status.agent.vaultUpdated": "تم التغيير في الخزنة: {name}",
+  "status.agent.apiKeySame": "المفتاح نفسه كما كان: {name}",
   "status.agent.vaultDeleted": "تم الحذف من الخزنة: {name}",
   "status.agent.vaultSave": "حفظ في الخزنة",
   "status.agent.apiKeyScope.label": "الحفظ لـ",

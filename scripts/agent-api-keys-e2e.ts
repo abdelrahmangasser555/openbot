@@ -23,6 +23,7 @@ import {
   API_KEY_SCOPE_AGENT,
   API_KEY_SCOPE_FIELD_ID,
   apiKeyFormSpec,
+  apiKeyLateAnswerText,
 } from "../src/backend/agent/prompts";
 import { AgentApiKeys } from "../src/backend/agent-api-keys";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
@@ -493,7 +494,7 @@ try {
       assert.ok((await stat(join(vaultFolder, AGENT, "notes"))).isDirectory());
       assert.deepEqual(await Effect.runPromise(keys.list("agent-3")), []);
       const plain = await Effect.runPromise(keys.save({ id: "agent-3", name: undefined }, "PLAIN_TOKEN", KEY));
-      assert.deepEqual(plain, { name: "PLAIN_TOKEN", path: join(keyRoot, "agent-3", "PLAIN_TOKEN") });
+      assert.deepEqual(plain, { name: "PLAIN_TOKEN", path: join(keyRoot, "agent-3", "PLAIN_TOKEN"), changed: true });
       await Effect.runPromise(keys.removeAgent("agent-3"));
       await assert.rejects(stat(join(keyRoot, "agent-3")));
       await assert.rejects(stat(join(vaultFolder, "agent-3")));
@@ -581,7 +582,7 @@ try {
     await Effect.runPromise(keys.syncVault());
     await assert.rejects(stat(oldPath));
     const plain = await Effect.runPromise(keys.save({ id: "agent-5", name: undefined }, "OPENAI_API_KEY", KEY));
-    assert.deepEqual(plain, { name: "OPENAI_API_KEY", path: oldPath });
+    assert.deepEqual(plain, { name: "OPENAI_API_KEY", path: oldPath, changed: true });
     await Effect.runPromise(keys.syncVault());
     assert.deepEqual(await Effect.runPromise(keys.list("agent-5")), [{ name: "OPENAI_API_KEY", path: oldPath }]);
     assert.equal(await readFile(join(folder, "notes.txt"), "utf8"), "e2e-agent-notes");
@@ -1318,6 +1319,60 @@ try {
       return { listed: listed.map((key) => key.name), chosen: chosen.map((key) => key.name) };
     },
   );
+
+  await step("the form says when the key is the same as before, also in a late answer (#40268)", async () => {
+    const { vault, keys, registry: sameRegistry } = await vaultRegistry("same");
+    vault.guardPersonChanges((change) => keys.guardVaultChange(change));
+    const name = "SAME_TOKEN";
+    const shared = "All agents (Vault)";
+    const answerForm = async (value: string, scope: string) => {
+      const spec = apiKeyFormSpec({ name, title: "Same token", vault: true });
+      assert.ok(spec);
+      const id = nextRequest++;
+      sameRegistry.surfaceUiBlock(
+        client,
+        { id, method: "item/tool/call", params: { threadId: THREAD, turnId: `turn-same-${id}` } },
+        { blockId: `block-${id}`, spec, apiKey: { name, vault: true } },
+      );
+      const values = { [API_KEY_FIELD_ID]: value, [API_KEY_SCOPE_FIELD_ID]: scope };
+      await runCauseEffect(
+        sameRegistry.respondToPrompt({
+          requestId: id,
+          answers: uiBlockAnswersFromResponse(spec, { actionId: "submit", values }),
+        }),
+      );
+      const result = agentAnswer(client.answers.get(id));
+      const block = snapshot.messages.find((message) => message.uiBlock?.blockId === `block-${id}`)?.uiBlock;
+      assert.ok(result.path);
+      assert.equal(await readFile(result.path, "utf8"), value.trim());
+      assert.ok(!JSON.stringify(result).includes(value.trim()), "the key is in the tool result");
+      return { status: result.status, same: result.next !== undefined, outcome: block?.state.outcome };
+    };
+    const sameText = `Same key as before: ${name}`;
+    const results = {
+      first: await answerForm("e2e-same-first", shared),
+      sameAgain: await answerForm(" e2e-same-first ", shared),
+      sameForOneAgent: await answerForm("e2e-same-first", API_KEY_SCOPE_AGENT),
+      sameForOneAgentAgain: await answerForm("e2e-same-first", API_KEY_SCOPE_AGENT),
+      different: await answerForm("e2e-same-second", shared),
+    };
+    assert.deepEqual(results.first, { status: "saved", same: false, outcome: `Saved to Vault: ${name}` });
+    assert.deepEqual(results.sameAgain, { status: "unchanged", same: true, outcome: sameText });
+    assert.deepEqual([results.sameForOneAgent.status, results.sameForOneAgent.same], ["saved", true]);
+    assert.deepEqual([results.sameForOneAgentAgain.status, results.sameForOneAgentAgain.same], ["unchanged", true]);
+    assert.deepEqual(results.different, { status: "saved", same: false, outcome: `Changed in Vault: ${name}` });
+
+    const saveOther = await Effect.runPromise(
+      vault.items.saveApiKey({ name, key: "e2e-same-other" }, { id: "agent-4", name: "Other" }, true),
+    );
+    assert.equal(saveOther.changed, true);
+    assert.equal(await Effect.runPromise(keys.holds(AGENT, name, "e2e-same-other")), false);
+
+    const key = { name, path: "/keys/SAME_TOKEN" };
+    assert.ok(apiKeyLateAnswerText("Title", { key, same: true, changed: false }).endsWith(sameText));
+    assert.ok(!apiKeyLateAnswerText("Title", { key, same: false, changed: true }).includes(sameText));
+    return results;
+  });
 
   await step("a new value wins over an old key file, in the form and in the Vault page (#38487)", async () => {
     const { vault, keys, registry: replaceRegistry } = await vaultRegistry("replace");

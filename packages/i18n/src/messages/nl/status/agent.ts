@@ -240,6 +240,7 @@ export const messages = {
   "status.agent.emailClosedByMessage": "De e-mail is niet verzonden. Gesloten door een nieuw bericht.",
   "status.agent.vaultAdded": "Opgeslagen in de Kluis: {name}",
   "status.agent.vaultUpdated": "Gewijzigd in de Kluis: {name}",
+  "status.agent.apiKeySame": "Dezelfde sleutel als eerst: {name}",
   "status.agent.vaultDeleted": "Verwijderd uit de Kluis: {name}",
   "status.agent.vaultSave": "Opslaan in de Kluis",
   "status.agent.apiKeyScope.label": "Opslaan voor",

@@ -226,6 +226,7 @@ export const messages = {
   "status.agent.teammateAnswered": "{name}님이 이 질문에 답했어요.",
   "status.agent.uiBlockClosedByMessage": "새 메시지로 종료되었어요",
   "status.agent.emailClosedByMessage": "이메일이 전송되지 않았어요. 새 메시지로 종료되었어요.",
+  "status.agent.apiKeySame": "이전과 같은 키: {name}",
   "status.agent.apiKeyScope.label": "저장 대상",
   "status.agent.apiKeyScope.vault": "모든 에이전트 (Vault)",
   "status.agent.apiKeyScope.agent": "이 에이전트만",

@@ -221,6 +221,7 @@ export const messages = {
   "status.agent.emailClosedByMessage": "האימייל לא נשלח. נסגר בגלל הודעה חדשה.",
   "status.agent.vaultAdded": "נשמר בכספת: {name}",
   "status.agent.vaultUpdated": "שונה בכספת: {name}",
+  "status.agent.apiKeySame": "אותו מפתח כמו קודם: {name}",
   "status.agent.vaultDeleted": "נמחק מהכספת: {name}",
   "status.agent.vaultSave": "שמירה בכספת",
   "status.agent.apiKeyScope.label": "שמירה עבור",
