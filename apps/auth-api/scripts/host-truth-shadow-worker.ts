@@ -1,5 +1,4 @@
 import { Effect } from "effect";
-import { decodeJwt } from "jose";
 import { AccountLive } from "../src/server/account-live-object";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
@@ -17,7 +16,8 @@ import { type SessionTruth, sessionTruth, syncSessionTruthUsers } from "../src/s
 import { TruthCounterSink } from "../src/server/truth-counter-sink-object";
 import { TRUTH_COUNTER_SINK_NAME, type TruthCounterTable, type TruthCounts } from "../src/server/truth-counters";
 import type { AuthUser } from "../src/server/types";
-import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
+import { countedDatabase, type D1Call, type D1Count, MeasuredHostState, ticketEpoch } from "./host-state-object-worker";
+import { outcome } from "./probe-outcome";
 
 export { MeasuredHostState };
 
@@ -148,18 +148,6 @@ interface TruthState {
   host: HostTruthHost | null;
   memberships: HostTruthMembership[];
   sessions: HostTruthSession[];
-}
-
-async function outcome<A>(operation: Effect.Effect<A, RemoteFailure>) {
-  const result = await Effect.runPromise(Effect.result(operation));
-  if (result._tag === "Success") return { ok: true as const, value: result.success };
-  const failure = result.failure;
-  return { ok: false as const, code: "code" in failure ? String(failure.code) : failure.constructor.name };
-}
-
-function ticketEpoch(ticket: string): number | null {
-  const epoch = decodeJwt(ticket).authEpoch;
-  return typeof epoch === "number" ? epoch : null;
 }
 
 function byKey<Row>(key: keyof Row) {

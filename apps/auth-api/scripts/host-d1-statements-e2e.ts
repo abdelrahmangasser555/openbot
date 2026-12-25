@@ -5,6 +5,7 @@ import { join, relative, resolve } from "node:path";
 import { APPS_D1_TABLES } from "../src/server/apps-d1-tables";
 import { BILLING_D1_TABLES } from "../src/server/billing-d1-tables";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
+import { createChecks } from "./e2e-checks";
 import { HOST_D1_KEPT_STATEMENTS } from "./host-d1-statements";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -33,10 +34,7 @@ interface Finding {
   readonly write: boolean;
 }
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const { checks, check } = createChecks();
 
 function tableDatabases(): Map<string, Database> {
   const tables = new Map<string, Database>();
@@ -347,7 +345,6 @@ const report = {
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 const failed = checks.filter((entry) => !entry.passed);
-for (const entry of checks) console.log(`${entry.passed ? "PASS" : "FAIL"} ${entry.name}`);
 console.log(JSON.stringify(report.counts));
 if (failed.length > 0) {
   for (const finding of unlisted) console.log(`${finding.key} ${finding.lines.join(",")} ${finding.snippet}`);

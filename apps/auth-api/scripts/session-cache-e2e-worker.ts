@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 import { createWorkerHandler } from "../src/server/worker-handler";
-import { routeHandler } from "./session-cache-e2e-route-registry";
+import { shimRouteHandler } from "./file-route-shim";
 import "./session-cache-e2e-routes";
 
 interface HarnessBindings {
@@ -92,8 +92,8 @@ async function requestBody(request: Request): Promise<typeof ControlBody.Type> {
 }
 
 const app = createWorkerHandler(async (request) => {
-  const handler = routeHandler(new URL(request.url).pathname, request.method);
-  return handler ? handler({ request }) : Response.json({ error: { code: "not_found" } }, { status: 404 });
+  const handler = shimRouteHandler(request.method, new URL(request.url).pathname);
+  return handler ? handler({ request, params: {} }) : Response.json({ error: { code: "not_found" } }, { status: 404 });
 });
 
 async function control(request: Request, bindings: HarnessBindings, path: string): Promise<Response> {

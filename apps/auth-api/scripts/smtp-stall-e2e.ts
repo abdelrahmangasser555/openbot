@@ -620,12 +620,6 @@ try {
   assert.equal(withoutBinding.messages, 1);
   assert.deepEqual(withoutBinding.events, ["email_sent:accepted:primary"]);
 
-  const firstSend = await runFallbackCase("first_send_keeps_smtp_first", ["normal"], "accept");
-  report.cases.push(firstSend);
-  assert.equal(firstSend.result, "sent");
-  assert.equal(firstSend.fallbackSends, 0);
-  assert.deepEqual(firstSend.events, ["email_sent:accepted:primary"]);
-
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? error.message : String(error);

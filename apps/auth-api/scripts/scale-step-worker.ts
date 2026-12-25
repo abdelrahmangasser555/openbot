@@ -21,6 +21,7 @@ import { HostState } from "../src/server/host-state-object";
 import { TruthCounterSink } from "../src/server/truth-counter-sink-object";
 import { requireWorkerBindings, type WorkerBindings } from "../src/server/types";
 import { createWorkerHandler } from "../src/server/worker-handler";
+import { CountedStatement, countedNamespace } from "./counted-bindings";
 import { shimRouteHandler } from "./file-route-shim";
 
 const SCALE_ROUTE_HEADER = "X-Scale-Step-Route";
@@ -156,12 +157,14 @@ function statementKey(sql: string): string {
   return sql.replace(/\s+/gu, " ").trim().slice(0, STATEMENT_KEY_LENGTH);
 }
 
-function noteObjectCall(binding: string, method: string): void {
-  const route = currentRoute();
-  if (route === CONTROL_BUCKET) return;
-  const call = `${binding}.${method}`;
-  const key = `${route}|${call}`;
-  objectCounts.set(key, { route, call, count: (objectCounts.get(key)?.count ?? 0) + 1 });
+function objectNote(binding: string) {
+  return (method: string): void => {
+    const route = currentRoute();
+    if (route === CONTROL_BUCKET) return;
+    const call = `${binding}.${method}`;
+    const key = `${route}|${call}`;
+    objectCounts.set(key, { route, call, count: (objectCounts.get(key)?.count ?? 0) + 1 });
+  };
 }
 
 const SIGNAL_AUTH_EVENTS_PATH = "/internal/auth-events";
@@ -207,40 +210,6 @@ function sessionLabel(
   return "bookmark";
 }
 
-class CountedStatement implements D1PreparedStatement {
-  constructor(
-    readonly source: D1PreparedStatement,
-    readonly sql: string,
-    readonly note: () => void,
-  ) {}
-
-  bind(...values: unknown[]): D1PreparedStatement {
-    return new CountedStatement(this.source.bind(...values), this.sql, this.note);
-  }
-
-  first<T>(column?: string): Promise<T | null> {
-    this.note();
-    return column === undefined ? this.source.first<T>() : this.source.first<T>(column);
-  }
-
-  run<T>(): Promise<D1Result<T>> {
-    this.note();
-    return this.source.run<T>();
-  }
-
-  all<T>(): Promise<D1Result<T>> {
-    this.note();
-    return this.source.all<T>();
-  }
-
-  raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>;
-  raw<T = unknown[]>(options?: { columnNames?: false }): Promise<T[]>;
-  raw<T = unknown[]>(options?: { columnNames?: boolean }): Promise<[string[], ...T[]] | T[]> {
-    this.note();
-    return options?.columnNames ? this.source.raw<T>({ columnNames: true }) : this.source.raw<T>();
-  }
-}
-
 function sourceStatement(statement: D1PreparedStatement): D1PreparedStatement {
   return statement instanceof CountedStatement ? statement.source : statement;
 }
@@ -283,38 +252,6 @@ function countedDatabase(db: QueryTarget, source: D1Database): D1Database {
   };
 }
 
-interface StubMethods {
-  readonly [method: string]: unknown;
-}
-
-function countedStub<T extends StubMethods>(binding: string, stub: T): T {
-  return new Proxy(stub, {
-    get(target, property) {
-      if (typeof property !== "string") return undefined;
-      const value = target[property];
-      if (property === "then" || typeof value !== "function") return value;
-      return (...args: unknown[]) => {
-        noteObjectCall(binding, property);
-        return Function.prototype.apply.call(value, target, args);
-      };
-    },
-  });
-}
-
-function countedNamespace<T extends Rpc.DurableObjectBranded | undefined>(
-  binding: string,
-  namespace: DurableObjectNamespace<T>,
-): DurableObjectNamespace<T> {
-  return {
-    newUniqueId: (options) => namespace.newUniqueId(options),
-    idFromName: (name) => namespace.idFromName(name),
-    idFromString: (id) => namespace.idFromString(id),
-    get: (id, options) => countedStub(binding, namespace.get(id, options)),
-    getByName: (name, options) => countedStub(binding, namespace.getByName(name, options)),
-    jurisdiction: (jurisdiction) => countedNamespace(binding, namespace.jurisdiction(jurisdiction)),
-  };
-}
-
 function countedEnv(source: WorkerBindings, origin: QueryOrigin): WorkerBindings {
   const known = countedEnvs[origin].get(source);
   if (known) return known;
@@ -323,13 +260,17 @@ function countedEnv(source: WorkerBindings, origin: QueryOrigin): WorkerBindings
     DB: countedDatabase({ db: "main", origin }, source.DB),
     ...(source.BILLING_DB && { BILLING_DB: countedDatabase({ db: "billing", origin }, source.BILLING_DB) }),
     ...(source.HOST_DB && { HOST_DB: countedDatabase({ db: "hosts", origin }, source.HOST_DB) }),
-    ...(source.HOST_STATE && { HOST_STATE: countedNamespace("HostState", source.HOST_STATE) }),
-    ...(source.ACCOUNT_LIVE && { ACCOUNT_LIVE: countedNamespace("AccountLive", source.ACCOUNT_LIVE) }),
+    ...(source.HOST_STATE && { HOST_STATE: countedNamespace(source.HOST_STATE, objectNote("HostState")) }),
+    ...(source.ACCOUNT_LIVE && { ACCOUNT_LIVE: countedNamespace(source.ACCOUNT_LIVE, objectNote("AccountLive")) }),
     ...(source.APNS_PROVIDER_TOKEN && {
-      APNS_PROVIDER_TOKEN: countedNamespace("ApnsProviderToken", source.APNS_PROVIDER_TOKEN),
+      APNS_PROVIDER_TOKEN: countedNamespace(source.APNS_PROVIDER_TOKEN, objectNote("ApnsProviderToken")),
     }),
-    ...(source.TRUTH_COUNTERS && { TRUTH_COUNTERS: countedNamespace("TruthCounterSink", source.TRUTH_COUNTERS) }),
-    ...(source.HOST_COPY_SINK && { HOST_COPY_SINK: countedNamespace("HostCopySink", source.HOST_COPY_SINK) }),
+    ...(source.TRUTH_COUNTERS && {
+      TRUTH_COUNTERS: countedNamespace(source.TRUTH_COUNTERS, objectNote("TruthCounterSink")),
+    }),
+    ...(source.HOST_COPY_SINK && {
+      HOST_COPY_SINK: countedNamespace(source.HOST_COPY_SINK, objectNote("HostCopySink")),
+    }),
   };
   countedEnvs[origin].set(source, counted);
   return counted;

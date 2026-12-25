@@ -1,11 +1,11 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { Effect, Exit } from "effect";
 import { CreditMediaService } from "../src/server/credit-media-service";
 import { CreditSpending } from "../src/server/credit-spending";
 import { type MediaGateway, MediaGatewayError } from "../src/server/media-gateway";
 import { migratedDatabase } from "../test/sqlite-d1";
+import { createChecks, reportChecks } from "./e2e-checks";
 import { sqliteD1 } from "./sqlite-d1";
 
 const OUT = resolve(import.meta.dirname, "../../../.openbot-build/credit-media-holds-e2e");
@@ -24,10 +24,7 @@ const SPECS = {
   promptRequired: true,
 };
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const { checks, check } = createChecks();
 
 interface Rig {
   sqlite: DatabaseSync;
@@ -204,14 +201,12 @@ async function serverChecks() {
   );
 }
 
+let completed = false;
 let passed = false;
 try {
   await serverChecks();
-  passed = checks.every((item) => item.passed);
+  completed = true;
 } finally {
-  await mkdir(OUT, { recursive: true });
-  await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, checks }, null, 2)}\n`);
+  passed = await reportChecks(OUT, checks, { completed });
 }
-for (const item of checks) process.stdout.write(`${item.passed ? "ok  " : "FAIL"} ${item.name}\n`);
-process.stdout.write(`Report: ${join(OUT, "report.json")}\n`);
 if (!passed) process.exit(1);

@@ -12,6 +12,7 @@ import { flushTruthCounts } from "../src/server/truth-counters";
 import type { AuthUser } from "../src/server/types";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 import { MeasuredAccountLive } from "./measured-account-live";
+import { outcome } from "./probe-outcome";
 
 export { MeasuredAccountLive, MeasuredHostState };
 
@@ -44,13 +45,6 @@ export interface ProbeOptions {
   readWaitMs?: string;
   dropBackground?: boolean;
   bookmark?: string;
-}
-
-async function outcome<A>(operation: Effect.Effect<A, RemoteFailure | object>) {
-  const result = await Effect.runPromise(Effect.result(operation));
-  if (result._tag === "Success") return { ok: true as const, value: result.success };
-  const failure = result.failure;
-  return { ok: false as const, code: "code" in failure ? String(failure.code) : failure.constructor.name };
 }
 
 function ticketClaims(ticket: string) {

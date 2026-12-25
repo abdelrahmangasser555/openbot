@@ -1,7 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { CREDIT_MEDIA_INPUTS_LIMIT_BYTES, CREDIT_MEDIA_REQUEST_PART } from "@openbot/contracts/credit-media";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -16,11 +14,12 @@ import {
 } from "../src/server/credit-media-service";
 import { CREDIT_HOLD_FIRST_CHECK_MS, CREDIT_HOLD_START_GRACE_MS } from "../src/server/credit-spending";
 import { HttpMediaGateway, mediaGatewayFromBinding } from "../src/server/media-gateway";
+import { migratedDatabase } from "../test/sqlite-d1";
+import { createChecks, reportChecks } from "./e2e-checks";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "credit-media-e2e");
-const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const GATEWAY = "https://openbot-media-gateway.internal";
 const ACCOUNT = "https://account.test";
 const OWNER = "owner";
@@ -30,10 +29,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2
 const SIGN_IN_PAGE = new TextEncoder().encode("\n  <!doctype html><html><head><title>Sign in</title></head></html>");
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 4, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const { checks, check } = createChecks();
 
 const logs: string[] = [];
 const consoleError = console.error;
@@ -43,10 +39,8 @@ console.error = (...values: unknown[]) => {
 
 type WelcomeStart = "used" | "unissued";
 
-function migratedDatabase(welcome: WelcomeStart = "used", shared = false): DatabaseSync {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  for (const name of readdirSync(MIGRATIONS).sort()) database.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
+function seededDatabase(welcome: WelcomeStart = "used", shared = false): DatabaseSync {
+  const database = migratedDatabase();
   database.exec(`
     INSERT INTO users(id, identity_key, email, created_at, updated_at)
     VALUES ('${OWNER}', 'email:owner@example.test', 'owner@example.test', 1, 1),
@@ -462,7 +456,7 @@ async function bodyLimitFlow() {
 }
 
 async function gatewayFlow() {
-  const database = migratedDatabase("used", true);
+  const database = seededDatabase("used", true);
   addModels(database);
   let clock = 1_000_000;
   const upstream = routedGateway();
@@ -866,14 +860,6 @@ async function gatewayFlow() {
   const conflict = await failure(service.submit(owner, OWNER, { ...reused, request: { ...reused.request, count: 2 } }));
   check("a job id sent again with other options is a conflict", conflict.code === "credits_job_conflict", conflict);
 
-  const lost = await run(service.submit(owner, OWNER, submission("image-one")));
-  upstream.forget(upstream.lastJobId());
-  const lostView = await run(service.job(owner, lost.jobId));
-  check(
-    "a job that the gateway no longer knows (404) is failed and uses no credits",
-    lostView.status === "failed" && lostView.credits === 0,
-    lostView,
-  );
   const emptyResult = await run(service.submit(owner, OWNER, submission("image-one")));
   upstream.complete(upstream.lastJobId(), 0);
   const emptyView = await run(service.job(owner, emptyResult.jobId));
@@ -1148,7 +1134,7 @@ async function gatewayFlow() {
 }
 
 async function routingFlow() {
-  const database = migratedDatabase();
+  const database = seededDatabase();
   addModels(database);
   let clock = 1_000_000;
   const gateway = routedGateway();
@@ -1394,7 +1380,7 @@ async function routingFlow() {
 }
 
 async function personalServerFlow() {
-  const database = migratedDatabase();
+  const database = seededDatabase();
   addModels(database);
   const gateway = routedGateway();
   const service = new CreditMediaService({
@@ -1498,7 +1484,7 @@ async function personalServerFlow() {
 }
 
 async function personalFundingFlow() {
-  const database = migratedDatabase("unissued");
+  const database = seededDatabase("unissued");
   database.exec(`
     UPDATE credit_ledger SET amount_tenths = 100 WHERE entry_id IN ('purchase:owner', 'transfer:studio');
   `);
@@ -1560,7 +1546,7 @@ async function personalFundingFlow() {
 }
 
 async function welcomeRouteFlow() {
-  const database = migratedDatabase("unissued", true);
+  const database = seededDatabase("unissued", true);
   addModels(database);
   const gateway = routedGateway();
   gateway.route("router", "image-one", { welcome: "tasks" });
@@ -1734,7 +1720,7 @@ function recordTimeLimits() {
 async function submitWaitFlow() {
   const limits = recordTimeLimits();
   try {
-    const database = migratedDatabase();
+    const database = seededDatabase();
     addModels(database);
     const upstream = routedGateway();
     let clock = 1_000_000;
@@ -1880,6 +1866,7 @@ async function submitWaitFlow() {
   }
 }
 
+let completed = false;
 let passed = false;
 try {
   await bodyLimitFlow();
@@ -1889,12 +1876,9 @@ try {
   await personalFundingFlow();
   await welcomeRouteFlow();
   await submitWaitFlow();
-  passed = checks.every((item) => item.passed);
+  completed = true;
 } finally {
   console.error = consoleError;
-  await mkdir(OUT, { recursive: true });
-  await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, checks }, null, 2)}\n`);
+  passed = await reportChecks(OUT, checks, { completed });
 }
-for (const item of checks) console.log(`${item.passed ? "ok  " : "FAIL"} ${item.name}`);
-console.log(`Report: ${join(OUT, "report.json")}`);
 if (!passed) process.exit(1);

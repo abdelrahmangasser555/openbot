@@ -1,13 +1,14 @@
-import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import { CREDIT_MEDIA_REQUEST_PART } from "@openbot/contracts/credit-media";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { plugin } from "bun";
 import { getPlatformProxy } from "wrangler";
 import { applyLocalD1Migrations } from "../../../scripts/local-worker-storage.ts";
+import { bookmarkAt, versionOf } from "./replicated-d1";
+import { ticketKeys, tokenHash } from "./test-keys";
+import { type LoadedRoute, mockWorkerModules } from "./worker-modules";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT_DIR = join(ROOT, ".openbot-build", "d1-replica-reads-all-e2e");
@@ -172,14 +173,6 @@ async function measure() {
     return READ_ONLY_SQL.test(sql) && !WRITE_KEYWORD.test(sql);
   }
 
-  function bookmarkAt(version: number): string {
-    return `${version.toString(16).padStart(8, "0")}-00000000-00000000-${"0".repeat(32)}`;
-  }
-
-  function versionOf(bookmark: string): number {
-    return Number.parseInt(bookmark.slice(0, 8), 16);
-  }
-
   interface Router {
     constraint: Constraint;
     pick(write: boolean): Instance;
@@ -320,11 +313,6 @@ async function measure() {
     await wrote([{ sql, values }]);
   }
 
-  function tokenHash(token: string): string {
-    return createHash("sha256").update(token).digest("base64url");
-  }
-
-  const ticketKeys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const apnsKeys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const apnsPkcs8 = Buffer.from(await crypto.subtle.exportKey("pkcs8", apnsKeys.privateKey)).toString("base64");
   const bucket = { get: async () => null, put: async () => null, delete: async () => undefined };
@@ -371,14 +359,7 @@ async function measure() {
     REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
     REMOTE_SIGNAL_HOMES: SIGNAL_HOMES,
     REMOTE_AUTH_WEBHOOK_SECRET: WEBHOOK_SECRET,
-    REMOTE_TICKET_KEY_ID: "ticket-1",
-    REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({
-      ...(await crypto.subtle.exportKey("jwk", ticketKeys.privateKey)),
-      kid: "ticket-1",
-    }),
-    REMOTE_TICKET_PUBLIC_JWKS: JSON.stringify({
-      keys: [{ ...(await crypto.subtle.exportKey("jwk", ticketKeys.publicKey)), kid: "ticket-1" }],
-    }),
+    ...(await ticketKeys()),
     STRIPE_SECRET_KEY: "sk_test_d1_replica_reads",
     HOSTED_SERVERS_ENABLED: "true",
     HOSTED_SERVER_TEMPLATE: "tpl_1",
@@ -405,29 +386,13 @@ async function measure() {
   );
 
   const background: Promise<unknown>[] = [];
-  plugin({
-    name: "worker-route-modules",
-    setup(build) {
-      build.module("cloudflare:workers", () => ({
-        exports: {
-          env,
-          waitUntil: (promise: Promise<unknown>) => {
-            background.push(promise.catch(() => undefined));
-          },
-        },
-        loader: "object",
-      }));
-      build.module("@tanstack/solid-router", () => ({
-        exports: { createFileRoute: (path: string) => (options: unknown) => ({ path, options }) },
-        loader: "object",
-      }));
+  mockWorkerModules({
+    env,
+    waitUntil: (promise) => {
+      background.push(promise.catch(() => undefined));
     },
   });
 
-  type Handler = (input: { request: Request; params: Record<string, string> }) => Promise<Response>;
-  interface LoadedRoute {
-    Route: { options: { server: { handlers: Record<string, Handler> } } };
-  }
   const ROUTES: [method: string, pattern: RegExp, file: string, params: string[]][] = [
     ["GET", /^\/v1\/me$/u, "v1/me.ts", []],
     ["GET", /^\/v1\/me\/credits\/?$/u, "v1/me/credits/index.ts", []],

@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from "node:sqlite";
 import { HOSTED_PLAN_SIZE } from "@openbot/contracts/hosted-servers";
@@ -11,12 +9,14 @@ import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { HostedServerService, OPERATOR_HOST_DATA_KEPT_MS } from "../src/server/hosted-server-service";
 import { RemoteControlPlane, RemoteControlPlaneError } from "../src/server/remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "../src/server/session-policy";
+import { createChecks, reportChecks } from "./e2e-checks";
+import { same } from "./host-d1-fixtures";
+import { migrate } from "./migrated-databases";
 import { sqliteD1 } from "./sqlite-d1";
+import { ticketKeys } from "./test-keys";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "host-d1-main-guard");
-const MAIN_MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
-const HOST_MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations-hosts");
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -30,23 +30,13 @@ const STALE_SESSION = "sess_stale";
 const HOST_TABLES = new Set(HOST_D1_TABLES.map((table) => table.name));
 const MACHINE_TOKEN = "machine-token-of-the-test-host";
 const PREVIOUS_TOKEN = "previous-session-token-of-the-test-host";
-const ticketKeys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-const TICKET_PRIVATE_JWK = JSON.stringify({
-  ...(await crypto.subtle.exportKey("jwk", ticketKeys.privateKey)),
-  kid: "ticket-1",
-});
-const TICKET_PUBLIC_JWKS = JSON.stringify({
-  keys: [{ ...(await crypto.subtle.exportKey("jwk", ticketKeys.publicKey)), kid: "ticket-1" }],
-});
+const TICKET_BINDINGS = await ticketKeys();
 
 type Row = Record<string, SQLOutputValue>;
 type Pause = (query: string) => Promise<void>;
 type Act = (world: World) => Promise<Exit.Exit<unknown, unknown>>;
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const { checks, check } = createChecks();
 
 class EndedPlans extends BillingService {
   readonly cancelled: string[] = [];
@@ -72,10 +62,6 @@ interface World {
   readonly mainQueries: string[];
   readonly hooks: { main: Pause | null; host: Pause | null; created: (() => void) | null };
   readonly close: () => void;
-}
-
-function migrate(database: DatabaseSync, directory: string) {
-  for (const name of readdirSync(directory).sort()) database.exec(readFileSync(join(directory, name), "utf8"));
 }
 
 function mentions(sql: string, table: string): boolean {
@@ -107,11 +93,11 @@ function boatFetch(state: { hooks: World["hooks"] }) {
 
 function world(ordered: boolean): World {
   const main = new DatabaseSync(":memory:");
-  migrate(main, MAIN_MIGRATIONS);
+  migrate(main, "migrations");
   let host = main;
   if (ordered) {
     host = new DatabaseSync(":memory:");
-    migrate(host, HOST_MIGRATIONS);
+    migrate(host, "migrations-hosts");
     main.exec("PRAGMA foreign_keys = OFF");
   } else main.exec("PRAGMA foreign_keys = ON");
   main
@@ -170,9 +156,7 @@ function world(ordered: boolean): World {
   const remote = new RemoteControlPlane(
     {
       DB: mainD1,
-      REMOTE_TICKET_PRIVATE_JWK: TICKET_PRIVATE_JWK,
-      REMOTE_TICKET_PUBLIC_JWKS: TICKET_PUBLIC_JWKS,
-      REMOTE_TICKET_KEY_ID: "ticket-1",
+      ...TICKET_BINDINGS,
     },
     {
       now: () => NOW,
@@ -187,9 +171,7 @@ function world(ordered: boolean): World {
   const noticed = new RemoteControlPlane(
     {
       DB: mainD1,
-      REMOTE_TICKET_PRIVATE_JWK: TICKET_PRIVATE_JWK,
-      REMOTE_TICKET_PUBLIC_JWKS: TICKET_PUBLIC_JWKS,
-      REMOTE_TICKET_KEY_ID: "ticket-1",
+      ...TICKET_BINDINGS,
     },
     {
       now: () => NOW,
@@ -405,10 +387,6 @@ function remoteHost(state: World, hostId: string, machineHash: string | null = n
   });
 }
 
-function same(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
 function hostNamed(state: World): string[] {
   return state.mainQueries.filter((query) => [...HOST_TABLES].some((table) => mentions(query, table)));
 }
@@ -515,19 +493,9 @@ async function keepScheduledServer() {
     });
     subscription(state, "a2", "active", { cancel_at_period_end: 1, current_period_end: NOW + HOUR });
   };
-  const sync = (serverId: string) => ({
-    subscriptionId: `sub_${serverId}`,
-    userId: OWNER,
-    serverId,
-    status: "active" as const,
-    plan: "starter" as const,
-    interval: "month" as const,
-    currency: "usd" as const,
-    storageTier: 0 as const,
-  });
   const act: Act = async (state) => {
-    const first = await run(state.service.onSubscriptionSynced(sync("a1")));
-    const second = await run(state.service.onSubscriptionSynced(sync("a2")));
+    const first = await run(state.service.onSubscriptionSynced(syncFor("a1")));
+    const second = await run(state.service.onSubscriptionSynced(syncFor("a2")));
     return Exit.isFailure(first) ? first : second;
   };
   const expected = await parity("onSubscriptionSynced", seed, act);
@@ -543,10 +511,10 @@ async function keepScheduledServer() {
   ] as const) {
     const state = ordered(seed);
     state.hooks[side] = stopAt(text);
-    const exit = await run(state.service.onSubscriptionSynced(sync("a1")));
+    const exit = await run(state.service.onSubscriptionSynced(syncFor("a1")));
     const unchanged = serverRow(state, "a1").deletion_scheduled_at === NOW + DAY;
     state.hooks[side] = null;
-    await run(state.service.onSubscriptionSynced(sync("a1")));
+    await run(state.service.onSubscriptionSynced(syncFor("a1")));
     check(
       `onSubscriptionSynced: when ${step}, nothing changes and a retry clears the deletion`,
       Exit.isFailure(exit) && unchanged && serverRow(state, "a1").deletion_scheduled_at === null,
@@ -562,7 +530,7 @@ async function keepScheduledServer() {
       )
       .run(NOW + 2 * DAY);
   };
-  const raced = await run(race.service.onSubscriptionSynced(sync("a1")));
+  const raced = await run(race.service.onSubscriptionSynced(syncFor("a1")));
   check(
     "onSubscriptionSynced: a schedule that setServerRenewal writes between the main read and the host write stays",
     Exit.isSuccess(raced) &&
@@ -844,9 +812,7 @@ async function deleteForRefund() {
   );
   late.close();
   const stops = ordered(seed);
-  stops.hooks.host = async (query) => {
-    if (query.startsWith("UPDATE hosted_servers SET desired_state = 'deleted'")) throw new Error("Worker stopped");
-  };
+  stops.hooks.host = stopAt("UPDATE hosted_servers SET desired_state = 'deleted'");
   const exit = await refund(stops, "f1");
   const unchanged =
     serverRow(stops, "f1").desired_state === "running" && serverRow(stops, "f1").lifecycle_token === null;
@@ -1493,16 +1459,20 @@ async function issueTransferredOwnerSession() {
     { handedOnState, handedOnExit },
   );
   handedOn.close();
-  const moved = ordered((state) => {
-    seed(state);
-    carol(state);
-  });
-  moved.hooks.host = async (query) => {
-    if (!query.includes("UPDATE remote_owner_transfers SET host_session_id")) return;
-    moved.hooks.host = null;
-    secondTransfer(moved);
-    moved.host.prepare("UPDATE remote_hosts SET owner_user_id = 'carol' WHERE host_id = 'h1'").run();
+  const transferredBeforeHostWrite = () => {
+    const state = ordered((opened) => {
+      seed(opened);
+      carol(opened);
+    });
+    state.hooks.host = async (query) => {
+      if (!query.includes("UPDATE remote_owner_transfers SET host_session_id")) return;
+      state.hooks.host = null;
+      secondTransfer(state);
+      state.host.prepare("UPDATE remote_hosts SET owner_user_id = 'carol' WHERE host_id = 'h1'").run();
+    };
+    return state;
   };
+  const moved = transferredBeforeHostWrite();
   const movedExit = await issue(moved);
   const between = remoteSnapshot(moved);
   const movedRetry = await issue(moved);
@@ -1521,16 +1491,7 @@ async function issueTransferredOwnerSession() {
     { between, movedAfter },
   );
   moved.close();
-  const noticed = ordered((state) => {
-    seed(state);
-    carol(state);
-  });
-  noticed.hooks.host = async (query) => {
-    if (!query.includes("UPDATE remote_owner_transfers SET host_session_id")) return;
-    noticed.hooks.host = null;
-    secondTransfer(noticed);
-    noticed.host.prepare("UPDATE remote_hosts SET owner_user_id = 'carol' WHERE host_id = 'h1'").run();
-  };
+  const noticed = transferredBeforeHostWrite();
   const noticedExit = await run(noticed.noticed.issueTransferredOwnerSession("h1", MACHINE_TOKEN, PREVIOUS_TOKEN));
   check(
     "issueTransferredOwnerSession: a 409 after the revoke sends the session notice for the owner and the old owner",
@@ -1671,14 +1632,4 @@ await requestPlanMove();
 await issueTransferredOwnerSession();
 await startSession();
 
-const failed = checks.filter((entry) => !entry.passed);
-await mkdir(OUT, { recursive: true });
-await writeFile(
-  join(OUT, "report.json"),
-  `${JSON.stringify({ generatedAt: new Date().toISOString(), passed: failed.length === 0, checks }, null, 2)}\n`,
-);
-for (const entry of checks) console.log(`${entry.passed ? "PASS" : "FAIL"} ${entry.name}`);
-if (failed.length > 0) {
-  for (const entry of failed) console.error(JSON.stringify(entry, null, 2).slice(0, 4000));
-  process.exit(1);
-}
+if (!(await reportChecks(OUT, checks, { fields: { generatedAt: new Date().toISOString() } }))) process.exit(1);

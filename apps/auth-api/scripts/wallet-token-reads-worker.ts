@@ -7,6 +7,8 @@ import { primaryD1 } from "../src/server/observed-d1";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import { purgeLockedCurrency, serverWalletCache } from "../src/server/server-wallet-cache";
 import { liveTokenOwners } from "../src/server/token-owner-reads";
+import type { D1Call } from "./host-state-object-worker";
+import { compactSql, outcome } from "./probe-outcome";
 
 export interface ProbeOptions {
   serverWallets: "on" | "off";
@@ -46,13 +48,6 @@ interface ProbeEnv {
   REMOTE_SIGNAL_URL: string;
 }
 
-interface D1Call {
-  session: string;
-  sql: string;
-}
-
-const compact = (sql: string) => sql.replace(/\s+/gu, " ").trim();
-
 function countedSource(
   source: D1Database | D1DatabaseSession,
   session: string,
@@ -60,7 +55,7 @@ function countedSource(
   lagging: boolean,
 ): (sql: string) => D1PreparedStatement {
   return (sql) => {
-    calls.push({ session, sql: compact(sql) });
+    calls.push({ session, sql: compactSql(sql) });
     return source.prepare(lagging ? `SELECT * FROM (${sql}) WHERE 0` : sql);
   };
 }
@@ -81,13 +76,6 @@ function countedDatabase(database: D1Database, calls: D1Call[], laggingReplica: 
     },
     dump: () => database.dump(),
   };
-}
-
-async function outcome<A>(operation: Effect.Effect<A, object>) {
-  const result = await Effect.runPromise(Effect.result(operation));
-  if (result._tag === "Success") return { ok: true as const, value: result.success };
-  const failure = result.failure;
-  return { ok: false as const, code: "code" in failure ? String(failure.code) : failure.constructor.name };
 }
 
 function sessionSource(session: ProbeSession): HostTruthSourceStore {
@@ -147,18 +135,20 @@ function controlPlane(
 
 async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, options: ProbeOptions, calls: D1Call[]) {
   const now = () => options.now;
+  const billingService = (hostTruth: D1Database | null = null) =>
+    new BillingService({
+      database,
+      hostTruth,
+      billing: env.DB,
+      serverWallets: serverWalletCache({ SERVER_WALLET_CACHE: options.serverWallets }),
+      secretKey: "sk_test_probe",
+      webhookSecret: null,
+      fetch: async () => Response.json({ object: "list", data: [], has_more: false }),
+      now,
+    });
   switch (request.op) {
     case "credits-state": {
-      const billing = new BillingService({
-        database,
-        hostTruth: options.hostPrimary ? primaryD1(countedDatabase(env.HOST_DB, calls, true)) : null,
-        billing: env.DB,
-        serverWallets: serverWalletCache({ SERVER_WALLET_CACHE: options.serverWallets }),
-        secretKey: "sk_test_probe",
-        webhookSecret: null,
-        fetch: async () => Response.json({ object: "list", data: [], has_more: false }),
-        now,
-      });
+      const billing = billingService(options.hostPrimary ? primaryD1(countedDatabase(env.HOST_DB, calls, true)) : null);
       return outcome(
         billing.credits
           .getState(request.userId, request.reads)
@@ -166,29 +156,13 @@ async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, o
       );
     }
     case "credits-currency": {
-      const billing = new BillingService({
-        database,
-        billing: env.DB,
-        serverWallets: serverWalletCache({ SERVER_WALLET_CACHE: options.serverWallets }),
-        secretKey: "sk_test_probe",
-        webhookSecret: null,
-        fetch: async () => Response.json({ object: "list", data: [], has_more: false }),
-        now,
-      });
+      const billing = billingService();
       return outcome(
         billing.credits.getState(request.userId, request.reads).pipe(Effect.map((state) => state.currency)),
       );
     }
     case "license-currency": {
-      const billing = new BillingService({
-        database,
-        billing: env.DB,
-        serverWallets: serverWalletCache({ SERVER_WALLET_CACHE: options.serverWallets }),
-        secretKey: "sk_test_probe",
-        webhookSecret: null,
-        fetch: async () => Response.json({ object: "list", data: [], has_more: false }),
-        now,
-      });
+      const billing = billingService();
       return outcome(
         billing.license.getState(request.userId, request.reads).pipe(Effect.map((state) => state.currency)),
       );

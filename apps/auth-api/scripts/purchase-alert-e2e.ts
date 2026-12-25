@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { CREDIT_METADATA, CREDIT_METADATA_KIND } from "@openbot/contracts/credits";
 import { licensePeriodAmount } from "@openbot/contracts/license";
 import { Effect } from "effect";
 import { createHostedBilling } from "../src/server/hosted-billing";
+import { migratedDatabase } from "../test/sqlite-d1";
+import { createChecks, reportChecks } from "./e2e-checks";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "purchase-alert-e2e");
-const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const ALERT_URL = "https://alerts.example/webhook";
 const TRACK_URL = "https://analytics.openbot.run/api/track";
 const WEBHOOK_SECRET = "whsec_test";
@@ -22,15 +21,10 @@ const CREDIT_BUYER = { id: "credit-buyer", email: "credit.buyer@example.test" };
 const CLAIM_QUERY = "INSERT OR IGNORE INTO billing_webhook_events";
 const SERVER_ID = "0b0f6f0e-6f0f-4a55-9a51-2f5a4e7b8c01";
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const { checks, check } = createChecks();
 
-function migratedDatabase(): DatabaseSync {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  for (const name of readdirSync(MIGRATIONS).sort()) database.exec(readFileSync(join(MIGRATIONS, name), "utf8"));
+function seededDatabase(): DatabaseSync {
+  const database = migratedDatabase();
   for (const user of [SERVER_BUYER, LICENSE_BUYER, CREDIT_BUYER]) {
     database
       .prepare("INSERT INTO users(id, identity_key, email, created_at, updated_at) VALUES (?, ?, ?, 1, 1)")
@@ -103,7 +97,7 @@ interface TrackedAction {
 }
 
 async function run(alertUrl: string | undefined, analytics = false) {
-  const database = migratedDatabase();
+  const database = seededDatabase();
   const clock = { now: Date.UTC(2026, 10, 15, 12) };
   const stored = subscriptions(Math.floor(clock.now / 1000) + 30 * 24 * 3600);
   const alerts: string[] = [];
@@ -710,6 +704,7 @@ async function oldReasonSendsNothing() {
   check("a reason for a cancel that is older than one day sends no message", alerts.length === 2, alerts);
 }
 
+let completed = false;
 let passed = false;
 try {
   await purchasesAlertTheOperator();
@@ -727,11 +722,8 @@ try {
   await webhookOvertakesTheAppCancel("sub_license");
   await lateReasonWithoutDiscord();
   await oldReasonSendsNothing();
-  passed = checks.every((item) => item.passed);
+  completed = true;
 } finally {
-  await mkdir(OUT, { recursive: true });
-  await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, checks }, null, 2)}\n`);
+  passed = await reportChecks(OUT, checks, { completed });
 }
-for (const item of checks) console.log(`${item.passed ? "ok  " : "FAIL"} ${item.name}`);
-console.log(`Report: ${join(OUT, "report.json")}`);
 if (!passed) process.exit(1);

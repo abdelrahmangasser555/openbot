@@ -1,6 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { REMOTE_TICKET_AUDIENCE } from "@openbot/contracts/signal-protocol/ticket";
 import {
   WATCH_SESSION_TTL_MS,
@@ -13,11 +11,12 @@ import { createLocalJWKSet, jwtVerify } from "jose";
 import { encodeBase64Url, sha256 } from "../src/server/crypto";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import { WATCH_SESSIONS_PER_USER, WatchSessions } from "../src/server/watch-sessions";
+import { migratedDatabase } from "../test/sqlite-d1";
+import { createChecks, reportChecks } from "./e2e-checks";
 import { sqliteD1 } from "./sqlite-d1";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "watch-sessions-e2e");
-const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
 const SIGNAL_URL = "wss://signal.example.test";
 const SIGNAL_HOMES = "a=wss://signal1.example.test/v1/signal,b=wss://signal2.example.test/v1/signal";
 const OWNER = "user-owner";
@@ -40,10 +39,7 @@ const CLAIM_NAMES = [
   "watchSessionId",
 ];
 
-const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
-function check(name: string, passed: boolean, detail?: unknown) {
-  checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
-}
+const { checks, check } = createChecks();
 
 async function result<A, E extends object>(operation: Effect.Effect<A, E>) {
   const outcome = await Effect.runPromise(Effect.result(operation));
@@ -81,9 +77,7 @@ async function proof(key: WatchKey, watchSessionId: string, hostId: string, ts: 
 }
 
 async function setup(parentLifetimeMs = PARENT_LIFETIME_MS) {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  for (const name of (await readdir(MIGRATIONS)).sort()) database.exec(await readFile(join(MIGRATIONS, name), "utf8"));
+  const database = migratedDatabase();
   const clock = { now: Date.now() };
   const now = clock.now;
   const phoneToken = "phone-session-token";
@@ -370,9 +364,4 @@ for (const scenario of scenarios) {
   }
 }
 
-await mkdir(OUT, { recursive: true });
-const report = { passed: checks.length > 0 && checks.every((entry) => entry.passed), checks };
-await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-for (const entry of checks) console.log(`${entry.passed ? "PASS" : "FAIL"} ${entry.name}`);
-console.log(`Report: ${join(OUT, "report.json")}`);
-if (!report.passed) process.exitCode = 1;
+if (!(await reportChecks(OUT, checks))) process.exitCode = 1;

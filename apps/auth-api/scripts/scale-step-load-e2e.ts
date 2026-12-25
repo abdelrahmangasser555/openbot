@@ -15,7 +15,6 @@ import {
   secretToken,
   settledCounts,
   startStack,
-  tokenHash,
 } from "./scale-step-stack";
 import type {
   D1CountRow,
@@ -25,6 +24,7 @@ import type {
   ScaleCounts,
   StatementCountRow,
 } from "./scale-step-worker";
+import { tokenHash } from "./test-keys.ts";
 
 const OUT = join(ROOT, ".openbot-build", "scale-step-load");
 const WORK = join(OUT, "work");
