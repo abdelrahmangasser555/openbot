@@ -14,6 +14,12 @@ export const messages = {
     "相手のサーバーがこのサーバーとリンクされなくなったため、呼び出しは実行されませんでした。「Server links」でリンクをもう一度オンにできます。",
   "error.mcp.linkDataTooLarge":
     "リクエストまたはその応答が、サーバー間のリンクには大きすぎます。1 回の呼び出しで送信または読み取るデータを減らしてください。変更を行う呼び出しの場合は、先に結果を確認してください。",
+  "error.mcp.linkedServerNotConnected":
+    "このサーバーは、リンク先のサーバー {name} に接続できませんでした。相手のサーバーがオンラインで、「Server links」でまだリンクされていることを確認してから、もう一度お試しください。",
+  "error.mcp.linkedServerNoAnswer":
+    "リンク先のサーバー {name} からの応答が最後まで届きませんでした。もう一度お試しください。問題が続く場合は、相手のサーバーがオンラインであることを確認してください。",
+  "error.mcp.linkedServerUnlinked":
+    "サーバー {name} は、このサーバーとリンクされなくなりました。「Server links」でリンクをもう一度オンにしてください。",
   "error.mcp.redirectByName": "このアドレスには名前でアクセスできません。",
   "error.mcp.redirectNotSignIn": "このアドレスはサインインの一部ではありません。",
   "error.mcp.redirectRefused": "サインインが拒否されました。OpenBot に戻って、もう一度お試しください。",

@@ -13,6 +13,11 @@ export const messages = {
     "调用未执行，因为另一台服务器已不再与此服务器关联。可以在“Server links”中重新开启关联。",
   "error.mcp.linkDataTooLarge":
     "请求或其回复过大，超出服务器关联的限制。请在一次调用中发送或读取更少的数据。如果该调用会进行更改，请先检查结果。",
+  "error.mcp.linkedServerNotConnected":
+    "此服务器无法连接到已关联的服务器 {name}。请检查另一台服务器是否在线，以及在“Server links”中是否仍处于关联状态，然后重试。",
+  "error.mcp.linkedServerNoAnswer":
+    "已关联的服务器 {name} 没有发回完整的回复。请重试。如果问题持续，请检查另一台服务器是否在线。",
+  "error.mcp.linkedServerUnlinked": "服务器 {name} 已不再与此服务器关联。请在“Server links”中重新开启关联。",
   "error.mcp.redirectByName": "无法通过名称访问此地址。",
   "error.mcp.redirectNotSignIn": "此地址不属于任何登录流程。",
   "error.mcp.redirectRefused": "登录被拒绝。请回到 OpenBot 后重试。",

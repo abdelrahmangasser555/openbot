@@ -14,6 +14,12 @@ export const messages = {
     "Wywołanie nie zostało wykonane, ponieważ drugi serwer nie jest już powiązany z tym serwerem. Można ponownie włączyć powiązanie w „Server links”.",
   "error.mcp.linkDataTooLarge":
     "Żądanie lub jego odpowiedź są za duże dla powiązania serwerów. Wysyłaj lub odczytuj mniej danych w jednym wywołaniu. Jeśli wywołanie wprowadza zmianę, najpierw sprawdź jego wynik.",
+  "error.mcp.linkedServerNotConnected":
+    "Ten serwer nie mógł połączyć się z powiązanym serwerem {name}. Sprawdź, czy drugi serwer jest online i nadal jest powiązany w „Server links”, a potem spróbuj ponownie.",
+  "error.mcp.linkedServerNoAnswer":
+    "Powiązany serwer {name} nie wysłał pełnej odpowiedzi. Spróbuj ponownie. Jeśli problem się powtarza, sprawdź, czy drugi serwer jest online.",
+  "error.mcp.linkedServerUnlinked":
+    "Serwer {name} nie jest już powiązany z tym serwerem. Włącz ponownie powiązanie w „Server links”.",
   "error.mcp.redirectByName": "Ten adres nie jest osiągalny po nazwie.",
   "error.mcp.redirectNotSignIn": "Ten adres nie jest częścią logowania.",
   "error.mcp.redirectRefused": "Logowanie zostało odrzucone. Wróć do OpenBot i spróbuj ponownie.",

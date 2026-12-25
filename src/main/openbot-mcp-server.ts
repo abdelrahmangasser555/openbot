@@ -19,6 +19,7 @@ import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/l
 import { Cause, Effect, Exit, Scope } from "effect";
 import { mcpTaskSenderId, readMcpTaskGrant } from "../backend/agent/mcp-task-access";
 import { mcpCall, mcpSync } from "../backend/mcp-effects";
+import type { LinkedServerFailure } from "../backend/mcp-probe";
 import { readBodyWithin } from "./http-body";
 import { listenLoopbackExact } from "./listen-loopback";
 import { digest, McpAccess } from "./openbot-mcp-access";
@@ -53,6 +54,13 @@ type LinkCallFailure =
   | "error.mcp.linkCallUnlinked"
   | "error.mcp.linkDataTooLarge";
 
+const LINKED_SERVER_FAILURES: Record<LinkCallFailure, LinkedServerFailure> = {
+  "error.mcp.linkCallNotSent": "link_not_connected",
+  "error.mcp.linkCallUnlinked": "link_removed",
+  "error.mcp.linkCallUnconfirmed": "link_answer_lost",
+  "error.mcp.linkDataTooLarge": "link_answer_lost",
+};
+
 function linkFailed(cause: Cause.Cause<unknown>, failure: LinkCallFailure): LinkCallFailure {
   const error = Cause.squash(cause);
   const reason = error instanceof Error && error.cause instanceof Error ? error.cause : error;
@@ -77,7 +85,10 @@ function rejectLinkCall(
   failure: LinkCallFailure,
 ): void {
   if (message?.method !== "tools/call" || message.id === undefined) {
-    reject(response, status);
+    if (status === 502) {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: LINKED_SERVER_FAILURES[failure] }));
+    } else reject(response, status);
     return;
   }
   const result = { isError: true, content: [{ type: "text", text: sourceText(failure) }] };

@@ -15,6 +15,12 @@ export const messages = defineMessages("error.mcp", {
     "The call did not run, because the other server is no longer linked with this server. A person can turn on the link again in “Server links”.",
   "error.mcp.linkDataTooLarge":
     "The request or its answer is too large for a server link. Send or read less data in one call. If the call makes a change, check its result first.",
+  "error.mcp.linkedServerNotConnected":
+    "This server could not connect to the linked server {name}. Check that the other server is online and that “Server links” still shows it as linked, then try again.",
+  "error.mcp.linkedServerNoAnswer":
+    "The linked server {name} did not send its full answer. Try again. If this continues, check that the other server is online.",
+  "error.mcp.linkedServerUnlinked":
+    "The linked server {name} is no longer linked with this server. Turn on the link again in “Server links”.",
   "error.mcp.redirectByName": "This address is not reachable by name.",
   "error.mcp.redirectNotSignIn": "This address is not part of a sign-in.",
   "error.mcp.redirectRefused": "The sign-in was refused. Go back to OpenBot and try again.",

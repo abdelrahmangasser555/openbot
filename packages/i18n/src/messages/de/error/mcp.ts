@@ -15,6 +15,12 @@ export const messages = {
     "Der Aufruf wurde nicht ausgeführt, weil der andere Server nicht mehr mit diesem Server verknüpft ist. Eine Person kann die Verknüpfung unter „Server links“ wieder einschalten.",
   "error.mcp.linkDataTooLarge":
     "Die Anfrage oder ihre Antwort ist zu groß für eine Serververknüpfung. Sende oder lies weniger Daten pro Aufruf. Wenn der Aufruf etwas ändert, prüfe zuerst das Ergebnis.",
+  "error.mcp.linkedServerNotConnected":
+    "Dieser Server konnte keine Verbindung zum verknüpften Server {name} herstellen. Prüfe, ob der andere Server online ist und unter „Server links“ noch als verknüpft angezeigt wird, und versuche es dann erneut.",
+  "error.mcp.linkedServerNoAnswer":
+    "Der verknüpfte Server {name} hat keine vollständige Antwort gesendet. Versuche es erneut. Wenn das weiterhin passiert, prüfe, ob der andere Server online ist.",
+  "error.mcp.linkedServerUnlinked":
+    "Der Server {name} ist nicht mehr mit diesem Server verknüpft. Schalte die Verknüpfung unter „Server links“ wieder ein.",
   "error.mcp.redirectByName": "Diese Adresse ist nicht über ihren Namen erreichbar.",
   "error.mcp.redirectNotSignIn": "Diese Adresse gehört nicht zu einer Anmeldung.",
   "error.mcp.redirectRefused": "Die Anmeldung wurde abgelehnt. Kehre zu OpenBot zurück und versuche es erneut.",

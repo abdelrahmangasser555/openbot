@@ -18,6 +18,12 @@ export const messages = {
     "Panggilan tidak dijalankan karena server lain tidak lagi tertaut dengan server ini. Seseorang dapat mengaktifkan kembali tautan di “Tautan server”.",
   "error.mcp.linkDataTooLarge":
     "Permintaan atau jawabannya terlalu besar untuk tautan server. Kirim atau baca lebih sedikit data dalam satu panggilan. Jika panggilan membuat perubahan, periksa hasilnya terlebih dahulu.",
+  "error.mcp.linkedServerNotConnected":
+    "Server ini tidak dapat terhubung ke server yang tertaut {name}. Pastikan server lain sedang online dan masih tertaut di “Tautan server”, lalu coba lagi.",
+  "error.mcp.linkedServerNoAnswer":
+    "Server yang tertaut {name} tidak mengirim jawaban lengkap. Coba lagi. Jika terus terjadi, pastikan server lain sedang online.",
+  "error.mcp.linkedServerUnlinked":
+    "Server {name} tidak lagi tertaut dengan server ini. Aktifkan kembali tautan di “Tautan server”.",
   "error.mcp.redirectByName": "Alamat ini tidak dapat dijangkau melalui namanya.",
   "error.mcp.redirectNotSignIn": "Alamat ini bukan bagian dari proses masuk.",
   "error.mcp.redirectRefused": "Proses masuk ditolak. Kembali ke OpenBot dan coba lagi.",

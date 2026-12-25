@@ -13,6 +13,11 @@ export const messages = {
     "הקריאה לא בוצעה, כי השרת השני כבר לא מקושר לשרת הזה. אפשר להפעיל שוב את הקישור תחת ”Server links“.",
   "error.mcp.linkDataTooLarge":
     "הבקשה או התשובה שלה גדולות מדי לקישור בין שרתים. יש לשלוח או לקרוא פחות נתונים בכל קריאה. אם הקריאה מבצעת שינוי, יש לבדוק קודם את התוצאה.",
+  "error.mcp.linkedServerNotConnected":
+    "השרת הזה לא הצליח להתחבר לשרת המקושר {name}. יש לוודא שהשרת השני מחובר לרשת ועדיין מקושר תחת ”Server links“, ואז לנסות שוב.",
+  "error.mcp.linkedServerNoAnswer":
+    "השרת המקושר {name} לא שלח את התשובה המלאה שלו. יש לנסות שוב. אם זה נמשך, יש לוודא שהשרת השני מחובר לרשת.",
+  "error.mcp.linkedServerUnlinked": "השרת {name} כבר לא מקושר לשרת הזה. יש להפעיל שוב את הקישור תחת ”Server links“.",
   "error.mcp.redirectByName": "הכתובת הזו אינה נגישה לפי שם.",
   "error.mcp.redirectNotSignIn": "הכתובת הזו אינה חלק מהתחברות.",
   "error.mcp.redirectRefused": "ההתחברות נדחתה. יש לחזור אל OpenBot ולנסות שוב.",

@@ -14,6 +14,12 @@ export const messages = {
     "L’appel n’a pas été exécuté, car l’autre serveur n’est plus lié à ce serveur. Une personne peut réactiver le lien dans « Server links ».",
   "error.mcp.linkDataTooLarge":
     "La requête ou sa réponse est trop volumineuse pour un lien entre serveurs. Envoyez ou lisez moins de données par appel. Si l’appel fait une modification, vérifiez d’abord son résultat.",
+  "error.mcp.linkedServerNotConnected":
+    "Ce serveur n’a pas pu se connecter au serveur lié {name}. Vérifiez que l’autre serveur est en ligne et toujours lié dans « Server links », puis réessayez.",
+  "error.mcp.linkedServerNoAnswer":
+    "Le serveur lié {name} n’a pas envoyé sa réponse complète. Réessayez. Si le problème persiste, vérifiez que l’autre serveur est en ligne.",
+  "error.mcp.linkedServerUnlinked":
+    "Le serveur {name} n’est plus lié à ce serveur. Réactivez le lien dans « Server links ».",
   "error.mcp.redirectByName": "Cette adresse n’est pas accessible par un nom.",
   "error.mcp.redirectNotSignIn": "Cette adresse ne fait pas partie d’une connexion.",
   "error.mcp.redirectRefused": "La connexion a été refusée. Revenez à OpenBot, puis réessayez.",

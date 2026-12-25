@@ -15,6 +15,12 @@ export const messages = {
     "La llamada no se ejecutó porque el otro servidor ya no está enlazado con este servidor. Una persona puede volver a activar el enlace en «Server links».",
   "error.mcp.linkDataTooLarge":
     "La solicitud o su respuesta es demasiado grande para un enlace entre servidores. Envía o lee menos datos en cada llamada. Si la llamada hace un cambio, comprueba primero el resultado.",
+  "error.mcp.linkedServerNotConnected":
+    "Este servidor no pudo conectarse con el servidor enlazado {name}. Comprueba que el otro servidor esté en línea y que siga enlazado en «Server links», y vuelve a intentarlo.",
+  "error.mcp.linkedServerNoAnswer":
+    "El servidor enlazado {name} no envió su respuesta completa. Vuelve a intentarlo. Si el problema continúa, comprueba que el otro servidor esté en línea.",
+  "error.mcp.linkedServerUnlinked":
+    "El servidor {name} ya no está enlazado con este servidor. Vuelve a activar el enlace en «Server links».",
   "error.mcp.redirectByName": "No se puede acceder a esta dirección por nombre.",
   "error.mcp.redirectNotSignIn": "Esta dirección no forma parte de un inicio de sesión.",
   "error.mcp.redirectRefused": "Se rechazó el inicio de sesión. Vuelve a OpenBot e inténtalo de nuevo.",

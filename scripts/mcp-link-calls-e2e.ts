@@ -60,6 +60,7 @@ const { AuthApiError, authApiErrorCode } = await import("../src/main/central-aut
 const { MissingLinkHosts } = await import("../src/main/missing-link-hosts");
 const { OpenBotMcpServer } = await import("../src/main/openbot-mcp-server");
 const { RemoteWorkflowError } = await import("../src/main/remote-service-effects");
+const { isSilentMcpServer, testMcpServer } = await import("../src/backend/mcp-probe");
 const { TeamStore } = await import("../src/main/team-store");
 const { TeamWebRtcBridge } = await import("../src/main/team-webrtc-bridge");
 const { TeamWebRtcClientTransport } = await import("../src/main/team-webrtc-client-transport");
@@ -253,6 +254,8 @@ async function linkedServers() {
     workMs: 0,
     ran: 0,
     tooLarge: false,
+    holdList: false,
+    releaseList: Promise.withResolvers<void>(),
     hostGone: false,
     keyRequests: 0,
     sessionRequests: 0,
@@ -274,6 +277,10 @@ async function linkedServers() {
           allowed: (peerHostId) => linked.server.linkAllowed(peerHostId),
           handle: (peerHostId, body) =>
             Effect.gen(function* () {
+              if (state.holdList && body.includes("tools/list")) {
+                state.started.resolve();
+                yield* Effect.promise(() => state.releaseList.promise);
+              }
               if (!body.includes("tools/call")) return yield* linked.server.handleLink(peerHostId, body);
               const workMs = state.workMs;
               state.started.resolve();
@@ -388,8 +395,25 @@ async function linkedServers() {
     state.workMs = 0;
     return { answer };
   };
+  const test = async () => (await Effect.runPromise(testMcpServer(config))).error;
+  const silent = () =>
+    Effect.runPromise(
+      isSilentMcpServer(
+        {
+          config,
+          command: "",
+          args: [],
+          workingDirectory: "",
+          path: null,
+          url: config.url,
+          authorization: null,
+          proxied: false,
+        },
+        5_000,
+      ),
+    );
   const unlink = () => Effect.runPromise(linked.server.manage({ action: "unlink", peerHostId: own }));
-  return { state, wire, missing, post, call, startCall, unlink };
+  return { state, wire, missing, post, call, test, silent, startCall, unlink };
 }
 
 type LinkedServers = Awaited<ReturnType<typeof linkedServers>>;
@@ -421,6 +445,38 @@ const cases: Record<string, (servers: LinkedServers) => Promise<unknown>> = {
     assert.equal(await call(), sourceText("error.mcp.linkCallUnlinked"));
     assert.equal(state.ran, 1);
     return { ran: state.ran };
+  },
+  "a connection test that cannot connect names the linked server": async ({ wire, test, silent }) => {
+    assert.equal(await test(), null);
+    wire.cut();
+    wire.refusedDials = Number.POSITIVE_INFINITY;
+    const error = await test();
+    assert.equal(error, sourceText("error.mcp.linkedServerNotConnected", { name: "Linked" }));
+    assert.equal(await silent(), true, "A new chat still leaves out a linked server that is offline.");
+    return { error };
+  },
+  "a connection test of a removed server names the linked server": async ({ state, test }) => {
+    state.hostGone = true;
+    const error = await test();
+    assert.equal(error, sourceText("error.mcp.linkedServerNotConnected", { name: "Linked" }));
+    return { error };
+  },
+  "a connection test after the link is turned off says so": async ({ test, unlink }) => {
+    assert.equal(await test(), null);
+    await unlink();
+    const error = await test();
+    assert.equal(error, sourceText("error.mcp.linkedServerUnlinked", { name: "Linked" }));
+    return { error };
+  },
+  "a connection test that loses the answer says so": async ({ state, wire, test }) => {
+    state.holdList = true;
+    const running = test();
+    await state.started.promise;
+    wire.cut();
+    const error = await running;
+    state.releaseList.resolve();
+    assert.equal(error, sourceText("error.mcp.linkedServerNoAnswer", { name: "Linked" }));
+    return { error };
   },
   "a session renewal lets running and new calls finish": async ({ state, wire, post, call, startCall }) => {
     state.sessionMs = RENEWAL_IN_3_SECONDS_MS;

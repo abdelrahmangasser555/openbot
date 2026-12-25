@@ -13,6 +13,12 @@ export const messages = {
     "Diğer sunucu artık bu sunucuya bağlantılı olmadığı için çağrı çalışmadı. Bir kişi bağlantıyı “Server links” bölümünden yeniden açabilir.",
   "error.mcp.linkDataTooLarge":
     "İstek veya yanıtı bir sunucu bağlantısı için çok büyük. Tek çağrıda daha az veri gönderin veya okuyun. Çağrı bir değişiklik yapıyorsa önce sonucunu kontrol edin.",
+  "error.mcp.linkedServerNotConnected":
+    "Bu sunucu, bağlantılı {name} sunucusuna bağlanamadı. Diğer sunucunun çevrimiçi olduğunu ve “Server links” bölümünde hâlâ bağlantılı göründüğünü kontrol edin, ardından tekrar deneyin.",
+  "error.mcp.linkedServerNoAnswer":
+    "Bağlantılı {name} sunucusu yanıtının tamamını göndermedi. Tekrar deneyin. Sorun devam ederse diğer sunucunun çevrimiçi olduğunu kontrol edin.",
+  "error.mcp.linkedServerUnlinked":
+    "{name} sunucusu artık bu sunucuya bağlantılı değil. Bağlantıyı “Server links” bölümünden yeniden açın.",
   "error.mcp.redirectByName": "Bu adrese ada göre ulaşılamıyor.",
   "error.mcp.redirectNotSignIn": "Bu adres bir giriş işleminin parçası değil.",
   "error.mcp.redirectRefused": "Oturum açma reddedildi. OpenBot'a dönüp tekrar deneyin.",

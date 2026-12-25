@@ -14,6 +14,12 @@ export const messages = {
     "De aanroep is niet uitgevoerd, omdat de andere server niet meer met deze server is gekoppeld. Een persoon kan de koppeling weer inschakelen bij ‘Server links’.",
   "error.mcp.linkDataTooLarge":
     "Het verzoek of het antwoord is te groot voor een serverkoppeling. Verstuur of lees minder gegevens per aanroep. Als de aanroep iets wijzigt, controleer dan eerst het resultaat.",
+  "error.mcp.linkedServerNotConnected":
+    "Deze server kon geen verbinding maken met de gekoppelde server {name}. Controleer of de andere server online is en nog gekoppeld is bij ‘Server links’, en probeer het opnieuw.",
+  "error.mcp.linkedServerNoAnswer":
+    "De gekoppelde server {name} heeft geen volledig antwoord gestuurd. Probeer het opnieuw. Als dit blijft gebeuren, controleer dan of de andere server online is.",
+  "error.mcp.linkedServerUnlinked":
+    "De server {name} is niet meer met deze server gekoppeld. Schakel de koppeling weer in bij ‘Server links’.",
   "error.mcp.redirectByName": "Dit adres is niet bereikbaar via een naam.",
   "error.mcp.redirectNotSignIn": "Dit adres hoort niet bij een inlog.",
   "error.mcp.redirectRefused": "Het inloggen is geweigerd. Ga terug naar OpenBot en probeer het opnieuw.",

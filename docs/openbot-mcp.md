@@ -104,6 +104,8 @@ When one account owns two or more servers, the owner or an admin of those server
 - Turn off the switch to unlink. Calls stop at once on each server that is online.
 - When a tool call fails, the error says if the call did not run or if its answer did not arrive. In the
   second case, check the result before you repeat the call, and use the same `requestId`.
+- When the connection test of a linked server fails, it names that server. It says if this server could not connect, if
+  the answer did not arrive, or if the servers are no longer linked.
 
 ## Use the local command instead
 

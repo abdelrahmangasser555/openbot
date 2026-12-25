@@ -13,6 +13,12 @@ export const messages = {
     "상대 서버가 더 이상 이 서버와 연결되어 있지 않아 호출이 실행되지 않았습니다. ‘Server links’에서 연결을 다시 켤 수 있습니다.",
   "error.mcp.linkDataTooLarge":
     "요청 또는 응답이 서버 연결에서 처리하기에 너무 큽니다. 한 번의 호출에서 보내거나 읽는 데이터를 줄이세요. 변경하는 호출이라면 먼저 결과를 확인하세요.",
+  "error.mcp.linkedServerNotConnected":
+    "이 서버가 연결된 서버 {name}에 접속할 수 없습니다. 상대 서버가 온라인이고 ‘Server links’에서 여전히 연결되어 있는지 확인한 다음 다시 시도하세요.",
+  "error.mcp.linkedServerNoAnswer":
+    "연결된 서버 {name}의 응답이 끝까지 도착하지 않았습니다. 다시 시도하세요. 문제가 계속되면 상대 서버가 온라인인지 확인하세요.",
+  "error.mcp.linkedServerUnlinked":
+    "서버 {name}은(는) 더 이상 이 서버와 연결되어 있지 않습니다. ‘Server links’에서 연결을 다시 켜세요.",
   "error.mcp.redirectByName": "이 주소는 이름으로 접근할 수 없어요.",
   "error.mcp.redirectNotSignIn": "이 주소는 로그인 과정에 속하지 않아요.",
   "error.mcp.redirectRefused": "로그인이 거부되었어요. OpenBot으로 돌아가 다시 시도해 주세요.",

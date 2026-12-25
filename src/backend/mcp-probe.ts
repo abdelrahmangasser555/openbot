@@ -985,11 +985,25 @@ export const isSilentMcpServer = Effect.fn("McpProbe.isSilentServer")(function* 
   const { cause } = listed.failure;
   if (cause instanceof McpTimeout || CONNECT_TIMEOUT_CODES.has(networkFailureCode(cause) ?? "")) return true;
   if (server.config.id === GITHUB_CONNECTOR_MCP_SERVER_ID) return isGitHubToolServerUnreachable(cause);
-  return LINKED_SERVER_URL.test(server.config.url) && httpStatus(cause) === 502;
+  return isLinkedServerFailure(cause, server.config);
 });
 
 const CONNECT_TIMEOUT_CODES = new Set(["UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT"]);
 const LINKED_SERVER_URL = /^http:\/\/127\.0\.0\.1:\d+\/link\/[^/]+\/mcp$/u;
+
+export type LinkedServerFailure = "link_not_connected" | "link_removed" | "link_answer_lost";
+
+function isLinkedServerFailure(error: unknown, config: McpServerConfig): boolean {
+  return LINKED_SERVER_URL.test(config.url) && httpStatus(error) === 502;
+}
+
+function describeLinkedServerFailure(error: unknown, name: string): string {
+  const reports = (failure: LinkedServerFailure) =>
+    causeChain(error).some((current) => current.message.includes(failure));
+  if (reports("link_not_connected")) return sourceText("error.mcp.linkedServerNotConnected", { name });
+  if (reports("link_removed")) return sourceText("error.mcp.linkedServerUnlinked", { name });
+  return sourceText("error.mcp.linkedServerNoAnswer", { name });
+}
 
 const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, checkTool?: McpToolRule) {
   const seen = new Set<string>();
@@ -1321,6 +1335,7 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig, host: str
   }
   if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(error))
     return GITHUB_TOOL_SERVER_UNREACHABLE;
+  if (isLinkedServerFailure(error, config)) return describeLinkedServerFailure(error, config.name);
   const status = httpStatus(error);
   if (status !== null) return httpStatusMessage(status, host);
   if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
