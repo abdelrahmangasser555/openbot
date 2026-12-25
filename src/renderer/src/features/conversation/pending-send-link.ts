@@ -81,7 +81,7 @@ function moveHeldSendsToDrafts(
 
 export function forgetRemovedServers(
   pendingSends: Pick<PendingSendStore, "forgetServer" | "keepServers">,
-  listed: () => { accountId: string; serverIds: string[]; fresh: boolean } | null,
+  listed: () => { accountId: string; serverIds: string[]; keep: string[] | null } | null,
 ): void {
   let known: { accountId: string; serverIds: string[] } | null = null;
   createEffect(listed, (current) => {
@@ -91,7 +91,7 @@ export function forgetRemovedServers(
         pendingSends.forgetServer(id);
         forgetFirstRun(id);
       }
-    if (current?.fresh) pendingSends.keepServers(current.accountId, current.serverIds);
+    if (current?.keep) pendingSends.keepServers(current.accountId, current.keep);
     known = current ?? known;
   });
 }

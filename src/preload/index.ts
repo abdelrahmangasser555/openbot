@@ -493,6 +493,7 @@ import {
   decodeSkillPage,
 } from "./skills-decoding";
 import {
+  decodeAccountServerIds,
   decodeDirectConversationPage,
   decodeDirectMessage,
   decodeDirectReadState,
@@ -917,6 +918,7 @@ const agentFoldersGroup = bridgeGroup(IPC_ENDPOINTS.agentFolders, {
 
 const serversGroup = bridgeGroup(IPC_ENDPOINTS.servers, {
   list: decodeServers,
+  accountServerIds: decodeAccountServerIds,
   select: decodeServers,
   reorder: decodeServers,
   setMuted: decodeServers,

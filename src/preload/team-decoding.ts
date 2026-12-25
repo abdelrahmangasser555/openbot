@@ -72,6 +72,12 @@ export function decodeServers(value: unknown): ServerSummary[] {
   return decodeList(value, "server list", server);
 }
 
+export function decodeAccountServerIds(value: unknown): string[] | null {
+  if (value === null) return null;
+  if (!Array.isArray(value) || !value.every(isString)) throw new Error("Invalid account server IDs.");
+  return value;
+}
+
 export function decodeInvitePreview(value: unknown): InvitePreview {
   const preview = decodeRecord(value, "invite preview");
   if (!isOneOf(INVITE_ROLES, preview.role)) throw new Error("Invalid role.");
@@ -280,7 +286,6 @@ function server(summary: DynamicRecord): ServerSummary {
     thisComputer,
     mobileConnectAvailable,
     hidden,
-    accountListed,
     appearance,
     username,
     memberId,
@@ -313,7 +318,6 @@ function server(summary: DynamicRecord): ServerSummary {
     throw new Error("Invalid mobileConnectAvailable.");
   if (thisComputer !== undefined && thisComputer !== true) throw new Error("Invalid thisComputer.");
   if (hidden !== undefined && !isBoolean(hidden)) throw new Error("Invalid hidden.");
-  if (accountListed !== undefined && accountListed !== true) throw new Error("Invalid accountListed.");
   if (username !== undefined && !isString(username)) throw new Error("Invalid username.");
   if (memberId !== undefined && !isString(memberId)) throw new Error("Invalid memberId.");
   if (paymentRequired !== undefined && paymentRequired !== true) throw new Error("Invalid paymentRequired.");
@@ -362,7 +366,6 @@ function server(summary: DynamicRecord): ServerSummary {
     ...(mobileConnectAvailable === undefined ? {} : { mobileConnectAvailable }),
     ...(thisComputer === undefined ? {} : { thisComputer }),
     ...(hidden === undefined ? {} : { hidden }),
-    ...(accountListed === undefined ? {} : { accountListed }),
   };
 }
 

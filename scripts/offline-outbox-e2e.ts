@@ -480,6 +480,12 @@ const cases: { name: string; run: () => Promise<void> }[] = [
       assert.deepEqual(client.states(), []);
       assert.equal(savedCount(), 0);
       client.store.keepServers(ACCOUNT_ID, [SERVER_ID]);
+      client.write("last server");
+      assert.equal(savedCount(), 1);
+      client.store.keepServers(ACCOUNT_ID, []);
+      assert.deepEqual(client.states(), []);
+      assert.equal(savedCount(), 0);
+      client.store.keepServers(ACCOUNT_ID, [SERVER_ID]);
       client.write("joined again");
       assert.equal(savedCount(), 1);
       client.store.connect(null);

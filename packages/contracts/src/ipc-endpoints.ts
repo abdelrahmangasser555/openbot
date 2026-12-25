@@ -2386,6 +2386,7 @@ export const IPC_ENDPOINTS = {
   },
   servers: {
     list: request<undefined, ServerSummary[]>()("servers:list"),
+    accountServerIds: request<undefined, string[] | null>()("servers:account-server-ids"),
     select: request<string, ServerSummary[]>()("servers:select"),
     reorder: request<ReorderServersInput, ServerSummary[]>()("servers:reorder"),
     setMuted: request<SetServerMutedInput, ServerSummary[]>()("servers:set-muted"),

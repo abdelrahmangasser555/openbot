@@ -990,7 +990,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       ? {
           accountId: props.accountId,
           serverIds: workspace.state.hosts.map((host) => host.hostId),
-          fresh: workspace.state.hostsListed,
+          keep: workspace.state.hostsListed ? workspace.state.hosts.map((host) => host.hostId) : null,
         }
       : null,
   );

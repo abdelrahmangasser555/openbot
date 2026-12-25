@@ -815,21 +815,26 @@ try {
       link = loopback;
       loopback.probeHostWithoutCapabilities = true;
       const accountUserId = `account-${ownerId}`;
+      let accountHasHost = true;
       const transport = new TeamWebRtcClientTransport({
         bridge: loopback.client,
         listHosts: () =>
-          Effect.succeed([
-            {
-              hostId: serverId,
-              name: identity.serverName,
-              logoKey: null,
-              devicePublicKey: identity.publicKey,
-              keyHandovers: [],
-              authEpoch: 1,
-              membershipId: ownerId,
-              role: "owner" as const,
-            },
-          ]),
+          Effect.succeed(
+            accountHasHost
+              ? [
+                  {
+                    hostId: serverId,
+                    name: identity.serverName,
+                    logoKey: null,
+                    devicePublicKey: identity.publicKey,
+                    keyHandovers: [],
+                    authEpoch: 1,
+                    membershipId: ownerId,
+                    role: "owner" as const,
+                  },
+                ]
+              : [],
+          ),
         startSession: (hostId) =>
           Effect.sync(() => {
             onSessionStart();
@@ -919,6 +924,9 @@ try {
         transport,
         received,
         resets: () => eventResets,
+        leaveAccountHost: () => {
+          accountHasHost = false;
+        },
         serverId,
         hostPort,
         first,
@@ -939,6 +947,7 @@ try {
     transport,
     received,
     resets,
+    leaveAccountHost,
     serverId,
     hostPort,
     first,
@@ -1831,6 +1840,16 @@ try {
       }
     },
   );
+
+  await step("The account server list is empty after the last server goes, and unknown after a sign-out", async () => {
+    assert.deepEqual(client.accountServerIds(), [serverId], "The account server list does not hold the server.");
+    leaveAccountHost();
+    await runCauseEffect(client.syncRemoteHosts());
+    assert.deepEqual(client.accountServerIds(), [], "The account server list still holds the removed server.");
+    await runCauseEffect(client.disconnectRemoteSessions());
+    assert.equal(client.accountServerIds(), null, "The account server list stayed after the sign-out.");
+    return { joined: 1, left: 0, signedOut: null };
+  });
 
   report.passed = true;
 } finally {

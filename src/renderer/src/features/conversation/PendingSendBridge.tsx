@@ -1,7 +1,8 @@
-import { createEffect } from "solid-js";
+import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { useAuth } from "../account/account-context";
 import { channelsPort } from "../channels/channels-port";
 import { useServers } from "../servers/servers-context";
+import { serversPort } from "../servers/servers-port";
 import { useConversation } from "./conversation-context";
 import { useConversationController } from "./conversation-controller-context";
 import {
@@ -60,13 +61,39 @@ export function PendingSendBridge(): null {
 export function createRemovedServerForgetting(pendingSends: PendingSendStore): void {
   const { servers, serversLoaded, serversLoadFailed } = useServers();
   const { centralAuth } = useAuth();
-  forgetRemovedServers(pendingSends, () => {
+  const [account, setAccount] = createSignal<{ accountId: string; serverIds: string[] } | null>(null);
+  let reads = 0;
+
+  const signedInId = () => {
     const auth = centralAuth();
-    if (auth.status !== "signed_in" || !serversLoaded() || serversLoadFailed()) return null;
+    return auth.status === "signed_in" ? auth.user.id : null;
+  };
+
+  async function readAccountServers(accountId: string | null): Promise<void> {
+    reads += 1;
+    const current = reads;
+    if (accountId === null) {
+      setAccount(null);
+      return;
+    }
+    const serverIds = await serversPort()
+      .servers.accountServerIds()
+      .catch(() => null);
+    if (current === reads) setAccount(serverIds && { accountId, serverIds });
+  }
+
+  createEffect(signedInId, (accountId) => void readAccountServers(accountId));
+  onCleanup(serversPort().servers.onEvent(() => void readAccountServers(untrack(signedInId))));
+
+  forgetRemovedServers(pendingSends, () => {
+    const accountId = signedInId();
+    if (accountId === null || !serversLoaded() || serversLoadFailed()) return null;
+    const serverIds = servers().map((server) => server.id);
+    const listed = account();
     return {
-      accountId: auth.user.id,
-      serverIds: servers().map((server) => server.id),
-      fresh: servers().some((server) => server.accountListed === true),
+      accountId,
+      serverIds,
+      keep: listed?.accountId === accountId ? [...new Set([...listed.serverIds, ...serverIds])] : null,
     };
   });
 }

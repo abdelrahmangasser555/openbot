@@ -104,7 +104,6 @@ export interface ServerSummary {
   thisComputer?: true;
   mobileConnectAvailable?: true;
   hidden?: boolean;
-  accountListed?: true;
   compatibility?: ServerCompatibility | null;
   issue?: ServerConnectionIssue | null;
   connectionSequence?: number;

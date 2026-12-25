@@ -41,6 +41,7 @@ export function RoutineWebhookCard(props: RoutineWebhookCardProps) {
         };
     }
   };
+  const saved = () => !["changed", "saving", "error"].includes(props.state ?? "idle");
   return (
     <ChatActionCard
       class="routine-webhook-card"
@@ -51,7 +52,7 @@ export function RoutineWebhookCard(props: RoutineWebhookCardProps) {
       openLabel={t("routine.card.open", { name: props.routineName })}
       status={status()}
     >
-      <div class="routine-webhook-card-endpoint">
+      <div class="routine-webhook-card-endpoint" data-own-save={saved() ? "done" : "pending"}>
         <RoutineWebhookEndpoint
           url={props.url}
           connected={props.connected}

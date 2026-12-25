@@ -638,6 +638,7 @@ export interface HostProviderSettings {
   detectionSettings?: ProviderDetectionSettingsValue | undefined;
   onDetectionSettingsChange?: ((value: ProviderDetectionSettingsValue) => void) | undefined;
   detectionSettingsError?: string | null | undefined;
+  detectionSettingsSaved?: boolean | undefined;
   onShown?: (() => void) | undefined;
   refreshCustomProviders?: (() => void) | undefined;
   onRecheckMissingProviders?: (() => Promise<void>) | undefined;
@@ -833,6 +834,7 @@ export function HostProviderSettingsPanel(
               <ProviderDetectionSettings
                 value={value()}
                 error={props.detectionSettingsError}
+                saved={props.detectionSettingsSaved}
                 onServer={props.hostName !== undefined}
                 onChange={(next) => props.onDetectionSettingsChange?.(next)}
               />

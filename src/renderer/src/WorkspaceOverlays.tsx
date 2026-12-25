@@ -970,6 +970,9 @@ function ServerSettings() {
       get detectionSettingsError() {
         return detectionOf()?.settingsError() ?? null;
       },
+      get detectionSettingsSaved() {
+        return detectionOf()?.settingsSaved();
+      },
       get onShown() {
         const store = detectionOf();
         const readsUse = !local && server.id === providerUseServerId();

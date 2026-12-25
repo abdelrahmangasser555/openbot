@@ -988,9 +988,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           notificationLevel:
             this.cachedNotificationLevels(server.id).server ?? this.#store.notificationLevel(server.id),
           ...(hidden === undefined ? {} : { hidden }),
-          ...(this.#accountListed ? { accountListed: true as const } : {}),
         };
       });
+  }
+
+  accountServerIds(): string[] | null {
+    return this.#accountListed ? this.#store.servers.map((server) => server.id) : null;
   }
 
   cachedNotificationLevels(serverId: string): AgentNotificationLevelsSnapshot {

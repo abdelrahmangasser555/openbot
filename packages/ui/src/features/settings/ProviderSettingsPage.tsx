@@ -2603,6 +2603,7 @@ function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
         </Show>
         <Show when={total() > 0}>
           <Input
+            role="searchbox"
             aria-label={t("provider.settings.modelsSearch")}
             placeholder={t("provider.settings.modelsSearch")}
             value={query()}

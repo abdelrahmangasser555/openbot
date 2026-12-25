@@ -52,6 +52,7 @@ export function SearchField(props: { view: EmailViewState }) {
       <Search aria-hidden="true" />
       <Input
         ref={field}
+        role="searchbox"
         aria-label={t("email.search.label")}
         placeholder={t("email.search.label")}
         value={props.view.data.query}

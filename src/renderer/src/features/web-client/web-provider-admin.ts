@@ -978,6 +978,9 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     get detectionSettingsError() {
       return detection()?.settingsError() ?? null;
     },
+    get detectionSettingsSaved() {
+      return detection()?.settingsSaved();
+    },
     get onShown() {
       const store = detection();
       const agents = customAgentsStore();
