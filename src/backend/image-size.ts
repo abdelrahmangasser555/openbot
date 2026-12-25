@@ -1,16 +1,4 @@
-import { open } from "node:fs/promises";
 import { IMAGE_SIZE_HEADER_BYTES, type ImageSize, imageSizeFromBytes } from "@openbot/contracts/image-size";
-
-export async function imageSize(path: string): Promise<ImageSize | null> {
-  const file = await open(path, "r");
-  try {
-    const buffer = Buffer.alloc(IMAGE_SIZE_HEADER_BYTES);
-    const { bytesRead } = await file.read(buffer, 0, IMAGE_SIZE_HEADER_BYTES, 0);
-    return imageSizeOfBytes(buffer.subarray(0, bytesRead));
-  } finally {
-    await file.close();
-  }
-}
 
 export function imageMimeTypeOfBytes(bytes: Uint8Array) {
   const data = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, 12));
