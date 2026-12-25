@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { isCauseCode } from "@openbot/telemetry";
 import { Effect } from "effect";
+import runtimeLock from "../native-runtime.lock.json";
 import { shownFailureDetail } from "../src/backend/acp-flavor";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { CONTINUED_REQUEST_NOTE, withoutTurnContext } from "../src/backend/agent/developer-instructions";
@@ -84,6 +85,7 @@ interface Report {
   goneModel?: ModelReport;
   stuckModel?: ModelReport;
   effortGone?: Record<string, EffortGoneReport>;
+  slowOtherProvider?: { otherProvider: string | undefined; models: string[] };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-service-failure-e2e-"));
@@ -225,31 +227,23 @@ async function workflowStepError(
   return [name, workflowGenerationError(failure.cause, provider)];
 }
 
-async function startWithActivationFailures(
-  name: string,
-  activationFailures: number,
-  requestTimeoutMs: number,
-  activationDelayMs: number,
-  settled: (row: { state: string; message: string | null } | undefined) => boolean,
-  activationError?: "server-unavailable",
-  startCount = 1,
-): Promise<StartReport> {
-  const folder = join(root, name);
-  const log = join(folder, "fake.jsonl");
-  const executable = join(folder, "runtime", "opencode", "bin", "opencode");
-  await installFakeAgent(executable, "opencode-plugin-activation", {
-    FAKE_LOG: log,
-    FAKE_OPENCODE_ACTIVATION_FAILURES: String(activationFailures),
-    FAKE_OPENCODE_ACTIVATION_DELAY_MS: String(activationDelayMs),
-    ...(activationError ? { FAKE_OPENCODE_ACTIVATION_ERROR: activationError } : {}),
-  });
+function providerRuntime(
+  folder: string,
+  options: {
+    requestTimeoutMs: number;
+    bundledExecutables: { opencode: string; kimi?: string };
+    preferredProvider?: "acp";
+  },
+): ProviderRuntime {
   const store = new AgentStore(
     join(folder, "profile"),
     join(folder, "home"),
     new OpenBotDatabase(join(folder, "profile")),
   );
-  const providers = new ProviderRuntime({
-    offProviders: BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter((id) => id !== "opencode"),
+  return new ProviderRuntime({
+    offProviders: BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter(
+      (id) => !Object.hasOwn(options.bundledExecutables, id) && id !== options.preferredProvider,
+    ),
     conversation: new ConversationRuntime(
       store,
       () => undefined,
@@ -272,14 +266,35 @@ async function startWithActivationFailures(
     },
     emit: () => undefined,
     emitError: () => undefined,
-    requestTimeoutMs,
-    preferredProvider: "opencode",
+    requestTimeoutMs: options.requestTimeoutMs,
+    preferredProvider: options.preferredProvider ?? "opencode",
     clientFactory: null,
-    bundledExecutables: { opencode: executable },
+    bundledExecutables: options.bundledExecutables,
     saveInstalledCliChoice: () => Effect.void,
     credentials: { ...NO_PROVIDER_CREDENTIALS, providerTempDirectory: join(folder, "temp") },
     redactMcp: (text) => text,
   });
+}
+
+async function startWithActivationFailures(
+  name: string,
+  activationFailures: number,
+  requestTimeoutMs: number,
+  activationDelayMs: number,
+  settled: (row: { state: string; message: string | null } | undefined) => boolean,
+  activationError?: "server-unavailable",
+  startCount = 1,
+): Promise<StartReport> {
+  const folder = join(root, name);
+  const log = join(folder, "fake.jsonl");
+  const executable = join(folder, "runtime", "opencode", "bin", "opencode");
+  await installFakeAgent(executable, "opencode-plugin-activation", {
+    FAKE_LOG: log,
+    FAKE_OPENCODE_ACTIVATION_FAILURES: String(activationFailures),
+    FAKE_OPENCODE_ACTIVATION_DELAY_MS: String(activationDelayMs),
+    ...(activationError ? { FAKE_OPENCODE_ACTIVATION_ERROR: activationError } : {}),
+  });
+  const providers = providerRuntime(folder, { requestTimeoutMs, bundledExecutables: { opencode: executable } });
   const row = () => providers.status().providers?.find((candidate) => candidate.id === "opencode");
   try {
     for (let start = 0; start < startCount; start++) {
@@ -295,6 +310,40 @@ async function startWithActivationFailures(
     };
   } finally {
     for (const client of await runCauseEffect(providers.dispose())) await runCauseEffect(client.stop());
+  }
+}
+
+async function modelsWhileAnotherProviderStarts(): Promise<NonNullable<Report["slowOtherProvider"]>> {
+  const folder = join(root, "slow-other-provider");
+  const opencode = join(folder, "runtime", "opencode", "bin", "opencode");
+  const kimi = join(folder, "runtime", "kimi", "bin", "kimi");
+  await installFakeAgent(opencode, "opencode-plugin-activation", {
+    FAKE_LOG: join(folder, "fake.jsonl"),
+    FAKE_OPENCODE_ACTIVATION_FAILURES: "0",
+    FAKE_OPENCODE_ACTIVATION_DELAY_MS: "0",
+  });
+  await mkdir(join(kimi, ".."), { recursive: true });
+  await writeFile(
+    kimi,
+    `#!/bin/sh\ncase "$1" in --version) echo "${runtimeLock.kimi.version}"; exit 0;; esac\nexec sleep 60\n`,
+  );
+  await chmod(kimi, 0o755);
+  process.env.OPENBOT_KIMI_PATH = kimi;
+  const providers = providerRuntime(folder, {
+    requestTimeoutMs: 8_000,
+    bundledExecutables: { opencode, kimi },
+    preferredProvider: "acp",
+  });
+  const state = (id: string) => providers.status().providers?.find((row) => row.id === id)?.state;
+  const models = () => providers.listModels().flatMap(({ provider, id }) => (provider === "opencode" ? [id] : []));
+  const started = runCauseEffect(providers.start().pipe(Effect.ignore));
+  try {
+    await waitFor("OpenCode to list its models", () => models().length > 0);
+    return { otherProvider: state("kimi"), models: models() };
+  } finally {
+    for (const client of await runCauseEffect(providers.dispose())) await runCauseEffect(client.stop());
+    await started;
+    delete process.env.OPENBOT_KIMI_PATH;
   }
 }
 
@@ -652,6 +701,14 @@ try {
   assert.equal(notReset.prompts.length, 1, "No prompt follows when the model cannot be set again.");
   assert.equal(otherRoute.status, "failed");
   assert.equal(otherRoute.prompts.length, 1, "Another missing route is not sent again.");
+
+  report.slowOtherProvider = await modelsWhileAnotherProviderStarts();
+  assert.ok(report.slowOtherProvider.models.includes("opencode/big-pickle"));
+  assert.equal(
+    report.slowOtherProvider.otherProvider,
+    "checking",
+    "The models of a ready provider show while another provider still starts.",
+  );
   report.passed = true;
 } finally {
   await stopClients(clients);

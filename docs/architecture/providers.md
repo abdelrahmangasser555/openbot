@@ -858,6 +858,12 @@ Code names its models itself, OpenCode drops models that the stored key cannot u
 free tier when discovery fails, and a custom agent gets the full request timeout. A new provider
 adds its rule there, not in the catalog.
 
+A refresh shows the models of each provider when its own read ends, and does not wait for the slowest
+provider (#40571). A failed read keeps the models that are listed at that time. When several providers
+start together, such as at launch, a provider that is ready before the others gets one early read
+(`listModelsWhileOthersStart`). This read only shows the models. The refresh after all starts still
+decides if an agent must leave a model, because the first list of a provider can be partial.
+
 Claude sets `relistWhileRunning`, so a Claude Code that the user updates shows its new models within
 about 10 minutes, without a restart (#37968). Claude lists short names such as `sonnet`, and each
 version gives them its newest model. A session that started before the update still runs the old
