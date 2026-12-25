@@ -88,7 +88,7 @@ export async function openSyncSocket(options: {
   token: string;
   capabilities: readonly string[];
   sockets: WebSocket[];
-  onSync?: (message: SyncServerMessage) => void;
+  onSync?: ((message: SyncServerMessage) => void) | undefined;
   onMessage?: (value: unknown, sync: SyncServerMessage | null) => void;
 }): Promise<SyncQueueSocket> {
   const queue: SyncServerMessage[] = [];

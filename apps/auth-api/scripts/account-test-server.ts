@@ -70,7 +70,7 @@ export function serveAccount(
     };
   });
   const server = createServer((request, response) => {
-    readBody(request)
+    void readBody(request)
       .then((body) => {
         const url = new URL(request.url ?? "/", "http://127.0.0.1");
         const token = /^Bearer (\S+)$/u.exec(request.headers.authorization ?? "")?.[1] ?? null;

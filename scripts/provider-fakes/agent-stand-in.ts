@@ -22,7 +22,7 @@ export class AgentStandIn<Real extends AgentClient = AgentClient>
   implements AgentClient
 {
   readonly provider: AgentClient["provider"];
-  readonly contextCompaction: AgentClient["contextCompaction"];
+  readonly contextCompaction?: NonNullable<AgentClient["contextCompaction"]>;
   protected readonly real: Real;
   readonly #models: readonly StandInModel[];
   readonly #email: string | null;
@@ -31,7 +31,7 @@ export class AgentStandIn<Real extends AgentClient = AgentClient>
     super();
     this.real = real;
     this.provider = real.provider;
-    this.contextCompaction = real.contextCompaction;
+    if (real.contextCompaction) this.contextCompaction = real.contextCompaction;
     this.#models = models;
     this.#email = email;
     real.on("notification", (notification) => this.passNotification(notification));

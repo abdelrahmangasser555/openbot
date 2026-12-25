@@ -1294,7 +1294,7 @@ interface CallOptions {
   token?: string;
   json?: unknown;
   bytes?: Uint8Array<ArrayBuffer>;
-  protocol?: number | null;
+  protocol?: number | null | undefined;
   capabilities?: string[];
   headers?: Record<string, string>;
 }

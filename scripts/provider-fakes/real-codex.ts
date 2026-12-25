@@ -3,7 +3,10 @@ import type { CodexAppServerClient } from "../../src/backend/app-server-client";
 import { runCauseEffect } from "../../src/backend/effect-boundary";
 import { decodeRecordResponse } from "../../src/backend/protocol";
 
-export const fakeModelConfig = (port: number, options: { model?: string; catalog?: string; user?: string } = {}) =>
+export const fakeModelConfig = (
+  port: number,
+  options: { model?: string; catalog?: string; user?: string | undefined } = {},
+) =>
   [
     `model = "${options.model ?? "fake-model"}"`,
     ...(options.catalog ? [`model_catalog_json = ${JSON.stringify(options.catalog)}`] : []),

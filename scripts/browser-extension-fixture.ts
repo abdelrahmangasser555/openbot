@@ -24,7 +24,7 @@ export async function buildTestExtension(
     outdir: extension,
     naming: "background.js",
     target: "browser",
-    define,
+    ...(define && { define }),
   });
   assert.ok(built.success, built.logs.map(String).join("\n"));
   writeFileSync(
