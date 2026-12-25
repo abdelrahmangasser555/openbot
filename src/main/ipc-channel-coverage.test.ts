@@ -172,7 +172,7 @@ describe("IPC channel coverage", () => {
       const start = match.index + match[0].length;
       const channel = argumentAt(source, start, 0)?.argument ?? "(unreadable)";
       if (channel !== WRAPPER_CHANNEL_PARAMETER) unguarded.push(`${match[1]} registers ${channel}`);
-      else if (!callArguments(source, start).includes(SENDER_CHECK)) {
+      else if (!argumentAt(source, start, 1)?.argument.includes(SENDER_CHECK)) {
         unguarded.push(`${match[1]}(${channel}) runs its handler without ${SENDER_CHECK}`);
       }
     }
@@ -316,19 +316,6 @@ function argumentAt(
   }
   if (remaining !== 0) return null;
   return { argument: source.slice(argumentStart, index).trim(), start: argumentStart, end: index };
-}
-
-function callArguments(source: string, start: number): string {
-  let depth = 0;
-  let index = start;
-  while (index < source.length) {
-    const character = source[index];
-    if (character === "(" || character === "[" || character === "{") depth += 1;
-    else if (character === ")" && depth === 0) break;
-    else if (character === ")" || character === "]" || character === "}") depth -= 1;
-    index += 1;
-  }
-  return source.slice(start, index);
 }
 
 function channelOf(call: ChannelCall): string | null {
