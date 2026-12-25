@@ -5,6 +5,8 @@ import {
   type DevSpaceMcpServer,
   decodeDevSpaceMcpConfig,
   gatewayMcpServer,
+  ownedMcpOrigins,
+  requireMcpHttpUrl,
   withDevSpaceToken,
 } from "./config";
 import { readJsonValue } from "./json";
@@ -27,9 +29,15 @@ export function toMcpServerConfig(server: DevSpaceMcpServer, id: string): McpSer
 
 export async function loadDevSpaceMcpServers(config: DevSpaceConfig): Promise<DevSpaceMcpServer[]> {
   const loaded: DevSpaceMcpServer[] = [];
+  const owned = ownedMcpOrigins(config);
   if (config.mcpConfigPath) {
     const parsed = readJsonValue(await readFile(config.mcpConfigPath, "utf8"));
-    loaded.push(...decodeDevSpaceMcpConfig(parsed).map((server) => withDevSpaceToken(server, config.token)));
+    loaded.push(
+      ...decodeDevSpaceMcpConfig(parsed).map((server) => {
+        requireMcpHttpUrl(server);
+        return withDevSpaceToken(server, config.token, owned);
+      }),
+    );
   }
   if (config.mcpGateway) loaded.push(gatewayMcpServer(config.mcpGateway, config.token));
   const seen = new Set<string>();

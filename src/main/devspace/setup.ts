@@ -6,7 +6,7 @@ import { isString } from "@openbot/contracts/runtime-values";
 import type { Logger } from "@openbot/logging";
 import { toLogValue } from "@openbot/logging";
 import { Effect, Result } from "effect";
-import type { AgentService } from "../../backend/agent-service";
+import { AgentLifecycleFailed, type AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { readSetupState, writeSetupState } from "../setup-store";
 import {
@@ -104,11 +104,10 @@ export const applyDevSpaceSetup = Effect.fn("applyDevSpaceSetup")(function* ({
     if (first) yield* Effect.promise(() => writeSetupRecord(userDataPath, first.id));
     logger.info("DevSpace found a bot already on this machine.", { agentCount: visible.length });
   }
-  const loaded = yield* Effect.result(
-    Effect.tryPromise({ try: () => loadDevSpaceMcpServers(config), catch: (cause) => cause }),
-  );
-  const servers = Result.isSuccess(loaded) ? loaded.success : [];
-  if (Result.isFailure(loaded)) logger.warn("DevSpace could not read the MCP config.", toLogValue(loaded.failure));
+  const servers = yield* Effect.tryPromise({
+    try: () => loadDevSpaceMcpServers(config),
+    catch: (cause) => new AgentLifecycleFailed({ operation: "load DevSpace MCP servers", cause }),
+  });
   const saved = service.listMcpServers();
   for (const server of servers) {
     const existing = saved.find((row) => row.name.toLowerCase() === server.name.toLowerCase());

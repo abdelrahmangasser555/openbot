@@ -27,6 +27,7 @@ export interface DevSpaceMcpServer {
   workingDirectory: string;
   url: string;
   headers: DevSpaceMcpKeyValue[];
+  internal: boolean;
 }
 
 export interface DevSpaceConfig {
@@ -46,18 +47,53 @@ function stripSlash(value: string): string {
   return value.replace(/\/+$/, "");
 }
 
+export function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function httpOrigin(value: string): string | null {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+export function requireHttpUrl(value: string, name: string): string {
+  const trimmedValue = value.trim();
+  if (!trimmedValue) throw new Error(`${name} is missing.`);
+  if (!isHttpUrl(trimmedValue)) throw new Error(`${name} must be an http:// or https:// URL.`);
+  return stripSlash(trimmedValue);
+}
+
 export function readDevSpaceConfig(environment: NodeJS.ProcessEnv = process.env): DevSpaceConfig | null {
   if (!devSpaceEnabled(environment)) return null;
   const token = trimmed(environment.OPENBOT_DEVSPACE_TOKEN);
-  if (token) registerSecretValue(token);
+  if (!token) throw new Error("OPENBOT_DEVSPACE_TOKEN is missing.");
+  registerSecretValue(token);
+  const proxyBase = requireHttpUrl(trimmed(environment.OPENBOT_DEVSPACE_PROXY_BASE), "OPENBOT_DEVSPACE_PROXY_BASE");
+  const mcpGatewayRaw = trimmed(environment.OPENBOT_DEVSPACE_MCP_GATEWAY);
+  const mcpGateway = mcpGatewayRaw ? requireHttpUrl(mcpGatewayRaw, "OPENBOT_DEVSPACE_MCP_GATEWAY") : "";
   return {
     token,
-    proxyBase: stripSlash(trimmed(environment.OPENBOT_DEVSPACE_PROXY_BASE)),
-    mcpGateway: trimmed(environment.OPENBOT_DEVSPACE_MCP_GATEWAY),
+    proxyBase,
+    mcpGateway,
     mcpConfigPath: trimmed(environment.OPENBOT_DEVSPACE_MCP_CONFIG),
     statusPath: trimmed(environment.OPENBOT_DEVSPACE_STATUS_FILE),
     dataRoot: trimmed(environment.OPENBOT_DEVSPACE_DATA),
   };
+}
+
+export function ownedMcpOrigins(config: DevSpaceConfig): string[] {
+  const origin = config.mcpGateway ? httpOrigin(config.mcpGateway) : null;
+  return origin ? [origin] : [];
 }
 
 export function claudeProxyBase(proxyBase: string): string {
@@ -95,6 +131,7 @@ export function decodeDevSpaceMcpServer(value: unknown): DevSpaceMcpServer | nul
     workingDirectory: isString(value.workingDirectory) ? value.workingDirectory : "",
     url: isString(value.url) ? value.url : "",
     headers: keyValueList(value.headers),
+    internal: value.internal === true,
   };
 }
 
@@ -118,11 +155,24 @@ export function gatewayMcpServer(url: string, token: string): DevSpaceMcpServer 
     workingDirectory: "",
     url,
     headers: token ? [{ key: "Authorization", value: `Bearer ${token}` }] : [],
+    internal: true,
   };
 }
 
-export function withDevSpaceToken(server: DevSpaceMcpServer, token: string): DevSpaceMcpServer {
+export function withDevSpaceToken(
+  server: DevSpaceMcpServer,
+  token: string,
+  ownedOrigins: readonly string[],
+): DevSpaceMcpServer {
   if (!token || server.transport !== "http") return server;
   if (server.headers.some((header) => header.key.toLowerCase() === "authorization")) return server;
+  const origin = httpOrigin(server.url);
+  const owned = server.internal || (origin !== null && ownedOrigins.includes(origin));
+  if (!owned) return server;
   return { ...server, headers: [...server.headers, { key: "Authorization", value: `Bearer ${token}` }] };
+}
+
+export function requireMcpHttpUrl(server: DevSpaceMcpServer): void {
+  if (server.transport !== "http") return;
+  requireHttpUrl(server.url, `MCP server ${server.name} URL`);
 }
