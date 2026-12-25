@@ -103,6 +103,7 @@ export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots, Mes
   connections: MessagingConnection[];
   accounts: WhatsAppAccount[];
   keepsOrchestrator?: boolean | undefined;
+  noticeLanguageForAll?: boolean | undefined;
   busy: boolean;
   models?: WhatsAppOrchestratorModels | undefined;
   link: WhatsAppLinkState;
@@ -440,6 +441,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                               <FailureNoticeSettings
                                 number={numberName(connection())}
                                 notices={notices()}
+                                languageForAll={props.noticeLanguageForAll}
                                 busy={props.busy}
                                 onChange={(next) => props.onSetFailureNotices(connection().workspaceId, next)}
                               />
@@ -451,6 +453,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                     <MessagingStatusRow
                       connection={connection()}
                       noticeLanguage={account(connection().workspaceId)?.failureNotices?.language}
+                      noticeLanguageForAll={props.noticeLanguageForAll}
                       labelFor={(action) => rowLabel(action, numberName(connection()))}
                       statusMessages={props.statusMessages}
                       statusServer={props.statusServer}
@@ -561,6 +564,7 @@ function orchestratorList(agent: WhatsAppIntegrationAgent | null): WhatsAppInteg
 function FailureNoticeSettings(props: {
   number: string;
   notices: WhatsAppFailureNotices;
+  languageForAll: boolean | undefined;
   busy: boolean;
   onChange: (notices: Partial<WhatsAppFailureNotices>) => void;
 }) {
@@ -584,6 +588,11 @@ function FailureNoticeSettings(props: {
       <Item class="settings-modal-row">
         <ItemContent>
           <ItemTitle>{t("connector.whatsapp.failureLanguage")}</ItemTitle>
+          <Show when={props.languageForAll}>
+            <ItemDescription class="whatsapp-notice-language">
+              {t("common.statusMessages.languageHint")}
+            </ItemDescription>
+          </Show>
         </ItemContent>
         <ItemActions>
           <LanguageSelect

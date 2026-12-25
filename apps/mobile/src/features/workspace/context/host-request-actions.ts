@@ -345,7 +345,10 @@ import { VAULT_V5_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v5";
 import { VOICE_AGENT_PREPARE_CAPABILITY } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
-import { WHATSAPP_FAILURE_NOTICES_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
+import {
+  WHATSAPP_FAILURE_NOTICES_CAPABILITY,
+  WHATSAPP_NOTICE_LANGUAGE_CAPABILITY,
+} from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_UNLINK_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-unlink-v1";
@@ -1689,6 +1692,7 @@ export function createHostRequestActions({
           Effect.map((settings) => ({
             ...withWhatsAppSettings(...settings),
             keepsOrchestrator: has(serverId, WHATSAPP_UNLINK_CAPABILITY),
+            noticeLanguageForAll: has(serverId, WHATSAPP_NOTICE_LANGUAGE_CAPABILITY),
           })),
         ),
       );

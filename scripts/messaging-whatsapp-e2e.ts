@@ -5323,8 +5323,9 @@ async function run() {
         await linkState(messaging, (state) => state.status === "linked", "the second link");
         await until(() => connection(messaging)?.state === "connected", "connected after the second link");
         await until(
-          () => phone.textsTo(OWNER_JID).some((text) => text.includes("can now write to this number")),
-          "the welcome message of a number only for OpenBot",
+          () =>
+            phone.textsTo(OWNER_JID).includes(sourceTranslateFor("pt")("status.messaging.whatsappWelcomeDedicated")),
+          "the Portuguese welcome message of a number only for OpenBot",
         );
         const account = messaging.whatsappOverview().accounts[0];
         assert.ok(
@@ -5513,6 +5514,88 @@ process.on("unhandledRejection", (error) => {
   unhandled.push(error instanceof Error ? error.message : String(error));
 });
 
+async function checkNoticeLanguages(): Promise<void> {
+  await boot(async ({ agents, messaging, mailbox }) => {
+    await step(
+      "notice language: each number writes all its automatic messages in its own language (#39514)",
+      async () => {
+        const second = "48600100999";
+        const link = async (number: string, lid: string) => {
+          await runCauseEffect(
+            messaging.startWhatsAppLink(parseStartWhatsAppLinkInput({ method: "qr", ownNumber: false })),
+          );
+          await linkState(messaging, (state) => state.qr !== null, "a QR code");
+          phone.current().scan(number, lid);
+          await linkState(messaging, (state) => state.status === "linked", "the link");
+          await until(
+            () =>
+              messaging
+                .whatsappOverview()
+                .connections.some((entry) => entry.workspaceId === number && entry.state === "connected"),
+            "connected",
+          );
+          return phone.current();
+        };
+        const account = (number: string) =>
+          messaging.whatsappOverview().accounts.find((entry) => entry.workspaceId === number);
+        const reply = (jid: string, text: string) =>
+          until(() => phone.textsTo(jid).includes(text), `${JSON.stringify(text)} in ${jid}`);
+        const askForCode = async (socket: FakeSocket, number: string, person: string, locale: TranslatedLocale) => {
+          const jid = `${person}@s.whatsapp.net`;
+          socket.receive([message({ chat: jid, text: "hello" })]);
+          const request = await until(
+            () => account(number)?.pendingRequests.find((entry) => entry.senderId === person),
+            "a request",
+          );
+          const t = sourceTranslateFor(locale);
+          await reply(jid, t("status.messaging.whatsappPairingCode", { code: request.code }));
+          await runCauseEffect(messaging.answerWhatsAppRequest(number, request.code, true));
+          await reply(jid, t("status.messaging.whatsappPairingApproved"));
+        };
+        try {
+          const first = await link(OWNER, OWNER_LID);
+          const other = await link(second, "777999");
+          await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { language: "fr" }));
+          hostLocale = "de";
+          await askForCode(first, OWNER, "48600139001", "fr");
+          await askForCode(other, second, "48600139002", "de");
+          await runCauseEffect(messaging.setWhatsAppFailureNotices(second, { language: "pt" }));
+          await askForCode(other, second, "48600139003", "pt");
+          await askForCode(first, OWNER, "48600139004", "fr");
+
+          const fr = sourceTranslateFor("fr");
+          first.receive([message({ chat: OWNER_JID, fromMe: true, text: "Who is there?" })]);
+          await reply(OWNER_JID, fr("status.messaging.whatsappNoAgent"));
+          await runCauseEffect(messaging.addWhatsAppOrchestrator({}));
+          first.receive([message({ chat: OWNER_JID, fromMe: true, text: "Plan my day." })]);
+          const conversation = await until(
+            () => agents.messaging.store.linkByKey(connectionId(agents), OWNER_JID, "dm"),
+            "the conversation",
+          );
+          const request = await until(
+            () => mailbox.unresolvedMessagingDeliveries(conversation.linkId)[0],
+            "the request in the mailbox",
+          );
+          await runCauseEffect(mailbox.markStarting(request.delivery.id));
+          const { agentId, threadId } = conversation;
+          agents.messaging.event(
+            { type: "turn-started", agentId, threadId, turnId: "turn-notice-language" },
+            Effect.runSync(Scope.make()),
+          );
+          await reply(OWNER_JID, `${fr("status.messaging.working")}\n\n${fr("status.messaging.whatsappStopMenu")}`);
+          const again = await link(OWNER, OWNER_LID);
+          await reply(OWNER_JID, fr("status.messaging.whatsappWelcomeDedicated"));
+          await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { language: "system" }));
+          await askForCode(again, OWNER, "48600139005", "de");
+          return { first: ["fr", "system: de"], second: ["system: de", "pt"] };
+        } finally {
+          hostLocale = "en";
+        }
+      },
+    );
+  });
+}
+
 async function checkKeptOrchestrator(): Promise<void> {
   await boot(async ({ agents, messaging }) => {
     const second = "48600100999";
@@ -5661,6 +5744,7 @@ try {
     await run();
   }
   await checkKeptOrchestrator();
+  await checkNoticeLanguages();
   assert.deepEqual(unhandled, []);
   report.passed = true;
 } finally {

@@ -644,7 +644,7 @@ class WhatsAppAdapter implements MessagingAdapter {
     const facts = this.#handle.chats.keyOf(messageId);
     if (!facts || facts.chatJid !== target.platformChannelId) return null;
     if (isJidGroup(target.platformChannelId) && !facts.fromMe && !facts.participant) return null;
-    const t = sourceTranslateFor(this.#runtime.policy.locale());
+    const t = this.#translate();
     const text = facts.text.trim() || (facts.media ? t("status.messaging.whatsappQuotedMedia") : "");
     if (!text) return null;
     return {
@@ -658,13 +658,17 @@ class WhatsAppAdapter implements MessagingAdapter {
     };
   }
 
+  #translate() {
+    return sourceTranslateFor(this.#runtime.policy.locale(whatsAppIdentity(this.#handle)?.number ?? ""));
+  }
+
   #ownKey(target: MessageTarget, messageId: string): WAMessageKey {
     return { remoteJid: target.platformChannelId, id: messageId, fromMe: true };
   }
 
   #statusText(body: MessageBody): string {
     const actions = new Set(body.buttons?.map((button) => button.action));
-    const t = sourceTranslateFor(this.#runtime.policy.locale());
+    const t = this.#translate();
     const menu = [
       actions.has("accept") && actions.has("decline") ? t("status.messaging.whatsappApprovalMenu") : "",
       actions.has("stop") ? t("status.messaging.whatsappStopMenu") : "",

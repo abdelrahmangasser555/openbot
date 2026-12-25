@@ -258,9 +258,12 @@ export class WhatsAppTransport implements MessagingTransport {
     await Effect.runPromise(
       this.#handle.session
         .send(event.chatJid, {
-          text: sourceTranslateFor(this.#runtime.policy.locale())("status.messaging.whatsappPairingCode", {
-            code: request.code,
-          }),
+          text: sourceTranslateFor(this.#runtime.policy.locale(this.#workspaceId))(
+            "status.messaging.whatsappPairingCode",
+            {
+              code: request.code,
+            },
+          ),
         })
         .pipe(Effect.catch(() => Effect.void)),
     );
@@ -268,10 +271,12 @@ export class WhatsAppTransport implements MessagingTransport {
 
   #tell(chatJid: string, key: "status.messaging.whatsappOtherOpenBot" | "status.messaging.whatsappPaused") {
     return Effect.runPromise(
-      this.#handle.session.send(chatJid, { text: sourceTranslateFor(this.#runtime.policy.locale())(key) }).pipe(
-        Effect.as(true),
-        Effect.catch(() => Effect.succeed(false)),
-      ),
+      this.#handle.session
+        .send(chatJid, { text: sourceTranslateFor(this.#runtime.policy.locale(this.#workspaceId))(key) })
+        .pipe(
+          Effect.as(true),
+          Effect.catch(() => Effect.succeed(false)),
+        ),
     );
   }
 

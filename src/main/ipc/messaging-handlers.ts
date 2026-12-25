@@ -53,6 +53,7 @@ import {
 import {
   WHATSAPP_FAILURE_NOTICES_CAPABILITY,
   WHATSAPP_FAILURE_NOTICES_ROUTES,
+  WHATSAPP_NOTICE_LANGUAGE_CAPABILITY,
 } from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
 import {
   WHATSAPP_READ_ONLY_CAPABILITY,
@@ -347,7 +348,11 @@ export function messagingIpcHandlers({
       addTelegramOrchestrator: payloadHandler(parseAddTelegramOrchestratorInput, (input) =>
         runCauseEffect(messaging.addTelegramOrchestrator(input)),
       ),
-      getWhatsAppOverview: handler(() => ({ ...messaging.whatsappOverview(), keepsOrchestrator: true })),
+      getWhatsAppOverview: handler(() => ({
+        ...messaging.whatsappOverview(),
+        keepsOrchestrator: true,
+        noticeLanguageForAll: true,
+      })),
       startWhatsAppLink: payloadHandler(parseStartWhatsAppLinkInput, (input) =>
         runCauseEffect(messaging.startWhatsAppLink(input)),
       ),
@@ -509,7 +514,7 @@ export function messagingIpcHandlers({
           }),
       }),
       hostGetWhatsAppOverview: scopedQueryHandler({
-        local: () => ({ ...messaging.whatsappOverview(), keepsOrchestrator: true }),
+        local: () => ({ ...messaging.whatsappOverview(), keepsOrchestrator: true, noticeLanguageForAll: true }),
         remote: async (serverId) => {
           const settings = await Promise.all([
             postWhatsApp(serverId, WHATSAPP_CONNECTOR_ROUTES.overview, decodeHostWhatsAppOverview),
@@ -532,6 +537,7 @@ export function messagingIpcHandlers({
           return {
             ...withWhatsAppSettings(...settings),
             keepsOrchestrator: remoteServers.supportsCapability(serverId, WHATSAPP_UNLINK_CAPABILITY),
+            noticeLanguageForAll: remoteServers.supportsCapability(serverId, WHATSAPP_NOTICE_LANGUAGE_CAPABILITY),
           };
         },
       }),
