@@ -19,18 +19,6 @@ const LATER_MS = 10 * 60_000;
 const STORED_MS = 24 * 60 * 60_000;
 const BEFORE_EXPIRY_MS = 20_000;
 const AFTER_EXPIRY_MS = 10_000;
-const RATE_LIMITERS = [
-  "MARKETPLACE_INGRESS_RATE_LIMITER",
-  "MARKETPLACE_MUTATION_RATE_LIMITER",
-  "MARKETPLACE_UPLOAD_RATE_LIMITER",
-  "SITE_REPORT_RATE_LIMITER",
-  "GITHUB_TOKEN_RATE_LIMITER",
-  "LIVE_ACTIVITY_RATE_LIMITER",
-  "FEEDBACK_RATE_LIMITER",
-  "WATCH_TICKET_RATE_LIMITER",
-  "NEAR_RELAY_RATE_LIMITER",
-  "NEAR_CREATE_RATE_LIMITER",
-];
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -72,11 +60,6 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       ],
       durable_objects: { bindings: [{ name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" }] },
       migrations: [{ tag: "account-live-v1", new_sqlite_classes: ["MeasuredAccountLive"] }],
-      ratelimits: RATE_LIMITERS.map((binding, index) => ({
-        name: binding,
-        namespace_id: String(9_400 + index),
-        simple: { limit: 100_000, period: 60 },
-      })),
     }),
   );
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
@@ -605,7 +588,6 @@ try {
   await worker.stop();
 }
 
-await mkdir(OUT, { recursive: true });
 const passed = steps.every((step) => step.passed);
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, steps, transcript }, null, 2)}\n`);
 console.log(

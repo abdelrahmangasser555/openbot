@@ -52,19 +52,16 @@ interface ProbeResult {
     differences: Record<string, number>;
     stale_at: number | null;
   };
-  rows?: Record<string, number>;
+  rows?: number;
   counts?: Record<string, number>;
   days?: string[];
   sweep?: { cursor: string; passes: number } | null;
   pending?: { host_id: string; attempts: number }[];
-  background: number;
   valid?: boolean;
   name?: string | null;
   objectCalls?: number;
-  d1Calls?: D1Call[];
+  d1: D1Call[];
 }
-
-type RawResult = Omit<ProbeResult, "d1Calls"> & { d1: D1Call[] | unknown };
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -212,36 +209,29 @@ function caller(worker: Unstable_DevWorker) {
     if (!response.headers.get("content-type")?.includes("application/json")) {
       throw new Error(`Probe failed with ${response.status}: ${text.slice(0, 2_000)}`);
     }
-    const raw: RawResult = JSON.parse(text);
-    const { d1, ...rest } = raw;
-    return { ...rest, d1Calls: Array.isArray(d1) ? d1 : [] };
+    return JSON.parse(text);
   };
 }
 
 const TRUTH_READ = "WITH ids(host_id) AS (SELECT value FROM json_each(?))";
-const truthReads = (result: ProbeResult) => (result.d1Calls ?? []).filter((call) => call.sql.includes(TRUTH_READ));
+const truthReads = (result: ProbeResult) => result.d1.filter((call) => call.sql.includes(TRUTH_READ));
 const truthWrites = (result: ProbeResult) =>
-  (result.d1Calls ?? []).filter(
+  result.d1.filter(
     (call) => call.sql.includes("host_truth_") || call.sql.includes("'host-truth-sync'") || call.sql.includes("<<"),
   );
 const PRIMARY_SESSIONS = ["primary", "first-primary"];
 const primaryHostReads = (result: ProbeResult) =>
-  (result.d1Calls ?? []).filter(
-    (call) => PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql),
-  );
-const primaryCalls = (result: ProbeResult) =>
-  (result.d1Calls ?? []).filter((call) => PRIMARY_SESSIONS.includes(call.session));
+  result.d1.filter((call) => PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql));
+const primaryCalls = (result: ProbeResult) => result.d1.filter((call) => PRIMARY_SESSIONS.includes(call.session));
 const replicaHostReads = (result: ProbeResult) =>
-  (result.d1Calls ?? []).filter(
-    (call) => !PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql),
-  );
+  result.d1.filter((call) => !PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql));
 const d1Summary = (result: ProbeResult) => ({
   ok: result.ok,
   code: result.code,
   primary: primaryCalls(result).length,
   primaryHostReads: primaryHostReads(result).length,
   replicaHostReads: replicaHostReads(result).length,
-  total: (result.d1Calls ?? []).length,
+  total: result.d1.length,
 });
 const differenceKinds = (counts: Record<string, number> = {}) =>
   Object.keys(counts).filter(
@@ -302,8 +292,8 @@ const report: {
 } = {};
 
 async function rows(hostId: string, object: ProbeOptions["object"] = "healthy"): Promise<number> {
-  const result = await call("off", { op: "writes", hostIds: [hostId] }, { object });
-  return result.rows?.[hostId] ?? -1;
+  const result = await call("off", { op: "writes", hostId }, { object });
+  return result.rows ?? -1;
 }
 
 async function truth(hostId: string, object: ProbeOptions["object"] = "healthy") {
@@ -905,7 +895,7 @@ try {
   check(
     "flag read: a sampled valid answer is verified against the D1 primary in the background with no difference",
     verified.ok &&
-      (verified.d1Calls ?? []).some(
+      verified.d1.some(
         (call) => call.session === "first-primary" && call.sql.startsWith("SELECT owner_user_id, auth_epoch"),
       ) &&
       readRows["valid read with a verify sample"] === 0,

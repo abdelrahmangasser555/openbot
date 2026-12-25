@@ -26,7 +26,7 @@ interface ProbeEnv {
 
 export type ProbeRequest =
   | { op: "start"; userId: string; hostId: string; authSessionHash: string }
-  | { op: "ticket"; sessionId: string; authSessionHash: string; bound?: boolean }
+  | { op: "ticket"; sessionId: string; authSessionHash: string }
   | { op: "ticket-access"; sessionId: string; authSessionId: string; userId: string }
   | { op: "revoke-sign-in"; token: string }
   | { op: "remove-member"; hostId: string; actorUserId: string; membershipId: string }
@@ -83,7 +83,7 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
       return signedTicket(plane, {
         authSessionHash: request.authSessionHash,
         sessionId: request.sessionId,
-        boundToAuthSession: request.bound ?? false,
+        boundToAuthSession: false,
       });
     case "ticket-access":
       return signedTicket(plane, {

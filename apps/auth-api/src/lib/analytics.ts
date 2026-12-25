@@ -39,8 +39,6 @@ const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
 const OPENPANEL_CLIENT_ID = "6c989975-87ef-4f0c-857e-ab449a65b5c2";
 const ANALYTICS_SCHEMA_VERSION = 10;
 
-type LandingAcquisitionSource = FirstTouchAcquisitionSource;
-
 export type ArticleReadDepth = "start" | "half" | "end";
 
 export interface ArticleReference {
@@ -208,8 +206,6 @@ type OpenPanelClient = Pick<OpenPanel, "setGlobalProperties"> & {
   trackScreenView: (path: string) => ReturnType<OpenPanelBase["track"]>;
 };
 
-type ClientFactory = (options: OpenPanelOptions) => OpenPanelClient;
-
 function createOpenPanelClient(options: OpenPanelOptions): OpenPanelClient {
   const client = new OpenPanel(options);
   return {
@@ -281,24 +277,13 @@ const EVENT_PROPERTY_ALLOWLIST = {
 
 const PENDING_EVENT_LIMIT = 4;
 
-function shouldEnableLandingAnalytics(hostname: string, productionBuild: boolean): boolean {
-  return productionBuild && hostname === "openbot.run";
-}
-
 class LandingAnalytics {
-  readonly #createClient: ClientFactory;
-  readonly #productionBuild: boolean;
   #client: OpenPanelClient | null = null;
   #lastScreenPath: LandingScreenPath | null = null;
   #campaignPath = "/";
   #pageStarted = false;
   readonly #pending: { name: LandingEventName; properties: TrackProperties }[] = [];
   readonly #clickCleanup = new WeakMap<Document, (replacement: boolean) => void>();
-
-  constructor(createClient: ClientFactory = createOpenPanelClient, productionBuild = import.meta.env.PROD) {
-    this.#createClient = createClient;
-    this.#productionBuild = productionBuild;
-  }
 
   start(document: Document, hostname: string, screenPath = "/"): () => void {
     if (isLikelyAutomation(document.defaultView?.navigator)) return () => undefined;
@@ -324,11 +309,7 @@ class LandingAnalytics {
     this.#track("content_article_read", { ...article, depth });
   }
 
-  startJoin(
-    document: Document,
-    hostname: string,
-    options: { validInvite: boolean; platform: DownloadPlatform },
-  ): () => void {
+  startJoin(document: Document, hostname: string, options: { validInvite: boolean }): () => void {
     if (isLikelyAutomation(document.defaultView?.navigator)) return () => undefined;
     if (!this.#ensureClient(hostname)) return () => undefined;
     this.#campaignPath = landingCampaignPath("/join", document.location.href);
@@ -401,10 +382,10 @@ class LandingAnalytics {
   }
 
   #ensureClient(hostname: string): boolean {
-    if (!shouldEnableLandingAnalytics(hostname, this.#productionBuild)) return false;
+    if (!import.meta.env.PROD || hostname !== "openbot.run") return false;
     if (this.#client) return true;
     try {
-      const client = this.#createClient({
+      const client = createOpenPanelClient({
         apiUrl: OPENPANEL_API_URL,
         clientId: OPENPANEL_CLIENT_ID,
         trackScreenViews: false,
@@ -517,12 +498,7 @@ const CAMPAIGN_PARAMETERS = [
 ] as const satisfies readonly { parameter: string; field: (typeof FIRST_TOUCH_CAMPAIGN_FIELDS)[number] }[];
 
 function campaignTags(href: string): ((typeof CAMPAIGN_PARAMETERS)[number] & { value: string })[] {
-  let search: URLSearchParams;
-  try {
-    search = new URL(href).searchParams;
-  } catch {
-    return [];
-  }
+  const search = new URL(href).searchParams;
   return CAMPAIGN_PARAMETERS.flatMap((tag) => {
     const value = search.get(tag.parameter)?.trim().toLowerCase() ?? "";
     return FIRST_TOUCH_CAMPAIGN_VALUE.test(value) ? [{ ...tag, value }] : [];
@@ -604,24 +580,21 @@ const SOURCE_PLATFORMS = [
   { platform: "yahoo", category: "search", domains: ["yahoo.com", "yahoo.co.jp"], tags: ["yahoo"] },
 ] as const satisfies readonly {
   platform: FirstTouchSourcePlatform;
-  category: LandingAcquisitionSource;
+  category: FirstTouchAcquisitionSource;
   domains: readonly string[];
   tags: readonly string[];
 }[];
 
 function landingAttribution(document: Document, hostname: string) {
   const referrer = landingReferrer(document.referrer, hostname);
-  let campaignSource = "";
-  try {
-    campaignSource = new URL(document.location.href).searchParams.get("utm_source")?.trim().toLowerCase() ?? "";
-  } catch {}
+  const campaignSource = new URL(document.location.href).searchParams.get("utm_source")?.trim().toLowerCase() ?? "";
   const tagged = SOURCE_PLATFORMS.find((source) => source.tags.some((tag) => campaignSource === tag));
   const domain = referrer ? new URL(referrer).hostname : "";
   const referred = SOURCE_PLATFORMS.find((source) =>
     source.domains.some((candidate) => domain === candidate || domain.endsWith(`.${candidate}`)),
   );
   const source = tagged ?? referred;
-  const category: LandingAcquisitionSource = source?.category ?? (campaignSource || referrer ? "other" : "direct");
+  const category: FirstTouchAcquisitionSource = source?.category ?? (campaignSource || referrer ? "other" : "direct");
   const platform: FirstTouchSourcePlatform = source?.platform ?? "unknown";
   return {
     acquisition_source: category,

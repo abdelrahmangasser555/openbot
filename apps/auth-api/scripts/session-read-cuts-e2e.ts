@@ -195,7 +195,7 @@ async function probe(request: ReadCutsProbeRequest): Promise<ReadCutsProbeResult
 }
 
 async function reads(userId: string): Promise<number> {
-  return (await probe({ op: "reads", userIds: [userId] })).reads ?? -1;
+  return (await probe({ op: "reads", userId })).reads ?? -1;
 }
 
 async function status(path: string, credential: string, init: { method?: string; body?: unknown } = {}) {

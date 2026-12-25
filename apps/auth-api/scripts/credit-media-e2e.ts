@@ -701,12 +701,12 @@ async function gatewayFlow() {
     { unsafeView, unsafeLater, unsafeHold },
   );
 
-  const refusedStatuses: [number, string, string][] = [
-    [422, "media_request_refused", "refused"],
-    [401, "media_unavailable", "refused"],
-    [402, "media_unavailable", "refused"],
+  const refusedStatuses: [number, string][] = [
+    [422, "media_request_refused"],
+    [401, "media_unavailable"],
+    [402, "media_unavailable"],
   ];
-  for (const [status, code, outcome] of refusedStatuses) {
+  for (const [status, code] of refusedStatuses) {
     upstream.setSubmitStatus(status);
     const request = submission("image-one");
     const refused = await failure(service.submit(owner, OWNER, request));
@@ -717,7 +717,7 @@ async function gatewayFlow() {
       `a gateway ${status} at submit frees the hold, and the same job sent again does not reach the gateway`,
       refused.code === code &&
         view.status === "failed" &&
-        view.failure === outcome &&
+        view.failure === "refused" &&
         view.credits === 0 &&
         upstream.submits.length === submitsAfter &&
         (await balance(owner)) === 297,
@@ -1882,7 +1882,6 @@ async function submitWaitFlow() {
 
 let passed = false;
 try {
-  await mkdir(OUT, { recursive: true });
   await bodyLimitFlow();
   await gatewayFlow();
   await routingFlow();

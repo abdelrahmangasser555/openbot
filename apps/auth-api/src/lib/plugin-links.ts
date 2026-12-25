@@ -29,8 +29,8 @@ export function pluginUrl(slug: string, siteUrl: string = OPENBOT_SITE_URL): str
   return new URL(pluginPath(slug), siteUrl).toString();
 }
 
-export function pluginIndexUrl(siteUrl: string = OPENBOT_SITE_URL): string {
-  return new URL(MARKETPLACE_APPS_ROUTE, siteUrl).toString();
+export function pluginIndexUrl(): string {
+  return new URL(MARKETPLACE_APPS_ROUTE, OPENBOT_SITE_URL).toString();
 }
 
 export function pluginMonogram(name: string): string {

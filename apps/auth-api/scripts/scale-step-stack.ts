@@ -134,7 +134,7 @@ export async function startStack(
   vars: Record<string, string>,
   ratelimits: string[],
   seedSql: string,
-  hostSeedSql: string | null = null,
+  hostSeedSql: string,
 ) {
   const work = join(workRoot, label);
   await rm(work, { recursive: true, force: true });
@@ -164,16 +164,12 @@ export async function startStack(
           database_id: "scale-step-billing",
           migrations_dir: join(APP, "migrations-billing"),
         },
-        ...(hostSeedSql === null
-          ? []
-          : [
-              {
-                binding: "HOST_DB",
-                database_name: "openbot-hosts",
-                database_id: "scale-step-hosts",
-                migrations_dir: join(APP, "migrations-hosts"),
-              },
-            ]),
+        {
+          binding: "HOST_DB",
+          database_name: "openbot-hosts",
+          database_id: "scale-step-hosts",
+          migrations_dir: join(APP, "migrations-hosts"),
+        },
       ],
       durable_objects: {
         bindings: [
@@ -211,11 +207,13 @@ export async function startStack(
   const environment = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_D1_WARNING: "true" };
   const wrangler = (args: string[]) =>
     execute(WRANGLER, args, { cwd: work, env: environment, maxBuffer: 64 * 1024 * 1024 });
-  for (const database of ["openbot-auth", "openbot-billing", ...(hostSeedSql === null ? [] : ["openbot-hosts"])]) {
+  for (const database of ["openbot-auth", "openbot-billing", "openbot-hosts"]) {
     await applyLocalD1Migrations({ config, persistTo: state, database: database });
   }
-  const seeds: [string, string][] = [["openbot-auth", seedSql]];
-  if (hostSeedSql !== null) seeds.push(["openbot-hosts", hostSeedSql]);
+  const seeds: [string, string][] = [
+    ["openbot-auth", seedSql],
+    ["openbot-hosts", hostSeedSql],
+  ];
   for (const [database, sql] of seeds) {
     const seedFile = join(work, `${database}-seed.sql`);
     await writeFile(seedFile, sql);
@@ -229,15 +227,6 @@ export async function startStack(
     experimental: { disableExperimentalWarning: true },
   });
   return { origin: `http://${worker.address}:${worker.port}`, worker, work } satisfies Stack;
-}
-
-export async function forgetOwners(stack: Stack, tokens: readonly string[]): Promise<void> {
-  const response = await fetch(`${stack.origin}/__scale/forget-owners`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ tokenHashes: tokens.map(tokenHash) }),
-  });
-  if (!response.ok) throw new Error(`The probe answered ${response.status} to forget-owners.`);
 }
 
 export async function control(stack: Stack, path: "counts" | "reset"): Promise<ScaleCounts> {

@@ -1037,7 +1037,7 @@ async function phaseObject(worker: Worker, users: Users) {
       healed > old,
     { action: { ...recovered.action }, healed },
   );
-  return { secondId, downId, old };
+  return { secondId, old };
 }
 
 async function phaseTestEnv(start: (stage: Stage) => Promise<Worker>) {

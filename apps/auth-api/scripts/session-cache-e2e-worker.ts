@@ -64,12 +64,10 @@ function patchDatabase(database: D1Database) {
   patchSend(database.withSession("first-unconstrained"));
 }
 
-function counts(reset: boolean) {
+function counts() {
   const result = { total, statements: Object.fromEntries(statements) };
-  if (reset) {
-    total = 0;
-    statements.clear();
-  }
+  total = 0;
+  statements.clear();
   return result;
 }
 
@@ -84,7 +82,6 @@ async function uncounted<A>(operation: () => Promise<A>): Promise<A> {
 
 const ControlBody = Schema.Struct({
   offsetMs: Schema.optional(Schema.Number),
-  reset: Schema.optional(Schema.Boolean),
   sql: Schema.optional(Schema.String),
   params: Schema.optional(Schema.Array(Schema.Union([Schema.String, Schema.Number]))),
 });
@@ -106,8 +103,7 @@ async function control(request: Request, bindings: HarnessBindings, path: string
     return Response.json({ offsetMs: clockOffset, now: Date.now() });
   }
   if (path === "/__e2e/count") {
-    const body = await requestBody(request);
-    return Response.json(counts(body.reset === true));
+    return Response.json(counts());
   }
   if (path === "/__e2e/sql") {
     const body = await requestBody(request);
@@ -121,11 +117,11 @@ async function control(request: Request, bindings: HarnessBindings, path: string
     return Response.json(result.results);
   }
   if (path === "/__e2e/counter-check") {
-    counts(true);
+    counts();
     await bindings.DB.prepare("SELECT 1").first();
     await bindings.DB.batch([bindings.DB.prepare("SELECT 2"), bindings.DB.prepare("SELECT 3")]);
     await bindings.DB.withSession("first-primary").prepare("SELECT 4").all();
-    return Response.json(counts(true));
+    return Response.json(counts());
   }
   return Response.json({ error: { code: "not_found" } }, { status: 404 });
 }

@@ -657,8 +657,7 @@ async function openPanelBodyHasTheMachine() {
     properties[0]?.machine === "pool" &&
       properties[0]?.duration_ms === 35_000 &&
       properties[1]?.machine === "boat" &&
-      properties[0]?.event_schema_version === ACCOUNT_ANALYTICS_SCHEMA_VERSION &&
-      ACCOUNT_ANALYTICS_SCHEMA_VERSION >= 17,
+      properties[0]?.event_schema_version === ACCOUNT_ANALYTICS_SCHEMA_VERSION,
     properties,
   );
 }

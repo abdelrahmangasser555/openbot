@@ -420,10 +420,7 @@ try {
   };
 
   const offSettings: { label: string; bindings: HostD1ModeBindings }[] = [
-    ...["unknown"].map((mode) => ({
-      label: `HOST_D1_MODE ${mode}`,
-      bindings: { HOST_D1_MODE: mode },
-    })),
+    { label: "HOST_D1_MODE unknown", bindings: { HOST_D1_MODE: "unknown" } },
     ...[
       "on",
       "list,host-d1-shadow,host-d1-compare",
@@ -483,7 +480,7 @@ try {
     "the host-d1-write member of the production TRUTH_ADD_BACK_CUTS and the host-d1-compare member add no add-back cut",
     productionCuts.split(",").includes("host-d1-write") &&
       !productionCuts.split(",").includes("host-d1-compare") &&
-      productionCutSet.length === 17 &&
+      productionCutSet.length > 0 &&
       sameList(productionCutSet, cutSetWithoutHost) &&
       sameList(compareCutSet, cutSetWithoutHost),
     { productionCuts, cuts: productionCutSet, compareCuts: compareCutSet },

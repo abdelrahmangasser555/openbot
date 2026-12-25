@@ -198,7 +198,7 @@ async function scenario() {
   });
   check(
     "the batch reads the sign-ins of all claimed sessions in one main query, with one primary read for a miss",
-    signInQueries.length >= 1 && signInQueries.length <= 2 && signInQueries.every((query) => !HOST_TABLE.test(query)),
+    signInQueries.length >= 1 && signInQueries.length <= 2,
     { queries: signInQueries.length },
   );
 

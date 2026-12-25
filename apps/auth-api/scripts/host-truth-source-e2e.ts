@@ -50,7 +50,6 @@ interface ProbeResult {
   authEpoch?: number;
   objectCalls: string[];
   accountCalls: string[];
-  background: number;
   d1: D1Call[];
   backgroundD1: D1Call[];
 }

@@ -372,9 +372,6 @@ function stageVars(stage: Stage): Record<string, string> {
 interface Worker {
   process: ChildProcess;
   origin: string;
-  config: string;
-  state: string;
-  app: string;
   mode: Stage;
   output: () => string;
 }
@@ -557,7 +554,7 @@ async function startWorker(app: string, config: string, state: string, mode: Sta
       (response) => response.status === 401,
       () => false,
     );
-    if (ready) return { process: child, origin, config, state, app, mode, output: () => output };
+    if (ready) return { process: child, origin, mode, output: () => output };
     await new Promise((done) => setTimeout(done, 250));
   }
   child.kill("SIGTERM");
@@ -913,7 +910,7 @@ async function phaseShadow(worker: Worker, users: Users) {
       [...oWeb, ...oPhone].every((id) => truthRow(oAfter, "auth", id) !== undefined) &&
       truthRow(oAfter, "watch", users.oWatch.watchSessionId) !== undefined &&
       aWeb.every((id) => truthRow(aAfter, "auth", id) !== undefined) &&
-      oPhone.every((id) => truthRow(oAfter, "auth", id)?.device_id !== null),
+      oPhone.every((id) => truthRow(oAfter, "auth", id)?.device_id != null),
     { runs: sweepRuns.length, o: rowsJson(oAfter), a: rowsJson(aAfter) },
   );
   const oSessionId = await sessionIdOf(worker, users.o.token);
@@ -969,7 +966,7 @@ async function phaseShadow(worker: Worker, users: Users) {
   check(
     "web revoke: sign-out copies revoked_at and writes 1 session row and 1 profile row",
     logout.value.status === 204 &&
-      truthRow(afterLogout, "auth", secondId)?.revoked_at !== null &&
+      truthRow(afterLogout, "auth", secondId)?.revoked_at != null &&
       logout.action.objectRowsWritten === 2,
     { action: { ...logout.action }, row: { ...truthRow(afterLogout, "auth", secondId) } },
   );
@@ -982,7 +979,7 @@ async function phaseShadow(worker: Worker, users: Users) {
   check(
     "mobile create: the phone session is copied with its device and writes 1 session row and 1 profile row",
     bPhone.length === 1 &&
-      truthRow(afterMobile, "auth", bPhone[0] ?? "")?.device_id !== null &&
+      truthRow(afterMobile, "auth", bPhone[0] ?? "")?.device_id != null &&
       mobile.action.objectRowsWritten === 2,
     { action: { ...mobile.action }, rows: rowsJson(afterMobile) },
   );
@@ -1006,7 +1003,7 @@ async function phaseShadow(worker: Worker, users: Users) {
   check(
     "watch revoke: revoked_at is copied at once and writes 1 session row and 1 profile row",
     watchRevoke.value.status === 204 &&
-      truthRow(afterWatchRevoke, "watch", watch.value.watchSessionId)?.revoked_at !== null &&
+      truthRow(afterWatchRevoke, "watch", watch.value.watchSessionId)?.revoked_at != null &&
       watchRevoke.action.objectRowsWritten === 2,
     { action: { ...watchRevoke.action }, rows: rowsJson(afterWatchRevoke) },
   );
@@ -1017,7 +1014,7 @@ async function phaseShadow(worker: Worker, users: Users) {
   check(
     "mobile revoke: revoked_at is copied and writes 1 session row and 1 profile row",
     mobileRevoke.value.status === 204 &&
-      truthRow(afterMobileRevoke, "auth", bPhone[0] ?? "")?.revoked_at !== null &&
+      truthRow(afterMobileRevoke, "auth", bPhone[0] ?? "")?.revoked_at != null &&
       mobileRevoke.action.objectRowsWritten === 2,
     { action: { ...mobileRevoke.action }, rows: rowsJson(afterMobileRevoke) },
   );

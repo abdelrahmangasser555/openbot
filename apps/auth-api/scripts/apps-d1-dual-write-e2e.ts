@@ -454,7 +454,6 @@ async function testVars(): Promise<Record<string, string>> {
     APPS_D1_MODE: "off",
     APPS_D1_BACKFILL_ROWS: String(BACKFILL_ROWS),
     APPS_D1_COMPARE_SAMPLE: "1",
-    APPS_D1_REPLICA_READS: "off",
     SITE_PUBLISH_ENABLED: "true",
     SITE_COOKIE_ISOLATION_READY: "true",
   };
@@ -889,7 +888,6 @@ async function scenario(app: string) {
       });
       if (bundle.status !== 204) throw new Error(`The skill bundle upload answered ${bundle.status}.`);
 
-      let truthDatabase: Database = "main";
       let siteId: string | null = null;
       let templateId = "";
       let measureRound = 0;
@@ -1290,8 +1288,7 @@ async function scenario(app: string) {
       phase = "write-cutover";
       const cutover = await burst("cutover", "Cutover burst");
       const cutoverState = await truthState();
-      truthDatabase = "apps";
-      const cutoverKept = await burstKept(truthDatabase, cutover.results);
+      const cutoverKept = await burstKept("apps", cutover.results);
       check(
         "write: the cutover under concurrent template publishes keeps every published template",
         cutover.tickStatus === 204 &&
@@ -1497,8 +1494,7 @@ async function scenario(app: string) {
       );
       const rollback = await burst("rollback", "Rollback burst");
       const rollbackState = await truthState();
-      truthDatabase = "main";
-      const rollbackKept = await burstKept(truthDatabase, rollback.results);
+      const rollbackKept = await burstKept("main", rollback.results);
       check(
         "rollback: the copy back under concurrent template publishes keeps every published template",
         rollback.tickStatus === 204 &&

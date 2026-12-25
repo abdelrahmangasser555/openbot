@@ -3,7 +3,6 @@ import { decodeJwt } from "jose";
 import { AccountLive } from "../src/server/account-live-object";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
-import { HostState } from "../src/server/host-state-object";
 import { HOST_TRUTH_RETRY_TARGETS, retryPendingHostTruthSyncs, sweepPendingHostTruth } from "../src/server/host-truth";
 import type {
   HostTruthApplied,
@@ -20,7 +19,7 @@ import { TRUTH_COUNTER_SINK_NAME, type TruthCounterTable, type TruthCounts } fro
 import type { AuthUser } from "../src/server/types";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 
-export { AccountLive, HostState, MeasuredHostState };
+export { MeasuredHostState };
 
 export class CountedAccountLive extends AccountLive {
   #sessionReads = 0;
@@ -119,7 +118,7 @@ export type ProbeRequest =
   | { op: "inject"; sql: string; binds: (string | number | null)[] }
   | { op: "truth"; hostId: string }
   | { op: "old-sync"; hostId: string; signalHome: string }
-  | { op: "writes"; hostIds: string[] }
+  | { op: "writes"; hostId: string }
   | { op: "counters" }
   | { op: "session-count"; kind: string }
   | { op: "session-counters" }
@@ -382,12 +381,8 @@ async function run(
       return { ok: true, applied };
     }
     case "writes": {
-      const rows: Record<string, number> = {};
-      for (const hostId of request.hostIds) {
-        const namespace = probeNamespace(env, options.object);
-        rows[hostId] = await namespace.get(namespace.idFromName(hostId)).rowsWritten();
-      }
-      return { ok: true, rows };
+      const namespace = probeNamespace(env, options.object);
+      return { ok: true, rows: await namespace.get(namespace.idFromName(request.hostId)).rowsWritten() };
     }
     case "counters": {
       const differences = await env.DB.prepare(
@@ -512,12 +507,10 @@ export default {
       hostCredentials: new HostCredentialCache(),
     });
     const result = await run(plane, body.request, env, body.options, bindings);
-    let background = 0;
     const cut = body.options.backgroundCutMs;
     for (let effect = scheduled.shift(); effect; effect = scheduled.shift()) {
-      background += 1;
       await Effect.runPromise(Effect.exit(cut === undefined ? effect : effect.pipe(Effect.timeout(cut))));
     }
-    return Response.json({ ...result, background, d1: calls });
+    return Response.json({ ...result, d1: calls });
   },
 };

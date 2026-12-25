@@ -105,9 +105,8 @@ function world(): World {
   }
   const mainSql: string[] = [];
   const hostSql: string[] = [];
-  const mainSessions: string[] = [];
   const hostSessions: string[] = [];
-  const mainD1 = recorded(main, mainSql, mainSessions);
+  const mainD1 = recorded(main, mainSql, []);
   const hostD1 = recorded(host, hostSql, hostSessions);
   const apps = sqliteD1(new DatabaseSync(":memory:"));
   const clock = { now: NOW };
@@ -238,7 +237,7 @@ async function memberLimitReadsTruth() {
   noteReplicaReads("memberLimit", target);
   check(
     "#memberLimit: a member limit of 1 that is only on HOST_DB refuses the invite",
-    !result.ok && result.code !== "invite_invalid" && role(target.host, MEMBER.id) === null,
+    !result.ok && result.code === "member_limit_reached" && role(target.host, MEMBER.id) === null,
     { error: failed(result), host: role(target.host, MEMBER.id) },
   );
 }
@@ -471,7 +470,7 @@ async function reservationReadsTruth() {
   noteReplicaReads("requireHostReservation", target);
   check(
     "#requireHostReservation: a hosted server reservation that is only on HOST_DB stops another account",
-    !result.ok && hostRow(target.host, "host-reserved") === null,
+    !result.ok && result.code === "host_owner_mismatch" && hostRow(target.host, "host-reserved") === null,
     { error: failed(result), host: hostRow(target.host, "host-reserved") },
   );
 }

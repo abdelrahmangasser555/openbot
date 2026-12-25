@@ -437,7 +437,6 @@ interface CopySinkModule {
 interface HostTruthModule {
   hostTruthStore(
     bindings: object,
-    database?: D1Database,
     random?: () => number,
   ): {
     sync(hostIds: readonly string[], now: number, inline?: boolean): Effect.Effect<unknown>;
@@ -649,11 +648,7 @@ const swept = await flow("truth sweep", async () => {
 });
 keepResult("truth sweep", swept);
 
-const readTruth = truth.hostTruthStore(
-  { ...objectEnv, HOST_TRUTH_MODE: "read", HOST_TRUTH_SAMPLE: "1" },
-  undefined,
-  () => 0,
-);
+const readTruth = truth.hostTruthStore({ ...objectEnv, HOST_TRUTH_MODE: "read", HOST_TRUTH_SAMPLE: "1" }, () => 0);
 const read = await flow("truth read verify", async () => {
   if (!readTruth) return "no truth store";
   const lookup = await Effect.runPromise(readTruth.readHost(HOST, NOW));

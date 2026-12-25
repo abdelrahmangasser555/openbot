@@ -139,7 +139,6 @@ const settled = (row: StateRow) =>
 
 async function main() {
   await rm(OUT, { recursive: true, force: true });
-  await mkdir(OUT, { recursive: true });
   const worker = await startProbe();
   const probe = caller(worker);
   const advance = (milliseconds: number) => probe<{ now: number }>({ op: "advance", milliseconds });

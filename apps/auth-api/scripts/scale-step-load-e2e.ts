@@ -953,10 +953,7 @@ async function main(): Promise<void> {
       peak: summaryTable(peakRun),
       ...(candidateRun === peakRun ? {} : { candidate: summaryTable(candidateRun) }),
     },
-    runs: [peakRun, ...(candidateRun === peakRun ? [] : [candidateRun])].map((run) => ({
-      ...run,
-      steps: run.steps.map(({ counts, ...step }) => ({ ...step, counts })),
-    })),
+    runs: [peakRun, ...(candidateRun === peakRun ? [] : [candidateRun])],
     limits: LIMITS,
   });
   for (const criterion of [...projection.criteria, ...validityChecks, ...localSignals]) {

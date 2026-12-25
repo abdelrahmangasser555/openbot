@@ -395,7 +395,6 @@ function seedAccountSession(userId: string, label: string) {
   const authSessionId = randomUUID();
   insertSession.run(authSessionId, userId, tokenHash(token), seededAt + 86_400_000, seededAt, seededAt);
   tokens.set(label, { token, authSessionId });
-  return { token, authSessionId };
 }
 const MEMBERS = ["ender", "removed", "leaver", "device", "retry", "overlap"] as const;
 for (const userId of [OWNER, ...MEMBERS, "bystander"])

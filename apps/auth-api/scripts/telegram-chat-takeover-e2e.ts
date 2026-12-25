@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Cause, Effect, Exit } from "effect";
+import { Effect } from "effect";
 import { RemoteControlPlane, RemoteControlPlaneError } from "../src/server/remote-control-plane";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -52,15 +52,9 @@ function expect(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-async function run<A>(operation: Effect.Effect<A, unknown>): Promise<A> {
-  const exit = await Effect.runPromiseExit(operation);
-  if (Exit.isSuccess(exit)) return exit.value;
-  throw Cause.squash(exit.cause);
-}
-
 async function refusal(operation: Effect.Effect<unknown, unknown>): Promise<string> {
   try {
-    await run(operation);
+    await Effect.runPromise(operation);
   } catch (error) {
     if (error instanceof RemoteControlPlaneError) return error.code;
     throw error;
@@ -106,7 +100,7 @@ const plane = new RemoteControlPlane({
 });
 
 async function link(account: Account, chatId: string) {
-  const { code } = await run(plane.issueTelegramLinkCode(account.hostId, account.token));
+  const { code } = await Effect.runPromise(plane.issueTelegramLinkCode(account.hostId, account.token));
   return plane.linkTelegramChat({ botId: BOT_ID, chatId, code });
 }
 
@@ -132,8 +126,8 @@ try {
   let oldDirectLinkedAt = 0;
 
   await check("Account A links a direct chat and a group", async () => {
-    const direct = await run(await link(ACCOUNT_A, DIRECT_CHAT_ID));
-    const group = await run(await link(ACCOUNT_A, GROUP_CHAT_ID));
+    const direct = await Effect.runPromise(await link(ACCOUNT_A, DIRECT_CHAT_ID));
+    const group = await Effect.runPromise(await link(ACCOUNT_A, GROUP_CHAT_ID));
     expect(direct.hostId === ACCOUNT_A.hostId, `direct host ${direct.hostId}`);
     expect(group.hostId === ACCOUNT_A.hostId, `group host ${group.hostId}`);
     oldDirectLinkedAt = direct.linkedAt;
@@ -150,7 +144,7 @@ try {
 
   await check("A new link from account B in the direct chat moves the claim to account B", async () => {
     const before = revokedEvents(DIRECT_CHAT_ID);
-    const moved = await run(await link(ACCOUNT_B, DIRECT_CHAT_ID));
+    const moved = await Effect.runPromise(await link(ACCOUNT_B, DIRECT_CHAT_ID));
     expect(moved.hostId === ACCOUNT_B.hostId, `host ${moved.hostId}`);
     const stored = route(DIRECT_CHAT_ID);
     expect(stored?.account_id === ACCOUNT_B.userId && stored.host_id === ACCOUNT_B.hostId, JSON.stringify(stored));
@@ -162,13 +156,13 @@ try {
   await check("The old host no longer gets the direct chat, and the new host does", async () => {
     const stored = route(DIRECT_CHAT_ID);
     expect(stored !== undefined, "No route.");
-    const old = await run(
+    const old = await Effect.runPromise(
       plane.validateTelegramRoute({
         hostId: ACCOUNT_A.hostId,
         chats: [{ id: DIRECT_CHAT_ID, botId: BOT_ID, linkedAt: oldDirectLinkedAt }],
       }),
     );
-    const current = await run(
+    const current = await Effect.runPromise(
       plane.validateTelegramRoute({
         hostId: ACCOUNT_B.hostId,
         chats: [{ id: DIRECT_CHAT_ID, botId: BOT_ID, linkedAt: stored.linked_at }],
@@ -180,7 +174,7 @@ try {
   });
 
   await check("Account A can still link its own group again", async () => {
-    const again = await run(await link(ACCOUNT_A, GROUP_CHAT_ID));
+    const again = await Effect.runPromise(await link(ACCOUNT_A, GROUP_CHAT_ID));
     expect(again.hostId === ACCOUNT_A.hostId, `host ${again.hostId}`);
     return "same-account link keeps working";
   });

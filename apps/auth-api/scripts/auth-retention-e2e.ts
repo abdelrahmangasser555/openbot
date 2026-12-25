@@ -2,12 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { Effect } from "effect";
-import {
-  type AuthRetentionResult,
-  authRetentionOperations,
-  authRetentionSelect,
-  pruneExpiredAuthData,
-} from "../src/server/auth-data-retention";
+import { authRetentionOperations, authRetentionSelect, pruneExpiredAuthData } from "../src/server/auth-data-retention";
 import { HOST_D1_TABLES } from "../src/server/host-d1-tables";
 import { REMOTE_AUTH_EVENT_DELIVERED, REMOTE_AUTH_EVENT_RETENTION_MS } from "../src/server/remote-control-plane";
 import { SESSION_CHANGES_RETENTION_MS } from "../src/server/session-cache";
@@ -214,7 +209,7 @@ async function checkBoundedRuns() {
     batches.push(statements.slice(-batch.length));
     return d1.batch(batch);
   };
-  const first: AuthRetentionResult = await Effect.runPromise(pruneExpiredAuthData(counted, NOW));
+  const first = await Effect.runPromise(pruneExpiredAuthData(counted, NOW));
   const afterFirst = rowCount(database, "auth_session_changes");
   const second = await Effect.runPromise(pruneExpiredAuthData(d1, NOW));
   check(

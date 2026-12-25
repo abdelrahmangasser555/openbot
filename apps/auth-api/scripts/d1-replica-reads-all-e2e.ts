@@ -394,11 +394,9 @@ async function measure() {
     },
   };
 
-  const outbound: string[] = [];
   globalThis.fetch = Object.assign(
     async (input: RequestInfo | URL) => {
       const url = String(input instanceof Request ? input.url : input);
-      outbound.push(new URL(url).host);
       if (url.startsWith("https://api.stripe.com/"))
         return Response.json({ object: "list", data: [], has_more: false, url: "/v1/prices" });
       return Response.json({});
@@ -782,7 +780,6 @@ async function measure() {
       codes[String(sample.status)] = (codes[String(sample.status)] ?? 0) + 1;
       answered[type] = codes;
       for (const statement of sample.statements) statement.type = type;
-      world.type = type;
     }
   }
 
@@ -876,7 +873,6 @@ async function measure() {
   }
 
   world.type = "lag";
-  await catchUp();
   world.lag = true;
   const fresh = await signIn("fresh@example.test");
   const freshHosts = fresh.token ? await send("/v2/remote/hosts", { token: fresh.token }) : null;
@@ -1089,8 +1085,6 @@ async function measure() {
   }
   sourceIpLimits.refuse = false;
 
-  await catchUp();
-  world.lag = false;
   world.type = "session changes";
   await seed(
     "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -1414,9 +1408,7 @@ async function measure() {
       JSON.stringify(transferIds(transfersRoute, "transfers")) === JSON.stringify(["transfer-new", "transfer-old"]),
     { status: transfersRoute.status, body: transfersRoute.body },
   );
-  await catchUp();
   const serverless = await signIn("serverless@example.test");
-  await catchUp();
   const serverlessList = serverless.token ? await send("/v2/remote/hosts", { token: serverless.token }) : null;
   check(
     "a host list of an account with no server answers its pending transfer from the same host statement and one sender read",
@@ -1437,7 +1429,6 @@ async function measure() {
     method: "POST",
     token: MEMBER_TOKEN,
   });
-  await catchUp();
   const afterDecline = await send("/v2/remote/hosts", { token: MEMBER_TOKEN });
   check(
     "a declined transfer leaves the host list at the next read",

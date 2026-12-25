@@ -10,7 +10,6 @@ import { sqliteD1 } from "./sqlite-d1";
 
 const OUT = resolve(import.meta.dirname, "../../../.openbot-build/credit-media-holds-e2e");
 const MINUTE = 60_000;
-const MP4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]);
 const SPECS = {
   aspects: ["9:16"],
   defaultAspect: "9:16",
@@ -34,7 +33,7 @@ interface Rig {
   sqlite: DatabaseSync;
   service: CreditMediaService;
   spending: CreditSpending;
-  processor: { submits: number; doneAt: number; refuseSubmits: number };
+  processor: { submits: number; refuseSubmits: number };
   clock: { now: number };
 }
 
@@ -60,11 +59,11 @@ function rig(credits: number): Rig {
     VALUES ('magi-2', '1080p', 'second', 2.2, 1);
   `);
   const clock = { now: 1_000_000_000_000 };
-  const processor = { submits: 0, doneAt: Number.POSITIVE_INFINITY, refuseSubmits: 0 };
+  const processor = { submits: 0, refuseSubmits: 0 };
   const state = (id: string) => ({
     upstream: "router",
     id,
-    status: clock.now >= processor.doneAt ? ("completed" as const) : ("processing" as const),
+    status: "processing" as const,
     pollAfterSeconds: 5,
     failure: null,
   });
@@ -80,11 +79,8 @@ function rig(credits: number): Rig {
         return Effect.succeed({ ...state(`processor-${processor.submits}`), status: "queued" as const });
       }),
     status: (_upstream, id) => Effect.sync(() => state(id)),
-    result: () =>
-      Effect.sync(() =>
-        clock.now >= processor.doneAt ? [{ mimeType: "video/mp4", width: 1080, height: 1920, durationMs: 10_000 }] : [],
-      ),
-    output: () => Effect.sync(() => new Response(MP4, { headers: { "Content-Length": String(MP4.byteLength) } })),
+    result: () => Effect.succeed([]),
+    output: () => Effect.sync(() => new Response()),
   };
   const database = sqliteD1(sqlite);
   const now = () => clock.now;

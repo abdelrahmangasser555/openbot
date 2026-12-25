@@ -232,11 +232,9 @@ if (GATE_ON) {
 const HOST_DB = recordedD1(host, "host");
 const scheduled: Promise<unknown>[] = [];
 const webhooks: string[] = [];
-const fetched: string[] = [];
 const originalFetch = globalThis.fetch;
 const recordingFetch = async (input: string | URL | Request) => {
   const url = input instanceof Request ? input.url : String(input);
-  fetched.push(url);
   if (url === WEBHOOK_URL) {
     webhooks.push(url);
     return new Response(null, { status: 204 });
@@ -336,8 +334,8 @@ interface RequestAuthModule {
   requestBillingService(): {
     getState(userId: string): Effect.Effect<{ servers: readonly unknown[] }, unknown>;
   } | null;
-  requestAuthService(): {
-    logout(sessionToken: string): Effect.Effect<void, unknown>;
+  requestRemoteControlPlane(): {
+    endAccountSession(userId: string, authSessionHash: string): Effect.Effect<void, unknown>;
   };
   requestCreditMedia(): {
     balance(payer: { wallet: "server"; serverId: string }): Effect.Effect<unknown, unknown>;
@@ -499,7 +497,12 @@ const billingState = billing
 keepResult("billing state", billingState.ok ? billingServers(billingState.value) : billingState);
 
 const webhooksBeforeLogout = webhooks.length;
-keepResult("logout", await flow("logout", () => requestAuth.requestAuthService().logout(SESSION_TOKEN)));
+keepResult(
+  "logout",
+  await flow("logout", () =>
+    requestAuth.requestRemoteControlPlane().endAccountSession("member", tokenHash(SESSION_TOKEN)),
+  ),
+);
 keepResult(
   "remote session ended",
   scalar(hostRows, "SELECT ended_at IS NOT NULL FROM remote_sessions WHERE session_id = 'remote-session-1'") === 1,
@@ -742,5 +745,5 @@ if (!GATE_ON) {
 
 globalThis.fetch = originalFetch;
 await mkdir(OUT, { recursive: true });
-await writeFile(join(OUT, `${MODE}.json`), `${JSON.stringify({ checks, results, flowLogs, fetched }, null, 2)}\n`);
+await writeFile(join(OUT, `${MODE}.json`), `${JSON.stringify({ checks, results, flowLogs }, null, 2)}\n`);
 process.exit(0);

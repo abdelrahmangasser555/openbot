@@ -12,6 +12,7 @@ const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
 const OUT = join(ROOT, ".openbot-build", "host-state-object-e2e");
+const PROBE_WORKER = join(APP, "scripts", "host-state-object-worker.ts");
 const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const RECHECK_MS = 10 * 60_000;
@@ -91,8 +92,8 @@ async function ticketKeys() {
   };
 }
 
-async function startProbe(name: string, entry: string, vars: Record<string, string>, hostIds: readonly string[]) {
-  const work = join(OUT, `probe-${name}`);
+async function startProbe(vars: Record<string, string>, hostIds: readonly string[]) {
+  const work = join(OUT, "probe");
   await rm(work, { recursive: true, force: true });
   await mkdir(work, { recursive: true });
   const state = join(work, "state");
@@ -100,13 +101,13 @@ async function startProbe(name: string, entry: string, vars: Record<string, stri
   await writeFile(
     config,
     JSON.stringify({
-      name: `host-state-object-${name}`,
-      main: entry,
+      name: "host-state-object",
+      main: PROBE_WORKER,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
       define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
-        { binding: "DB", database_name: "openbot-auth", database_id: `host-state-${name}`, migrations_dir: MIGRATIONS },
+        { binding: "DB", database_name: "openbot-auth", database_id: "host-state", migrations_dir: MIGRATIONS },
       ],
       durable_objects: {
         bindings: [
@@ -125,7 +126,7 @@ async function startProbe(name: string, entry: string, vars: Record<string, stri
   const seed = join(work, "seed.sql");
   await writeFile(seed, seedSql(hostIds));
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
-  return unstable_dev(entry, {
+  return unstable_dev(PROBE_WORKER, {
     config,
     persistTo: state,
     local: true,
@@ -199,12 +200,10 @@ await mkdir(OUT, { recursive: true });
 const vars = await ticketKeys();
 const clock = { now: Date.now() };
 const hostIds = ["h-off", "h-write", "h-read", "h-epoch", "h-broken", "h-slow", "h-burst", "h-retry"] as const;
-const workers: Unstable_DevWorker[] = [];
 const report: ProbeReport = {};
+const current = await startProbe(vars, hostIds);
 
 try {
-  const current = await startProbe("current", join(APP, "scripts", "host-state-object-worker.ts"), vars, hostIds);
-  workers.push(current);
   const callCurrent = caller(current, clock);
 
   const currentOff = await hostAuthSequence(callCurrent, "off", "h-off");
@@ -424,7 +423,7 @@ try {
     brokenReadQueries: totalQueries(brokenRead),
   };
 } finally {
-  for (const worker of workers) await worker.stop();
+  await current.stop();
 }
 
 const passed = steps.every((step) => step.passed);

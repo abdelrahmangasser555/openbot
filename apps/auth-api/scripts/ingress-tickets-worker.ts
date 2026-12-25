@@ -170,8 +170,8 @@ const telegramBotId = process.env.INGRESS_E2E_TELEGRAM_BOT_ID ?? "";
 const signalHomes = {
   REMOTE_SIGNAL_HOMES: process.env.INGRESS_E2E_SIGNAL_HOMES ?? "",
   REMOTE_SIGNAL_HOME_COUNTRIES: process.env.INGRESS_E2E_SIGNAL_HOME_COUNTRIES ?? "",
-  REMOTE_SIGNAL_SPREAD_HOMES: process.env.INGRESS_E2E_SIGNAL_SPREAD_HOMES ?? "",
-  REMOTE_SIGNAL_REBALANCE_HOMES: process.env.INGRESS_E2E_SIGNAL_REBALANCE_HOMES ?? "",
+  REMOTE_SIGNAL_SPREAD_HOMES: "",
+  REMOTE_SIGNAL_REBALANCE_HOMES: "",
 };
 const servesSignal = process.env.INGRESS_E2E_SIGNAL_SERVICE === "on";
 if (!signalUrl || !telegramBotId)

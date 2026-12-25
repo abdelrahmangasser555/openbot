@@ -698,7 +698,6 @@ async function oncePerEventAcrossRetries() {
       ),
     );
   }
-  const successes = delivered(target.signal).slice(0);
   const counts = new Map<string, number>();
   for (const body of target.signal.state.sent.slice(sentBefore).filter((entry) => entry.status < 300)) {
     counts.set(body.body, (counts.get(body.body) ?? 0) + 1);
@@ -714,7 +713,7 @@ async function oncePerEventAcrossRetries() {
   check(
     "across the retries and later drains, Signal accepts each host event exactly once",
     counts.size === failedTries && [...counts.values()].every((value) => value === 1),
-    { accepted: [...counts], all: successes.length },
+    { accepted: [...counts], all: delivered(target.signal).length },
   );
 }
 
@@ -1255,7 +1254,7 @@ async function cronGateOffKeepsStatements() {
     const baseline = expected[name] ?? [];
     const firstDifference = actual.findIndex((statement, index) => statement !== baseline[index]);
     check(
-      `gate off (${name}): the cron sends the same SQL, in the same order, to the same database as the code before this change`,
+      `gate off (${name}): the cron sends the same SQL, in the same order, to the same database as the recorded baseline`,
       baseline.length > 0 && actual.length === baseline.length && firstDifference === -1,
       {
         statements: actual.length,

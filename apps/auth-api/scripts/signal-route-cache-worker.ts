@@ -86,14 +86,10 @@ class StaleHomeStatement implements D1PreparedStatement {
 const unwrapped = (statements: D1PreparedStatement[]) =>
   statements.map((statement) => (statement instanceof StaleHomeStatement ? statement.statement : statement));
 
-function staleHomeStatement(statement: D1PreparedStatement, home: string | null): D1PreparedStatement {
-  return new StaleHomeStatement(statement, home);
-}
-
 function staleHomeDatabase(database: D1Database, home: string | null): D1Database {
   const wrap = (prepare: (sql: string) => D1PreparedStatement) => (sql: string) => {
     const statement = prepare(sql);
-    return HOST_ROW_READ.test(compact(sql)) ? staleHomeStatement(statement, home) : statement;
+    return HOST_ROW_READ.test(compact(sql)) ? new StaleHomeStatement(statement, home) : statement;
   };
   return {
     prepare: wrap((sql) => database.prepare(sql)),

@@ -1168,12 +1168,22 @@ async function scenario(app: string) {
     for (let count = 0; count < START_EMAIL_LIMIT + 1 - 3; count += 1) {
       rollbackStatuses.push(await startStatus(worker, rollbackRate));
     }
-    const rollbackSameWindow = windowOf(rollbackStartedAt) === windowOf(Date.now());
-    check(
-      "rollback to compare: rate limit holds across the switch",
-      !rollbackSameWindow || rollbackStatuses[START_EMAIL_LIMIT] === "rate_limited",
-      { statuses: rollbackStatuses, sameWindow: rollbackSameWindow },
-    );
+    let rollbackLimit = {
+      limited: rollbackStatuses[START_EMAIL_LIMIT] === "rate_limited",
+      detail: { statuses: rollbackStatuses, attempt: 0 },
+    };
+    if (windowOf(rollbackStartedAt) !== windowOf(Date.now())) {
+      await stop(worker);
+      worker = await start("write");
+      rollbackLimit = await rateCheck(
+        () => worker,
+        async () => {
+          await stop(worker);
+          worker = await start("compare");
+        },
+      );
+    }
+    check("rollback to compare: rate limit holds across the switch", rollbackLimit.limited, rollbackLimit.detail);
     const truthAfter = await rowCount(
       worker,
       "signin",

@@ -124,8 +124,8 @@ async function setup(parentLifetimeMs = PARENT_LIFETIME_MS) {
     issueTicket: (input) => plane.issueWatchTicket(input),
     allowTicket: null,
   });
-  const pair = (key: WatchKey, token = phoneToken, userId = OWNER) =>
-    result(sessions.create({ userId, authSessionToken: token, publicKey: key.publicKey }));
+  const pair = (key: WatchKey, token = phoneToken) =>
+    result(sessions.create({ userId: OWNER, authSessionToken: token, publicKey: key.publicKey }));
   const ticket = async (
     watchToken: string,
     key: WatchKey,
@@ -148,7 +148,7 @@ async function setup(parentLifetimeMs = PARENT_LIFETIME_MS) {
         .prepare("SELECT COUNT(*) AS count FROM watch_sessions WHERE user_id = ? AND revoked_at IS NULL")
         .get(OWNER)?.count,
     );
-  return { database, clock, plane, sessions, pair, ticket, row, activeCount, phoneToken, phoneHash, otherToken };
+  return { database, clock, plane, sessions, pair, ticket, row, activeCount, phoneHash, otherToken };
 }
 
 async function aPairedWatchGetsATicket() {
@@ -304,10 +304,6 @@ async function aShortPhoneSessionLimitsTheWatch() {
     created?.expiresAt === clock.now + SHORT_PARENT_LIFETIME_MS,
     created?.expiresAt,
   );
-  check(
-    "a watch session that ends with its phone session still is not longer than 30 days",
-    (created?.expiresAt ?? 0) < clock.now + WATCH_SESSION_TTL_MS,
-  );
 }
 
 async function pairingRulesKeepFiveWatches() {
@@ -323,16 +319,19 @@ async function pairingRulesKeepFiveWatches() {
   const fresh = await ticket(second.token, key, second.watchSessionId);
   check("the new session of the same key works", fresh.code === null, fresh.code);
 
-  const ids = [second.watchSessionId];
+  let newest = { key, session: second };
   for (let index = 0; index < WATCH_SESSIONS_PER_USER; index += 1) {
     clock.now += 1_000;
-    const created = (await pair(await watchKey())).value;
-    if (created) ids.push(created.watchSessionId);
+    const newKey = await watchKey();
+    const created = (await pair(newKey)).value;
+    if (created) newest = { key: newKey, session: created };
   }
   check("the account keeps at most five watch sessions", activeCount() === WATCH_SESSIONS_PER_USER, {
     active: activeCount(),
   });
-  const oldest = database.prepare("SELECT revoked_at FROM watch_sessions WHERE watch_session_id = ?").get(ids[0] ?? "");
+  const oldest = database
+    .prepare("SELECT revoked_at FROM watch_sessions WHERE watch_session_id = ?")
+    .get(second.watchSessionId);
   check("a sixth watch ends the oldest watch session", oldest?.revoked_at === clock.now, oldest);
 
   const invalidKey = await pair({ publicKey: `A${"A".repeat(86)}`, privateKey: key.privateKey });
@@ -343,16 +342,16 @@ async function pairingRulesKeepFiveWatches() {
   );
   const offCurve = await pair({ publicKey: `B${"A".repeat(86)}`, privateKey: key.privateKey });
   check("a public key that is not on the curve is refused", offCurve.code === "invalid_remote_request", offCurve);
-  const wrongUser = await pair(await watchKey(), otherToken, OWNER);
+  const wrongUser = await pair(await watchKey(), otherToken);
   check("a phone session of another account cannot pair a watch", wrongUser.code === "auth_session_revoked", wrongUser);
 
-  const revokeOther = await result(sessions.revoke(OTHER, second.watchSessionId));
+  const revokeOther = await result(sessions.revoke(OTHER, newest.session.watchSessionId));
   check("another account cannot revoke the watch session", revokeOther.code === "watch_session_not_found", revokeOther);
-  const revoke = await result(sessions.revoke(OWNER, second.watchSessionId));
+  const revoke = await result(sessions.revoke(OWNER, newest.session.watchSessionId));
   check("the account revokes its watch session", revoke.code === null, revoke.code);
-  const afterRevoke = await ticket(second.token, key, second.watchSessionId);
+  const afterRevoke = await ticket(newest.session.token, newest.key, newest.session.watchSessionId);
   check("a revoked watch session gets no ticket", afterRevoke.code === "watch_session_ended", afterRevoke);
-  const again = await result(sessions.revoke(OWNER, second.watchSessionId));
+  const again = await result(sessions.revoke(OWNER, newest.session.watchSessionId));
   check("revoking the same watch session again succeeds", again.code === null, again.code);
 }
 

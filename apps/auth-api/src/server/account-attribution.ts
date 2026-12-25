@@ -46,12 +46,10 @@ function isKnownLandingPage(path: string): boolean {
 export class AccountAttribution {
   readonly #database: D1Database;
   readonly #analytics: AccountAnalytics;
-  readonly #now: () => number;
 
-  constructor(options: { database: D1Database; analytics: AccountAnalytics; now?: () => number }) {
+  constructor(options: { database: D1Database; analytics: AccountAnalytics }) {
     this.#database = options.database;
     this.#analytics = options.analytics;
-    this.#now = options.now ?? Date.now;
   }
 
   readonly record = Effect.fn("AccountAttribution.record")(function* (
@@ -81,7 +79,7 @@ export class AccountAttribution {
           touch.utmContent ?? null,
           touch.utmTerm ?? null,
           via,
-          this.#now(),
+          Date.now(),
         )
         .run(),
     );
@@ -99,7 +97,7 @@ export class AccountAttribution {
     const checkout = yield* d1(() =>
       this.#database
         .prepare("SELECT user_id FROM billing_sales_checkouts WHERE session_id = ? AND created_at > ?")
-        .bind(sessionId, this.#now() - CHECKOUT_ATTRIBUTION_WINDOW_MS)
+        .bind(sessionId, Date.now() - CHECKOUT_ATTRIBUTION_WINDOW_MS)
         .first<{ user_id: string }>(),
     );
     if (!checkout) return false;

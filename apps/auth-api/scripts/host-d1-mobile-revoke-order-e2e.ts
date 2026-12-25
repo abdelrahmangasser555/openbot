@@ -417,6 +417,7 @@ function deletion(state: World): AccountDeletion {
   const repo = repository(state);
   return new AccountDeletion({
     database: sqliteD1(state.main),
+    hosts: sqliteD1(state.host),
     remote: () => ({
       ownedHosts: () => Effect.succeed([]),
       memberships: () => Effect.succeed([]),

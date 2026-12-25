@@ -101,17 +101,13 @@ async function baselineVariant(): Promise<Variant> {
   await rm(archive, { force: true });
   const app = join(root, "apps", "auth-api");
   await mkdir(join(app, "scripts"), { recursive: true });
-  for (const file of ["session-cache-e2e-worker.ts", "session-cache-e2e-route-registry.ts"]) {
+  for (const file of [
+    "session-cache-e2e-worker.ts",
+    "session-cache-e2e-route-registry.ts",
+    "session-cache-e2e-routes.ts",
+  ]) {
     await cp(join(APP, "scripts", file), join(app, "scripts", file));
   }
-  const routes = await readFile(join(APP, "scripts", "session-cache-e2e-routes.ts"), "utf8");
-  await writeFile(
-    join(app, "scripts", "session-cache-e2e-routes.ts"),
-    routes
-      .split("\n")
-      .filter((line) => !line.includes("access-token"))
-      .join("\n"),
-  );
   await symlink(join(APP, "tsconfig.json"), join(app, "tsconfig.json"));
   return { name: "baseline", app, migrations: join(app, "migrations") };
 }
@@ -295,8 +291,6 @@ async function startStack(variant: Variant, label: string): Promise<Stack> {
     throw error;
   }
   await writeFile(join(work, "wrangler-dev.log"), log.join(""));
-  child.stdout?.on("data", (chunk: Buffer) => log.push(chunk.toString()));
-  child.stderr?.on("data", (chunk: Buffer) => log.push(chunk.toString()));
   return {
     origin: `http://127.0.0.1:${port}`,
     stop: async () => {
@@ -342,8 +336,8 @@ class Client {
     await this.call("/__e2e/clock", { method: "POST", body: { offsetMs } });
   }
 
-  async counts(reset = true): Promise<Counts> {
-    const response = await this.call("/__e2e/count", { method: "POST", body: { reset } });
+  async counts(): Promise<Counts> {
+    const response = await this.call("/__e2e/count", { method: "POST" });
     return {
       total: response.json?.total ?? Number.NaN,
       statements: { ...response.json?.statements },

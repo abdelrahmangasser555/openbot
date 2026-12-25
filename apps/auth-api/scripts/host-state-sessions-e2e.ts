@@ -30,11 +30,8 @@ type ListedHost = Effect.Success<ReturnType<RemoteControlPlane["listHosts"]>>[nu
 interface ProbeResult {
   ok: boolean;
   code?: string;
-  status?: number | null;
   authEpoch?: number;
-  machineToken?: string | null;
   generation?: number;
-  cached?: boolean;
   pending?: number;
   bookmark?: string | null;
   rowsWritten?: number;
@@ -70,8 +67,8 @@ async function ticketKeys() {
   };
 }
 
-async function startProbe(input: { out: string; name: string; vars: Record<string, string>; seed: string }) {
-  const work = join(input.out, `probe-${input.name}`);
+async function startProbe(input: { vars: Record<string, string>; seed: string }) {
+  const work = join(OUT, "probe");
   await rm(work, { recursive: true, force: true });
   await mkdir(work, { recursive: true });
   const state = join(work, "state");
@@ -79,7 +76,7 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
   await writeFile(
     config,
     JSON.stringify({
-      name: `host-state-object-${input.name}`,
+      name: "host-state-sessions",
       main: PROBE_WORKER,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
@@ -88,13 +85,13 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
         {
           binding: "DB",
           database_name: "openbot-auth",
-          database_id: `host-state-${input.name}`,
+          database_id: "host-state-sessions",
           migrations_dir: MIGRATIONS,
         },
         {
           binding: "HOST_DB",
           database_name: "openbot-hosts",
-          database_id: `host-state-hosts-${input.name}`,
+          database_id: "host-state-sessions-hosts",
           migrations_dir: HOST_MIGRATIONS,
         },
       ],
@@ -311,20 +308,13 @@ interface StartedSession {
 const clock = { now: Date.now() };
 const start = clock.now;
 const periodEnd = start + 3 * 60 * MINUTE;
-const workers: Unstable_DevWorker[] = [];
 const report: SessionsReport = {};
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
+const worker = await startProbe({ vars: await ticketKeys(), seed: seedSql(start, periodEnd) });
 
 try {
-  const worker = await startProbe({
-    out: OUT,
-    name: "sessions",
-    vars: await ticketKeys(),
-    seed: seedSql(start, periodEnd),
-  });
-  workers.push(worker);
   const call = caller(worker, clock);
 
   const startSession = async (mode: Mode, userId: string, hostId: string): Promise<StartedSession> => {
@@ -862,7 +852,7 @@ try {
     },
   );
 } finally {
-  for (const worker of workers) await worker.stop();
+  await worker.stop();
 }
 
 const passed = steps.length > 0 && steps.every((step) => step.passed);

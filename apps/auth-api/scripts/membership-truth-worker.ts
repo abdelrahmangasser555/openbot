@@ -11,7 +11,6 @@ import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from ".
 export interface ProbeObjectState {
   rowsWritten: number;
   membershipReads: number;
-  staleAt: number | null;
 }
 
 export class MembershipHostState extends MeasuredHostState {
@@ -26,7 +25,6 @@ export class MembershipHostState extends MeasuredHostState {
     return {
       rowsWritten: this.rowsWritten(),
       membershipReads: this.#membershipReads,
-      staleAt: this.truthCopy().stale_at,
     };
   }
 }
@@ -206,6 +204,6 @@ export default {
     for (let effect = scheduled.shift(); effect; effect = scheduled.shift()) {
       await Effect.runPromise(Effect.exit(effect));
     }
-    return Response.json({ ...result, copied, d1: foreground, backgroundD1: calls });
+    return Response.json({ ...result, copied, d1: foreground });
   },
 };

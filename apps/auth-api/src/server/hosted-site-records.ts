@@ -278,11 +278,10 @@ export function slugWords(value: string): string[] {
 }
 
 export function descriptiveSlug(words: string[]): string {
-  const usable = words.map((word) => word.slice(0, 14)).filter(Boolean);
-  while (usable.length < 3) usable.push(["static", "web", "project"][usable.length] ?? "page");
+  const usable = words.map((word) => word.slice(0, 14));
   let slug = usable.slice(0, 3).join("-");
   for (const word of usable.slice(3)) {
-    const next = slug ? `${slug}-${word}` : word;
+    const next = `${slug}-${word}`;
     if (next.length > 48) break;
     slug = next;
   }
@@ -293,7 +292,7 @@ export function descriptiveSlug(words: string[]): string {
     if (!extra || `${slug}-${extra}`.length > 48) break;
     slug = `${slug}-${extra}`;
   }
-  return slug.slice(0, 48).replace(/-+$/u, "");
+  return slug;
 }
 
 export function randomBase32(length: number): string {

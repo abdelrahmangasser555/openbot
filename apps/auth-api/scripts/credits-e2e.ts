@@ -776,7 +776,7 @@ async function walletsAndTransfers() {
     .prepare("SELECT kind, COUNT(*) AS count FROM credit_ledger GROUP BY kind ORDER BY kind")
     .all();
   check(
-    "the ledger has two purchases, six moves of two entries and two reversals",
+    "the ledger has two purchases, five moves of two entries and two reversals",
     JSON.stringify(ledger) ===
       JSON.stringify([
         { kind: "purchase", count: 2 },

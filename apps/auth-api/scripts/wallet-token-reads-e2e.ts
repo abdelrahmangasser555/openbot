@@ -293,13 +293,13 @@ async function walletOnCachesAndPurges(probe: Probe) {
     { request: request.value, afterRequest: afterRequest.value },
   );
 
-  await probe(wallet("on"), { op: "set-license-quietly", userId, currency: "usd", status: "active" });
+  await probe(wallet("on"), { op: "set-license-quietly", userId, currency: "usd" });
   const staleCurrency = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
   const purged = await probe(wallet("on"), { op: "purge-locked-currency", userId });
   const afterPurge = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
   const cachedUsd = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
   const licenseCached = await probe(wallet("on"), { op: "license-currency", userId, reads: "replica" });
-  await probe(wallet("on"), { op: "set-license-quietly", userId, currency: "pln", status: "active" });
+  await probe(wallet("on"), { op: "set-license-quietly", userId, currency: "pln" });
   const licenseRequest = await probe(wallet("on"), { op: "license-currency", userId, reads: "request" });
   const licenseAfterRequest = await probe(wallet("on"), { op: "license-currency", userId, reads: "replica" });
   check(

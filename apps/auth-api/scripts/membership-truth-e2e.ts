@@ -33,7 +33,6 @@ interface ProbeResult {
   counts?: Record<string, number>;
   copied?: HostTruthMembershipAnswer;
   d1: D1Call[];
-  backgroundD1: D1Call[];
 }
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];

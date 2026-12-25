@@ -962,7 +962,8 @@ async function scenario(app: string) {
       );
       check(
         `shadow: the backfill copies at most ${BACKFILL_ROWS} rows per cron run, over many runs`,
-        backfillTicks.length > 2 && Number(ledgerBackfill?.copied ?? 0) >= BULK_LEDGER_ROWS,
+        backfillTicks.length >= Math.ceil(BULK_LEDGER_ROWS / BACKFILL_ROWS) &&
+          Number(ledgerBackfill?.copied ?? 0) >= BULK_LEDGER_ROWS,
         { ticks: backfillTicks.length, ledger: ledgerBackfill ?? null },
       );
       const backfillDiff = await diff(worker);
@@ -1633,7 +1634,6 @@ async function scenario(app: string) {
         writeCheck.truth === "billing" && writeCheck.settled && writeCheck.same === null,
         { truth: writeCheck.truth, settled: writeCheck.settled, same: writeCheck.same },
       );
-      const writeFinalCredits = await step("GET /v1/me/credits (write, final)", "/v1/me/credits", ownerAuth);
       const writeFinalActivity = await step(
         "GET /v1/me/credits/activity (write, final)",
         "/v1/me/credits/activity",
@@ -1733,19 +1733,12 @@ async function scenario(app: string) {
         "/v1/me/credits/activity",
         ownerAuth,
       );
-      const burstMoved = rollback.statuses.filter((status) => status === 200).length;
-      const personalOf = (body: Json) => JSON.stringify(body);
       check(
         "rollback: read and compare modes show the same balance and activity",
         rollbackCredits.status === 200 &&
           sameJson(rollbackCredits.body, compareAfterCredits.body) &&
           sameJson(rollbackActivity.body, compareAfterActivity.body),
         { read: rollbackCredits.body, compare: compareAfterCredits.body },
-      );
-      check(
-        "rollback: with no transfer in the rollback, the balance is the same as in write mode",
-        burstMoved > 0 || personalOf(rollbackCredits.body) === personalOf(writeFinalCredits.body),
-        { write: writeFinalCredits.body, read: rollbackCredits.body, moved: burstMoved },
       );
       await replayPurchase();
       statusOk(

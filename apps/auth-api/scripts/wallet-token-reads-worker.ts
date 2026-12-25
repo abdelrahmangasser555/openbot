@@ -13,7 +13,7 @@ export interface ProbeOptions {
   tokenOwners: "on" | "off";
   laggingReplica?: boolean;
   hostPrimary?: boolean;
-  now?: number;
+  now: number;
 }
 
 export interface ProbeSession {
@@ -28,7 +28,7 @@ export type ProbeRequest =
   | { op: "credits-state"; userId: string; reads: "request" | "replica" }
   | { op: "credits-currency"; userId: string; reads: "request" | "replica" }
   | { op: "license-currency"; userId: string; reads: "request" | "replica" }
-  | { op: "set-license-quietly"; userId: string; currency: string; status: string }
+  | { op: "set-license-quietly"; userId: string; currency: string }
   | { op: "purge-locked-currency"; userId: string }
   | { op: "revoke-member"; actorUserId: string; hostId: string; membershipId: string }
   | { op: "add-member-quietly"; hostId: string; userId: string }
@@ -135,7 +135,7 @@ function controlPlane(
     },
     {
       fetch: async () => new Response("{}", { status: 200 }),
-      now: () => options.now ?? Date.now(),
+      now: () => options.now,
       hostState: null,
       hostTruth: null,
       ticketTruth: null,
@@ -146,7 +146,7 @@ function controlPlane(
 }
 
 async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, options: ProbeOptions, calls: D1Call[]) {
-  const now = () => options.now ?? Date.now();
+  const now = () => options.now;
   switch (request.op) {
     case "credits-state": {
       const billing = new BillingService({
@@ -204,7 +204,7 @@ async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, o
           request.userId,
           `cus-${request.userId}`,
           request.currency,
-          request.status,
+          "active",
           now() + 86_400_000,
           now(),
         )

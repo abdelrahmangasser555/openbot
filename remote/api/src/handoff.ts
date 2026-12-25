@@ -71,7 +71,6 @@ export type JoinResult =
 type PeerAnswer = Response | "refused" | "failed";
 
 export interface HandoffDependencies {
-  readonly healthPort: number;
   readonly mainPort: number;
   readonly peerPort: number | null;
   readonly token: string | null;

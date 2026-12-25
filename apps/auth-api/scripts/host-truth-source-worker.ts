@@ -1003,14 +1003,11 @@ export default {
       now,
     });
     const foreground = calls.splice(0);
-    let background = 0;
     for (let effect = scheduled.shift(); effect; effect = scheduled.shift()) {
-      background += 1;
       await Effect.runPromise(Effect.exit(effect));
     }
     return Response.json({
       ...result,
-      background,
       d1: foreground,
       backgroundD1: calls,
       signal: signalCalls,

@@ -13,7 +13,7 @@ import type { SignalClientMessage } from "@openbot/contracts/signal-protocol/mes
 import { TELEGRAM_UPDATES_PATH } from "@openbot/contracts/signal-protocol/telegram-route";
 import { STANDARD_WEBHOOKS_FORMAT, WEBHOOK_EVENTS_PATH } from "@openbot/contracts/signal-protocol/webhook-route";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Cause, Effect, Exit } from "effect";
+import { Effect } from "effect";
 import { decodeJwt } from "jose";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import { sqliteD1 } from "./sqlite-d1";
@@ -188,12 +188,6 @@ async function signingKeys() {
       REMOTE_TICKET_KEY_ID: "home-1",
     },
   };
-}
-
-async function run<A>(operation: Effect.Effect<A, unknown>): Promise<A> {
-  const exit = await Effect.runPromiseExit(operation);
-  if (Exit.isSuccess(exit)) return exit.value;
-  throw Cause.squash(exit.cause);
 }
 
 type HomeId = "a" | "b";
@@ -432,11 +426,12 @@ function startControlPlane(port: number): Promise<Server> {
       if (path === "/v2/remote/webhook-route/validate")
         return answer(200, { routes: payload.routes.map((route: { id: string }) => route.id) });
       if (path === "/v2/remote/telegram-route/validate") return answer(200, { chats: payload.chats });
-      if (path === "/v2/remote/telegram-route/link") return answer(200, await run(plane().linkTelegramChat(payload)));
+      if (path === "/v2/remote/telegram-route/link")
+        return answer(200, await Effect.runPromise(plane().linkTelegramChat(payload)));
       if (path === "/v2/remote/route-wake") {
         const remote = plane();
-        const hostId = await run(remote.routeHost(payload.route));
-        const home = await run(remote.ingressHome(hostId));
+        const hostId = await Effect.runPromise(remote.routeHost(payload.route));
+        const home = await Effect.runPromise(remote.ingressHome(hostId));
         routeWakes.push({ platform: String(payload.route?.platform), home });
         const located = home ? { home } : {};
         return answer(200, { hostId, state: "not_hosted", ...located });
@@ -450,7 +445,7 @@ function startControlPlane(port: number): Promise<Server> {
 }
 
 async function ingressTickets(request: IngressHomeRequest | null, routes: readonly IngressTicketRoute[]) {
-  const issued = await run(plane().issueIngressTickets(HOST_ID, MACHINE_TOKEN, new Set(routes), request));
+  const issued = await Effect.runPromise(plane().issueIngressTickets(HOST_ID, MACHINE_TOKEN, new Set(routes), request));
   const claim = decodeJwt(issued.ticket).signal;
   const routeTicket = (route: IngressTicketRoute) => {
     const result = issued.routes[route];
@@ -537,10 +532,8 @@ try {
     return "b closed the socket with 1013";
   });
 
-  let homeTickets: Tickets | null = null;
-
   await check("A desktop that asks for its home gets home b, its claim and its URL", async () => {
-    homeTickets = await ingressTickets("place", ROUTES);
+    const homeTickets = await ingressTickets("place", ROUTES);
     expect(homeTickets.signalUrl === HOME_B_URL, `signalUrl ${homeTickets.signalUrl}`);
     expect(homeTickets.claim === "b", `claim ${homeTickets.claim}`);
     expect(storedIngressHome() === "b", `stored ${storedIngressHome()}`);
@@ -548,7 +541,6 @@ try {
   });
 
   await check("The entry refuses a ticket made for home b", async () => {
-    expect(homeTickets !== null, "No tickets.");
     const host = openIngressHost(ENTRY_URL, ingressHello(await ingressTickets("place", ROUTES)));
     const code = await host.closed;
     expect(code === 1008, `close code ${code}`);
@@ -579,7 +571,7 @@ try {
   await check("A Telegram /start link sent to the entry links the chat to the host on home b", async () => {
     const host = current;
     expect(host !== null && host.url === HOME_B_URL, "No host on b.");
-    const { code } = await run(plane().issueTelegramLinkCode(HOST_ID, MACHINE_TOKEN));
+    const { code } = await Effect.runPromise(plane().issueTelegramLinkCode(HOST_ID, MACHINE_TOKEN));
     const linked = await postTelegram(homeA, `/start ${code}`);
     expect(linked === 200, `link status ${linked}`);
     await until(() => host.telegram.some((value) => value.chatId === CHAT_ID && value.linked), "linked delivery on b");
@@ -594,7 +586,7 @@ try {
     async () => {
       const host = current;
       expect(host !== null && host.url === HOME_B_URL, "No host on b.");
-      const { code } = await run(plane().issueTelegramLinkCode(HOST_ID, MACHINE_TOKEN));
+      const { code } = await Effect.runPromise(plane().issueTelegramLinkCode(HOST_ID, MACHINE_TOKEN));
       const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
       const linked = await postTelegram(homeB, `/start ${code}`, DIRECT_CHAT_ID);
       expect(linked === 200, `link status ${linked}`);

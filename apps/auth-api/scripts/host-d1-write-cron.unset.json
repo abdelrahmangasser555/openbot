@@ -124,7 +124,7 @@
     "main primary: SELECT enabled, epoch, closed, (SELECT max(change_id) - min(change_id) FROM host_d1_changes) AS span\n  FROM host_d1_capture WHERE id = 1",
     "host session first-unconstrained: SELECT truth, closed, reverse, hold, updated_at, synced_at FROM host_d1_state WHERE id = 1",
     "main primary: SELECT change_id, kind, host_id, from_user_id, to_user_id, attempts FROM apps_host_changes\n          ORDER BY created_at, change_id LIMIT ?",
-    "host primary: UPDATE host_d1_state SET lease_owner = ?1, lease_until = ?2, updated_at = ?3\n            WHERE id = 1 AND lease_until <= ?3\n           RETURNING epoch, truth, closed, reverse, hold",
+    "host primary: UPDATE host_d1_state SET lease_owner = ?1, lease_until = ?2, updated_at = ?3\n            WHERE id = 1 AND lease_until <= ?3\n           RETURNING epoch, truth, closed, hold",
     "main primary: SELECT enabled, epoch, closed, (SELECT max(change_id) - min(change_id) FROM host_d1_changes) AS span\n  FROM host_d1_capture WHERE id = 1",
     "main primary: UPDATE apps_host_changes SET attempts = attempts + 1 WHERE change_id = ? AND attempts = ? RETURNING change_id",
     "main primary: UPDATE host_d1_capture SET enabled = 1, epoch = epoch + 1, updated_at = ?1\n            WHERE id = 1 AND enabled = 0\n           RETURNING epoch",
