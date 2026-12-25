@@ -264,7 +264,7 @@ export function createFirstMorning(chat: FirstMorningChat) {
       ...(source.endTimeInSave ? { endsAt } : {}),
     });
     if (!source.endTimeInSave && source.setEndTime) {
-      saveMissingEnd(current.id, { from: changed.endsAt ?? null, to: endsAt });
+      saveMissingEnd(current.id, { from: current.endsAt ?? null, to: endsAt });
       setRoutine(changed);
       await source.setEndTime(current.id, endsAt);
     }

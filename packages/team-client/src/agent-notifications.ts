@@ -89,6 +89,14 @@ export function notificationForSignInWait(
   };
 }
 
+export function notificationsShareChat(contents: readonly AgentNotificationContent[]): boolean {
+  const [first] = contents;
+  return contents.every(
+    (content) =>
+      content.threadId === first?.threadId && (content.threadId !== null || content.agentId === first.agentId),
+  );
+}
+
 export function notificationForRequestReminder(
   contents: readonly AgentNotificationContent[],
   agents: readonly ClientAgentSummary[],
@@ -100,7 +108,7 @@ export function notificationForRequestReminder(
     return { ...oldest, body: translate("notification.requestReminder.one", { request: oldest.body }) };
   const count = contents.length;
   const body = translate("notification.requestReminder.many", { count });
-  if (contents.every((content) => content.threadId === oldest.threadId)) return { ...oldest, body };
+  if (notificationsShareChat(contents)) return { ...oldest, body };
   const waiting = new Set(contents.map((content) => content.agentId));
   const title =
     waiting.size === 1

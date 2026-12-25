@@ -15,7 +15,7 @@ import type { PendingSendStore } from "./stores/pending-send-store";
 export function PendingSendBridge(): null {
   const { servers } = useServers();
   const { centralAuth } = useAuth();
-  const { sendMessageToAgent } = useConversation();
+  const { deliverHeldMessage } = useConversation();
   const { pendingSends } = useConversationController();
   createEffect(
     () => {
@@ -41,7 +41,7 @@ export function PendingSendBridge(): null {
                 (command) => channelsPort().agent.channelCommand(command, send.target.serverId),
                 send,
               )
-            : sendMessageToAgent(
+            : deliverHeldMessage(
                 send.target.agentId,
                 send.text,
                 pendingSendAttachmentIds(send),

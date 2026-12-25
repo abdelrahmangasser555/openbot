@@ -2085,6 +2085,11 @@ try {
   const scheduleKind = ({ trigger }: EventRoutine) =>
     trigger.kind === "schedule" ? trigger.schedule.kind : trigger.kind;
   const savedMorning = (page: Page) => page.evaluate(() => localStorage.getItem("openbot:first-morning"));
+  async function checkDeclinedMorning(page: Page) {
+    const saved = JSON.parse((await savedMorning(page)) ?? "{}");
+    assert.equal(saved.stage, "declined");
+    assert.ok(!("routineId" in saved) && !("task" in saved));
+  }
   async function morningEvents(page: Page, analytics: CapturedAnalytics, count: number) {
     const sent = () => analytics.events("first_morning_action");
     while (sent().length < count) await page.waitForRequest((request) => request.url().startsWith(CAPTURE_URL));
@@ -2139,7 +2144,7 @@ try {
       await select(page, t("onboarding.chat.morning.undo"));
       await notifyQuestion(page).waitFor();
       assert.deepEqual(await morningRoutines(page, main.id), []);
-      assert.equal(await savedMorning(page), null);
+      await checkDeclinedMorning(page);
       assert.deepEqual(await morningEvents(page, analytics, 5), [
         "eligible",
         "offered",
@@ -2219,7 +2224,7 @@ try {
         { agentId: main.id, routineId: routine.id, serverId: LOCAL_SERVER_ID },
       );
       await notifyQuestion(page).waitFor();
-      assert.equal(await savedMorning(page), null);
+      await checkDeclinedMorning(page);
     },
   );
 
@@ -2228,7 +2233,7 @@ try {
     await select(page, t("onboarding.chat.phone.no"));
     await notifyQuestion(page).waitFor();
     assert.deepEqual(await morningRoutines(page, main.id), []);
-    assert.equal(await savedMorning(page), null);
+    await checkDeclinedMorning(page);
   });
 
   await run("Plan everyday tasks and try the weekly task once", "new-workspace", async (page) => {

@@ -191,7 +191,7 @@ export class RoutineFailureStreaks {
       key,
       [
         {
-          aggregateType: "routine-failure-streak",
+          aggregateType: "routine-run",
           aggregateId: routineId,
           eventType: "routine.failure-streak",
           payload: { ...streak },

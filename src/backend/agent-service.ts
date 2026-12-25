@@ -1062,7 +1062,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #queuedModelDeadlines = new Map<string, { choice: string; expired: boolean }>();
   readonly #savedCustomAgents: CustomAgentSource;
   readonly #settlingStaleTaskTurns = new Set<string>();
-  readonly signInWaits = new ProviderSignInWaits((agentId) => this.#store.get(agentId) !== undefined);
+  readonly signInWaits = new ProviderSignInWaits(
+    (agentId) => this.#store.get(agentId) !== undefined,
+    (agentId, provider) => {
+      const agent = this.#store.get(agentId);
+      return agent !== undefined && providerForAgent(agent) === provider && this.#drain.ownSignInRefused(agent);
+    },
+  );
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
   readonly #accountsThatAnswered = new Set<string>();
   readonly #planContinuation = new PlanContinuation({ limit: 30 });

@@ -12,7 +12,7 @@ import type { SidebarChatItem } from "./sidebar-types";
 export function SidebarWaitingGroup() {
   const { props, waitingChats } = useSidebarScope();
   const { t } = useText();
-  const openRequests = () => (props.openRequests?.items.length ? props.openRequests : undefined);
+  const openRequests = () => (!props.compact && props.openRequests?.items.length ? props.openRequests : undefined);
   return (
     <SidebarChatGroup
       shown={openRequests() !== undefined}

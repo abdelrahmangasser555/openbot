@@ -1171,11 +1171,7 @@ export class TurnLifecycle {
     const running = this.#runningTurns.get(turnId);
     if (!running || this.#hooks.signInMissing(agentId) || !this.#mayRunSilentTurnAgain(agentId, turnId, running))
       return;
-    this.#signInRetries.add(turnId);
-    for (const oldest of this.#signInRetries) {
-      if (this.#signInRetries.size <= GAVE_UP_RETRY_LIMIT) break;
-      this.#signInRetries.delete(oldest);
-    }
+    keepNewest(this.#signInRetries, turnId);
   }
 
   #noteGaveUpRetries(turnId: string, attempts: number): void {

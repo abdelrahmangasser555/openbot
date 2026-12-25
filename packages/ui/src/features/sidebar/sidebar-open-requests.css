@@ -1,5 +1,4 @@
 .sidebar-open-requests-trigger.ui-button {
-  height: 24px;
   max-width: 100%;
   gap: var(--openbot-space-2);
   margin-inline-start: 2px;
@@ -16,8 +15,6 @@
 }
 
 .sidebar-open-requests-trigger-icon {
-  width: 12px;
-  height: 12px;
   color: var(--openbot-text-muted);
 }
 
@@ -130,9 +127,6 @@
 }
 
 .sidebar-open-request-chevron {
-  width: 14px;
-  height: 14px;
-  flex: none;
   color: var(--openbot-text-muted);
 }
 

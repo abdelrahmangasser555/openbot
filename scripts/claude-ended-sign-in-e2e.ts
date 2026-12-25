@@ -375,6 +375,9 @@ async function openService(name: string, startKey: string | null, startVariables
   agents.on("event", (event) => {
     if (event.type === "error" && event.retry) retryOffers.push(event.retry);
   });
+  const signInWaits: string[] = [];
+  agents.signInWaits.on("signInWait", () => signInWaits.push("wait"));
+  agents.signInWaits.on("signInSettled", () => signInWaits.push("settled"));
   const claude = () => agents.getStatus().providers?.find((row) => row.id === "claude");
   const account = (id: string) => claude()?.accounts?.find((row) => row.id === id);
   const lastFailure = async (agentId: string) =>
@@ -434,6 +437,7 @@ async function openService(name: string, startKey: string | null, startVariables
     send,
     statusOf,
     retryOffers,
+    signInWaits,
     lastNotice,
     create,
     addPlanAccount: async () => {
@@ -756,8 +760,15 @@ async function refusedPlan() {
     );
 
     writeFileSync(refusalFile, TOKEN_REFUSED);
+    const waitsBefore = service.signInWaits.length;
     const beforeLogin = await service.send(agent, "REFUSED-LOGIN");
     assert.ok(showsRefusal(service, EXPIRED));
+    await restart(service);
+    pass(
+      "A refused sign-in keeps its wait open, also after a restart of Claude Code",
+      service.signInWaits.slice(waitsBefore).join() === "wait",
+      service.signInWaits.slice(waitsBefore),
+    );
     await rm(refusalFile);
     await runCauseEffect(service.agents.connectProvider("claude", async () => {}));
     await waitFor("the new sign-in to end the mark", () => ownRow(service).state === "connected");
@@ -765,6 +776,11 @@ async function refusedPlan() {
       "Sign in again ends the mark, also for the same account",
       readFileSync(join(claudeHome, ".credentials.json"), "utf8").includes("rt-login"),
       ownRow(service),
+    );
+    pass(
+      "The new sign-in settles the wait one time",
+      service.signInWaits.slice(waitsBefore).join() === "wait,settled",
+      service.signInWaits.slice(waitsBefore),
     );
     await waitFor(
       "the message to continue after the sign-in",

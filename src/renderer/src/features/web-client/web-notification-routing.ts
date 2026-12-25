@@ -15,6 +15,7 @@ import {
   notificationForAgentEvent,
   notificationForRequestReminder,
   notificationRequestKey,
+  notificationsShareChat,
   settledRequestKeys,
   teammateTurnCompleted,
 } from "@openbot/team-client/agent-notifications";
@@ -250,12 +251,14 @@ export function createWebNotificationRouting(options: {
     );
     if (!oldest || !content) return;
     const channelId = content.channelId && (oldest.channel?.sideThreadId ?? content.channelId);
-    const oneChat = new Set(allowed.map((request) => request.content.threadId)).size === 1;
+    const oneChat = notificationsShareChat(allowed.map((request) => request.content));
+    const ownThreadId = agents.find((agent) => agent.id === content.agentId)?.threadId ?? null;
+    const agentChat = ownThreadId === null || ownThreadId === content.threadId ? { agentId: content.agentId } : null;
     showWebRequestReminder({
       hostId,
       keys: allowed.map(({ key }) => key),
       content,
-      chat: !oneChat ? null : channelId ? { channelId } : { agentId: content.agentId },
+      chat: !oneChat ? null : channelId ? { channelId } : agentChat,
       onOpen: () => (channelId ? options.onOpenChannel(hostId, channelId) : options.onOpen(hostId, content.agentId)),
     });
   }

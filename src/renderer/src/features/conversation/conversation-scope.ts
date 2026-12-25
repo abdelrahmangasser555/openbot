@@ -578,37 +578,31 @@ export function createConversationViewScope(props: ConversationProps) {
     return retried && target && retried.key === composerDraftKey(target) ? retried : null;
   });
   const [retryingTurn, setRetryingTurn] = createSignal(false);
-  async function retryCurrentTurn(model?: AgentModelChoice): Promise<void> {
-    const target = currentTarget();
+  async function retryTurn(turnId: string, model?: AgentModelChoice): Promise<boolean> {
     const agentId = props.agent?.id;
-    const retry = currentChatErrorRetry();
     const call = retryTurnCall();
-    if (!target || !agentId || !retry || !call || retryingTurn()) return;
+    if (!agentId || !call || retryingTurn()) return false;
     setRetryingTurn(true);
     try {
-      await call({ agentId, turnId: retry.offer.turnId, ...(model ? { model } : {}) });
-      clearChatErrors(target);
-      setRetriedTurn({ key: composerDraftKey(target), model: model ?? null });
+      await call({ agentId, turnId, ...(model ? { model } : {}) });
+      return true;
     } catch (error) {
       const { t, errorMessage } = currentText();
       toast.error(errorMessage(error, t("chat.retry.failed")));
+      return false;
     } finally {
       setRetryingTurn(false);
     }
   }
+  async function retryCurrentTurn(model?: AgentModelChoice): Promise<void> {
+    const target = currentTarget();
+    const retry = currentChatErrorRetry();
+    if (!target || !retry || !(await retryTurn(retry.offer.turnId, model))) return;
+    clearChatErrors(target);
+    setRetriedTurn({ key: composerDraftKey(target), model: model ?? null });
+  }
   async function retrySilentTurn(turnId: string): Promise<void> {
-    const agentId = props.agent?.id;
-    const call = retryTurnCall();
-    if (!agentId || !call || retryingTurn()) return;
-    setRetryingTurn(true);
-    try {
-      await call({ agentId, turnId });
-    } catch (error) {
-      const { t, errorMessage } = currentText();
-      toast.error(errorMessage(error, t("chat.retry.failed")));
-    } finally {
-      setRetryingTurn(false);
-    }
+    await retryTurn(turnId);
   }
   const dismissRetriedTurn = () => setRetriedTurn(null);
   let retriedTurnRunning = false;

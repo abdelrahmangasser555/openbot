@@ -9,7 +9,7 @@ type PaymentDueCalls = Pick<BillingDesktopApi, "getPaymentDue" | "openPortal">;
 type AnalyticsProduct = DesktopAnalyticsProperties<"payment_due_banner">["product"];
 
 const RELOAD_MS = 6 * 60 * 60_000;
-const SHOWN_FOCUS_RELOAD_MS = 30_000;
+const QUICK_FOCUS_RELOAD_MS = 30_000;
 
 export interface PaymentDue {
   products: Accessor<readonly BillingPaymentDueProduct[]>;
@@ -24,6 +24,7 @@ export function createPaymentDue(billing: () => PaymentDueCalls): PaymentDue {
   let followedAccountId = "";
   let shownProduct: AnalyticsProduct | null = null;
   let loadedAt = 0;
+  let loadFailed = false;
 
   async function load(): Promise<void> {
     const accountId = followedAccountId;
@@ -31,11 +32,14 @@ export function createPaymentDue(billing: () => PaymentDueCalls): PaymentDue {
     try {
       const due = await billing().getPaymentDue();
       if (accountId !== followedAccountId) return;
+      loadFailed = false;
       setProducts(due.products);
       const product = analyticsProduct(due.products);
       if (product && product !== shownProduct) track("shown", product);
       shownProduct = product;
-    } catch {}
+    } catch {
+      if (accountId === followedAccountId) loadFailed = true;
+    }
   }
 
   function loadWhenOlderThan(ageMs: number): void {
@@ -48,9 +52,10 @@ export function createPaymentDue(billing: () => PaymentDueCalls): PaymentDue {
       setProducts([]);
       shownProduct = null;
       loadedAt = 0;
+      loadFailed = false;
     }
     if (!accountId) return undefined;
-    const focus = () => loadWhenOlderThan(shownProduct ? SHOWN_FOCUS_RELOAD_MS : RELOAD_MS);
+    const focus = () => loadWhenOlderThan(shownProduct || loadFailed ? QUICK_FOCUS_RELOAD_MS : RELOAD_MS);
     const timer = window.setInterval(() => void load(), RELOAD_MS);
     window.addEventListener("focus", focus);
     loadWhenOlderThan(RELOAD_MS);

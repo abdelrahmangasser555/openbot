@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { createFormat, translateFor } from "@openbot/i18n";
+import { notificationsShareChat } from "@openbot/team-client/agent-notifications";
 import {
   defaultNotificationDefaults,
   notificationException,
@@ -1153,6 +1154,43 @@ try {
     stop();
     assert.deepEqual({ withDesktop, withoutDesktop }, { withDesktop: 0, withoutDesktop: 1 });
     return { withDesktop, withoutDesktop };
+  });
+
+  await step("A read of the main chat closes only the reminder of the main chat", async () => {
+    const readMainChat = async (id: string, threadId: string) => {
+      const fixture = reminderFixture();
+      const stop = fixture.start();
+      const from = shown.length;
+      fixture.ask(id, threadId);
+      await fixture.awake(FIRST_REMINDER_MS);
+      const reminder = shown.slice(from).find(({ body }) => body === stillWaiting);
+      assert.ok(reminder, "No reminder came.");
+      focused = true;
+      forwarders.closeChatNotifications(LOCAL_SERVER_ID, { agentId });
+      focused = false;
+      const { closed } = reminder;
+      await fixture.answer(id);
+      stop();
+      return closed;
+    };
+    agentStore.restoreThreadIdentity(agentId, ids.threadId, null);
+    const closed = {
+      mainChat: await readMainChat("reminder-main", ids.threadId),
+      routineThread: await readMainChat("reminder-routine", "routine-thread"),
+    };
+    agentStore.restoreThreadIdentity(agentId, null, null);
+    assert.deepEqual(closed, { mainChat: true, routineThread: false });
+    return closed;
+  });
+
+  await step("Requests with no thread from two agents do not share one chat", async () => {
+    const request = (id: string) => ({ agentId: id, threadId: null, title: id, body: "Sign in" });
+    const shared = {
+      oneAgent: notificationsShareChat([request("agent-a"), request("agent-a")]),
+      twoAgents: notificationsShareChat([request("agent-a"), request("agent-b")]),
+    };
+    assert.deepEqual(shared, { oneAgent: true, twoAgents: false });
+    return shared;
   });
 
   await step("A cancelled request gets no reminder", async () => {

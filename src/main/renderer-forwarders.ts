@@ -51,6 +51,7 @@ import {
   notificationForRequestReminder,
   notificationForUsageLimit,
   notificationRequestKey,
+  notificationsShareChat,
   settledRequestKeys,
   teammateTurnCompleted,
 } from "@openbot/team-client/agent-notifications";
@@ -709,12 +710,12 @@ export function createRendererForwarders({
           ...(openedChannelId ? { channelId: openedChannelId } : {}),
         });
       });
-      if (new Set(allowed.map((request) => request.content.threadId)).size === 1)
-        trackChatNotification(
-          serverId,
-          openedChannelId ? { channelId: openedChannelId } : { agentId: content.agentId },
-          notification,
-        );
+      const ownThreadId = agents.find((agent) => agent.id === content.agentId)?.threadId ?? null;
+      if (notificationsShareChat(allowed.map((request) => request.content))) {
+        if (openedChannelId) trackChatNotification(serverId, { channelId: openedChannelId }, notification);
+        else if (ownThreadId === null || ownThreadId === content.threadId)
+          trackChatNotification(serverId, { agentId: content.agentId }, notification);
+      }
       showRetainedNotification(notification);
       getHostAnalytics()?.handleRequestReminder("sent", "computer", reminder);
     } finally {

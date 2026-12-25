@@ -34,7 +34,6 @@ type TestHooks = Partial<
     | "waitsForBackup"
     | "routineRunsOn"
     | "signInFailed"
-    | "pauseNoticeShown"
   >
 >;
 
@@ -92,14 +91,7 @@ interface ProfileOptions {
   newAgent?: boolean;
   hooks?: Pick<
     TestHooks,
-    | "emit"
-    | "redactMcp"
-    | "checkScriptSkips"
-    | "queueHold"
-    | "waitsForBackup"
-    | "routineRunsOn"
-    | "signInFailed"
-    | "pauseNoticeShown"
+    "emit" | "redactMcp" | "checkScriptSkips" | "queueHold" | "waitsForBackup" | "routineRunsOn" | "signInFailed"
   >;
 }
 

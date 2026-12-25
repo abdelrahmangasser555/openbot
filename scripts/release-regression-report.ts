@@ -157,6 +157,8 @@ LIMIT ${MAX_RELEASES}`;
 
 const completed = "properties['status'] = 'completed'";
 
+const turnsWithoutRoutines = "name = 'system_turn_completed' AND properties['origin'] != 'routine'";
+
 const turnSql = (releases: Releases) => `SELECT
   properties['app_version'] AS version,
   properties['platform'] AS platform,
@@ -166,7 +168,7 @@ const turnSql = (releases: Releases) => `SELECT
   countIf(${completed} AND isNotNull(${number("first_output_ms")})) AS first_output_n,
   quantileExactIf(0.5)(${number("first_output_ms")}, ${completed}) AS first_output_p50
 FROM events
-WHERE name = 'system_turn_completed' AND ${environment} AND ${inReleases(releases)}
+WHERE ${turnsWithoutRoutines} AND ${environment} AND ${inReleases(releases)}
 GROUP BY version, platform`;
 
 const earlierComputersSql = `SELECT DISTINCT profile_id FROM events
@@ -196,7 +198,7 @@ const failureSql = (releases: Releases) => `SELECT
   countIf(properties['status'] = 'failed'
     AND properties['cause_code'] NOT IN (${versionList(OUTSIDE_CAUSES)})) / n AS own_failed_share
 FROM events
-WHERE name = 'system_turn_completed' AND ${environment} AND ${inReleases(releases)}
+WHERE ${turnsWithoutRoutines} AND ${environment} AND ${inReleases(releases)}
 GROUP BY version, provider`;
 
 const errorCountsSql = (perComputer: string) => `SELECT
@@ -227,7 +229,7 @@ const causeSql = (releases: Releases) =>
   count() AS events,
   uniqExact(toDate(created_at)) AS days
 FROM events
-WHERE name = 'system_turn_completed' AND ${environment} AND ${inReleases(releases)}
+WHERE ${turnsWithoutRoutines} AND ${environment} AND ${inReleases(releases)}
   AND properties['status'] = 'failed' AND properties['cause_code'] != ''
 GROUP BY version, code, profile_id`);
 

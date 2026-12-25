@@ -22,6 +22,7 @@ export function SidebarOpenRequests(props: { model: SidebarOpenRequestsModel; ti
       <Popover.Trigger
         as={Button}
         variant="ghost"
+        size="xs"
         class="sidebar-open-requests-trigger"
         aria-label={t("sidebar.openRequests.label", { count: props.model.items.length })}
       >
@@ -99,6 +100,7 @@ function OpenRequestRow(props: {
       <div class="sidebar-open-request-head">
         <Button
           variant="ghost"
+          size="sm"
           class="sidebar-open-request-row"
           aria-expanded={props.request.answerable ? (props.expanded ? "true" : "false") : undefined}
           onClick={() => (props.request.answerable ? props.onToggle() : props.onOpen())}

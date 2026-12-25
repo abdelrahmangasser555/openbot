@@ -10,7 +10,7 @@ import { Effect, Schema } from "effect";
 import type { AccountAnalyticsEvent } from "../src/server/account-analytics";
 import { createHostedBilling } from "../src/server/hosted-billing";
 import { mailAddressHasher } from "../src/server/mail-guard";
-import { deliverPaymentReminders } from "../src/server/payment-reminders";
+import { DUE_REMINDERS_SQL, deliverPaymentReminders, PAYMENT_DUE_SQL } from "../src/server/payment-reminders";
 import { SIGNAL_ENTRY_CRON } from "../src/server/signal-entry-failover";
 import { createWorkerHandler } from "../src/server/worker-handler";
 import { sqliteD1 } from "./sqlite-d1";
@@ -631,13 +631,8 @@ async function workerSchedule() {
 function queryPlans() {
   const { database } = start("sub_server");
   const queries: Record<string, { sql: string; values: (string | number)[] }> = {
-    due: {
-      sql: "SELECT subscription_id FROM billing_payment_reminders WHERE next_attempt_at <= ? ORDER BY next_attempt_at LIMIT 10",
-      values: [1],
-    },
-    reminders: { sql: "SELECT open FROM billing_payment_reminders WHERE user_id = ? AND open = 1", values: ["owner"] },
-    plans: { sql: "SELECT status FROM billing_subscriptions WHERE user_id = ?", values: ["owner"] },
-    licenses: { sql: "SELECT status FROM licenses WHERE user_id = ?", values: ["owner"] },
+    due: { sql: DUE_REMINDERS_SQL, values: [1] },
+    paymentDue: { sql: PAYMENT_DUE_SQL, values: ["owner"] },
     offers: { sql: "SELECT plan_name FROM custom_server_offers WHERE stripe_subscription_id = ?", values: ["sub"] },
   };
   const plans = Object.entries(queries).map(([name, { sql, values }]) => ({
@@ -649,7 +644,9 @@ function queryPlans() {
   }));
   check(
     "each new query uses an index",
-    plans.every(({ plan }) => plan.every((step) => step.startsWith("SEARCH"))),
+    plans.every(
+      ({ plan }) => plan.some((step) => step.startsWith("SEARCH")) && plan.every((step) => !step.startsWith("SCAN")),
+    ),
     plans,
   );
 }

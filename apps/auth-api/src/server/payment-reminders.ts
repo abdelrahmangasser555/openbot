@@ -99,12 +99,16 @@ const OPEN_REMINDER_SQL = `INSERT INTO billing_payment_reminders(
 const CLOSE_REMINDER_SQL = `UPDATE billing_payment_reminders SET open = 0, next_attempt_at = NULL, read_at = ?2
   WHERE subscription_id = ?1 AND read_at <= ?2`;
 
-const PAYMENT_DUE_SQL = `SELECT 'server' AS product FROM billing_subscriptions
+export const PAYMENT_DUE_SQL = `SELECT 'server' AS product FROM billing_subscriptions
     WHERE user_id = ?1 AND status IN ('past_due', 'unpaid') AND cancel_at_period_end = 0
   UNION SELECT 'license' FROM licenses
     WHERE user_id = ?1 AND status IN ('past_due', 'unpaid') AND cancel_at_period_end = 0
   UNION SELECT 'server' FROM billing_payment_reminders
     WHERE user_id = ?1 AND product = 'custom_server' AND open = 1`;
+
+export const DUE_REMINDERS_SQL = `SELECT r.subscription_id, r.invoice_id, r.product, r.stage, r.failed_at, r.next_attempt_at, r.attempts,
+    (SELECT u.email FROM users u WHERE u.id = r.user_id AND u.deleted_at IS NULL) AS email
+  FROM billing_payment_reminders r WHERE r.next_attempt_at <= ? ORDER BY r.next_attempt_at LIMIT 10`;
 
 export function trackPaymentReminder(database: D1Database, now: number, reminder: PaymentReminder) {
   if (!reminder.invoiceId || !reminder.userId)
@@ -142,15 +146,7 @@ export const deliverPaymentReminders = Effect.fn("PaymentReminders.tick")(functi
     catch: () => new PaymentReminderError({}),
   });
   if (!send) return;
-  const due = yield* query(() =>
-    bindings.DB.prepare(
-      `SELECT r.subscription_id, r.invoice_id, r.product, r.stage, r.failed_at, r.next_attempt_at, r.attempts,
-         (SELECT u.email FROM users u WHERE u.id = r.user_id AND u.deleted_at IS NULL) AS email
-       FROM billing_payment_reminders r WHERE r.next_attempt_at <= ? ORDER BY r.next_attempt_at LIMIT 10`,
-    )
-      .bind(now)
-      .all<DueReminder>(),
-  );
+  const due = yield* query(() => bindings.DB.prepare(DUE_REMINDERS_SQL).bind(now).all<DueReminder>());
   if (due.results.length === 0) return;
   const stripe = new StripeClient(secretKey, (input, init) => fetch(input, init));
   yield* Effect.forEach(

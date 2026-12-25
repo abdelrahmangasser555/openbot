@@ -742,7 +742,7 @@ try {
       key,
       [
         {
-          aggregateType: "routine-failure-streak",
+          aggregateType: "routine-run",
           aggregateId: savedBefore,
           eventType: "routine.failure-streak",
           payload: earlier,
@@ -757,6 +757,20 @@ try {
     assert.equal(routine(savedBefore).active, true, "A record with no account did not follow the own sign-in.");
     assert.deepEqual(current().errors, []);
     return { hold };
+  });
+
+  await step("The deletion of an agent deletes the failure records of its routines", async () => {
+    setSystemTime(at("08:01"));
+    await freshFixture("deleted-agent");
+    const id = createEvery("Report of a deleted agent", 5);
+    for (let run = 0; run < 3; run++) await settleScheduled(id, "failed", "authentication", 5);
+    const key = `routine:failure-streak:${id}`;
+    const { agentId, database, store } = current();
+    const before = database.commandResult(key);
+    assert.ok(isDynamicRecord(before), "The failures left no record.");
+    await runCauseEffect(store.deleteAgent(agentId));
+    assert.equal(database.commandResult(key) ?? null, null, "The deleted agent left a failure record.");
+    return { recordDeleted: true };
   });
 
   await step("A restart keeps the slow rate, and a success ends it", async () => {

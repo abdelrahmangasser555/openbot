@@ -955,6 +955,7 @@ export class UsageLimitGate {
         timer: held?.timer ?? null,
       };
       this.#limits.set(key, shared);
+      this.#lastAttempts.set(key, Date.now());
       this.#arm(key, shared);
       return shared;
     });

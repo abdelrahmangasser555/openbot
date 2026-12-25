@@ -7,6 +7,7 @@ import {
   CUSTOM_PROVIDER_HARNESSES,
   defaultProviderModel,
   firstChatModel,
+  isAgentProvider,
   PICKER_PROVIDERS,
 } from "@openbot/contracts/ipc";
 import { saysProviderMissing } from "./provider-missing";
@@ -35,7 +36,8 @@ export function newAgentReadiness(host: NewAgentHost): NewAgentReadiness {
   if (!providers?.length) return { state: "ready", other: null };
   const turnedOff = turnedOffProviders(providers);
   const models = host.models?.filter((model) => model.listing !== "kept");
-  const hasModel = (provider: AgentProviderRef) => !models || models.some((model) => model.provider === provider);
+  const hasModel = (provider: AgentProviderRef) =>
+    !isAgentProvider(provider) || !models || models.some((model) => model.provider === provider);
   const savedEndpoints = (models ?? []).filter((model) => mayBeSavedEndpoint(model, host.isSavedEndpoint));
   const other = otherChoice(
     providers.filter((row) => !turnedOff.has(row.id)),

@@ -295,7 +295,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
     return server?.kind !== "remote" || server.state === "online";
   };
   const openRequests = createOpenRequests({
-    serverId: activeServerId,
+    serverId: () => (activeServerReachable() ? activeServerId() : undefined),
     waits,
     agents: agentList,
     channels: visibleChannels,
