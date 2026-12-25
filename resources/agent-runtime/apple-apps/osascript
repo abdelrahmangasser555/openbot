@@ -2,11 +2,30 @@
 
 osascript=/usr/bin/osascript
 read_seconds=${OPENBOT_APPLE_READ_SECONDS:-600}
-event_store_seconds=$((read_seconds / 4))
-if [ "$event_store_seconds" -gt 30 ]; then
-  event_store_seconds=30
-fi
 limit_seconds=$read_seconds
+
+event_store_seconds=30
+if [ "$read_seconds" -lt "$event_store_seconds" ]; then
+  event_store_seconds=$read_seconds
+fi
+
+seconds_of_day() {
+  echo $(((1$1 - 100) * 3600 + (1$2 - 100) * 60 + 1$3 - 100))
+}
+
+seconds_since_call_start() {
+  start=$(printf '%s\n' "$script" | sed -n 's/.*rangeStart = new Date("[0-9-]*T\([0-9][0-9]\):\([0-9][0-9]\):\([0-9][0-9]\).*/\1 \2 \3/p')
+  if [ -z "$start" ]; then
+    echo 0
+    return
+  fi
+  now=$(date -u '+%H %M %S')
+  elapsed=$((($(seconds_of_day $now) - $(seconds_of_day $start) + 86400) % 86400))
+  if [ "$elapsed" -gt $((event_store_seconds + 5)) ]; then
+    elapsed=0
+  fi
+  echo "$elapsed"
+}
 
 if [ "$*" != "-l JavaScript -" ]; then
   exec "$osascript" "$@"
@@ -21,11 +40,14 @@ case $script in
     stuck_message="Calendar did not answer in $limit_seconds seconds."
     ;;
   *"Application('Calendar')"*)
-    limit_seconds=$((read_seconds - event_store_seconds))
-    stuck_message="Calendar did not answer in $limit_seconds seconds, so OpenBot stopped this read. Do not repeat the same read. Tell the user: unlock the Mac, open System Settings › Privacy & Security › Calendars, and check that OpenBot has full access. Without it, reading events is very slow."
+    limit_seconds=$((read_seconds - $(seconds_since_call_start)))
+    if [ "$limit_seconds" -lt 1 ]; then
+      limit_seconds=1
+    fi
+    stuck_message="Calendar did not answer in $read_seconds seconds, so OpenBot stopped this read. Do not repeat the same read. Tell the user: unlock the Mac, open System Settings › Privacy & Security › Calendars, and check that OpenBot has full access. Without it, reading events is very slow."
     ;;
   *"Application('Reminders')"*)
-    stuck_message="Reminders did not answer in $limit_seconds seconds, so OpenBot stopped this read. Do not repeat the same read. Tell the user: a list with many reminders, also completed ones, can take too long to read, and the Mac must be unlocked."
+    stuck_message="Reminders did not answer in $read_seconds seconds, so OpenBot stopped this read. Do not repeat the same read. Tell the user: a list with many reminders, also completed ones, can take too long to read, and the Mac must be unlocked."
     ;;
   *) stuck_message= ;;
 esac

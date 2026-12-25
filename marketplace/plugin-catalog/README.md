@@ -146,8 +146,10 @@ a plain message. It never stops a write.
   seconds before that, so the message comes first. Codex and the calls that
   OpenBot makes itself stop at 300 seconds. For an ACP agent, the limit is its
   `mcpToolCallLimitMs`.
-- The EventKit read has at most 30 seconds of this time, enough for its
-  25-second Calendars prompt. After that, the server uses Calendar.app.
+- One `list-events` call can run two scripts: the EventKit read, then
+  Calendar.app. The EventKit read has at most 30 seconds, enough for its
+  25-second Calendars prompt. Calendar.app has all the time that is left. The
+  wrapper takes the start of the call from `rangeStart` in the script.
 
 The wrapper finds a read by the text of its script, so check that text when you
 move the pin: a Calendar or Reminders write in a JavaScript script must not
