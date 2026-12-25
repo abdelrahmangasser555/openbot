@@ -239,13 +239,13 @@ function flushOutbox(force = false, triedBefore: ReadonlySet<string> = new Set()
           continue;
         }
         const attempts = post.attempts + 1;
-        const reached = answer === null || answer.ok || answer.reached;
+        const reached = answer === null || answer.reached;
         void track("x_reply_action", { action: "retry", attempts, reached });
         kept.push({
           ...post,
           attempts,
           nextAt: Date.now() + retryWait(attempts),
-          error: answer && !answer.ok ? answer.error : null,
+          error: answer?.error ?? null,
           reachedAt: post.reachedAt ?? (reached ? Date.now() : null),
         });
       }

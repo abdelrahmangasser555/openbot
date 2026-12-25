@@ -269,16 +269,17 @@ function agentControls(tabId: number): void {
 async function waitWhileHeld(command: ClientBrowserCommand, deadline: number): Promise<string | null> {
   if (command.kind === "open") return null;
   const id = Number(command.tabId);
-  if (!userControl.has(id)) return null;
+  const waiters = userControl.get(id);
+  if (!waiters) return null;
   const entry = attached.get(id);
   if (entry) {
     clearTimeout(entry.idle);
     entry.idle = undefined;
   }
   void overlay(id, "show").catch(() => undefined);
-  const text = await waitForUser(id, deadline);
+  const text = await waitForUser(waiters, deadline);
   if (!running.has(id)) release(id);
-  return text ?? USER_CONTROL_ENDED;
+  return text;
 }
 
 export async function runOutsideHolds<T>(
@@ -297,9 +298,7 @@ export async function runOutsideHolds<T>(
   }
 }
 
-async function waitForUser(tabId: number, deadline: number): Promise<string | null> {
-  const waiters = userControl.get(tabId);
-  if (!waiters) return null;
+async function waitForUser(waiters: Set<() => void>, deadline: number): Promise<string> {
   let wake: () => void = () => undefined;
   const ended = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => resolve(false), Math.max(0, deadline - Date.now()));

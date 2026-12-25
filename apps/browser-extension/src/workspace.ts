@@ -1232,12 +1232,30 @@ export function createWorkspace(
     reloadChannel,
     sendToChannel,
     createChannel,
+    saveChannelFile: async (attachment: AttachmentSummary) => {
+      const channelId = state.channel?.channelId;
+      await media.save(attachment).catch(() =>
+        setState((draft) => {
+          if (draft.channel?.channelId === channelId && draft.channel)
+            draft.channel.error = currentText().t("attachment.error.download");
+        }),
+      );
+    },
     clearChannelError: () =>
       setState((draft) => {
         if (!draft.channel) return;
         draft.channel.error = null;
         draft.channel.loadError = null;
       }),
+    saveChatFile: async (attachment: AttachmentSummary) => {
+      const generation = chatGeneration;
+      await media.save(attachment).catch(() =>
+        setState((draft) => {
+          if (generation === chatGeneration && draft.chat)
+            draft.chat.error = currentText().t("attachment.error.download");
+        }),
+      );
+    },
     clearChatError: () =>
       setState((draft) => {
         if (!draft.chat) return;

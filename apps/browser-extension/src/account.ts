@@ -114,12 +114,12 @@ export async function startEmailSignIn(email: string, idempotencyKey: string): P
     idempotencyKey,
   });
   if (!response.ok) throw new SignInIssue(issueFrom(response, body));
-  if (!body || !isString(body.challengeId) || typeof body.resendAt !== "number")
+  if (!body || !isString(body.challengeId) || typeof body.resendAt !== "number" || typeof body.expiresAt !== "number")
     throw new Error(currentText().t("extension.signIn.failed"));
   return {
     challengeId: body.challengeId,
     resendAt: body.resendAt,
-    expiresAt: typeof body.expiresAt === "number" ? body.expiresAt : Date.now() + 600_000,
+    expiresAt: body.expiresAt,
     ...(isString(body.developmentCode) ? { developmentCode: body.developmentCode } : {}),
   };
 }

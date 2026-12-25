@@ -77,7 +77,7 @@ function ChannelView(props: {
   function openAttachment(attachment: AttachmentSummary) {
     const url = props.workspace.media.url(attachment.id);
     if (url) window.open(url, "_blank", "noopener");
-    else void props.workspace.media.save(attachment).catch(() => undefined);
+    else void props.workspace.saveChannelFile(attachment);
   }
 
   createEffect(
@@ -158,7 +158,7 @@ function ChannelView(props: {
                           attachments={files()}
                           mediaSource={props.workspace.media}
                           onPreview={openAttachment}
-                          onAction={(attachment) => void props.workspace.media.save(attachment).catch(() => undefined)}
+                          onAction={(attachment) => void props.workspace.saveChannelFile(attachment)}
                         />
                       </div>
                     )}

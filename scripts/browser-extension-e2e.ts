@@ -213,15 +213,12 @@ interface Report {
     ownMessageUnlabelled: boolean;
     agentOnHost: boolean;
     agentChatOpened: boolean;
-    cleanedUp: boolean;
   };
   sharedTabs?: {
-    sharedOnByDefault: boolean;
     switchOnByDefault: boolean;
     turnedOff: boolean;
     ungroupedBeforeUse: boolean;
     inOpenBotGroup: boolean;
-    presenceAccepted: boolean;
     askShown: boolean;
     buttonClicked: boolean;
     siteStored: boolean;
@@ -329,7 +326,7 @@ const made: { folderId: string | null; channelId: string | null; agentId: string
   channelId: null,
   agentId: null,
 };
-async function removeMade(): Promise<boolean> {
+async function removeMade(): Promise<void> {
   const value = { ...made };
   made.folderId = null;
   made.channelId = null;
@@ -355,7 +352,6 @@ async function removeMade(): Promise<boolean> {
       (sectionId) => window.openbot.agent.mutateSidebarLayout({ type: "delete", sectionId }),
       value.folderId,
     );
-  return true;
 }
 try {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker", { timeout: UI_WAIT_MS }));
@@ -639,8 +635,8 @@ try {
     ownMessageUnlabelled,
     agentOnHost: made.agentId !== null,
     agentChatOpened: true,
-    cleanedUp: await removeMade(),
   };
+  await removeMade();
   assert.ok(channelOnHost, "The channel does not have the chosen agent.");
   assert.ok(ownMessageUnlabelled, "The panel shows the person's own channel message as another member's.");
 
@@ -664,13 +660,11 @@ try {
     const ack = JSON.parse(value);
     return isDynamicRecord(ack) && ack.sharing === true && isNumber(ack.at) && ack.at >= since;
   };
-  const sharedOnByDefault = presenceSharedSince(0)(
-    await waitFor(
-      host.page,
-      "the server accepted the default presence",
-      () => readStored(presenceKey),
-      presenceSharedSince(0),
-    ),
+  await waitFor(
+    host.page,
+    "the server accepted the default presence",
+    () => readStored(presenceKey),
+    presenceSharedSince(0),
   );
   await toHome(page);
   await serverTitle.click();
@@ -686,13 +680,11 @@ try {
   await shareLabel.click();
   assert.ok(await shareSwitch.isChecked(), "Sharing switch did not turn on.");
   await toHome(page);
-  const presenceAccepted = presenceSharedSince(turnedOnAt)(
-    await waitFor(
-      host.page,
-      "the server accepted the presence",
-      () => readStored(presenceKey),
-      presenceSharedSince(turnedOnAt),
-    ),
+  await waitFor(
+    host.page,
+    "the server accepted the presence",
+    () => readStored(presenceKey),
+    presenceSharedSince(turnedOnAt),
   );
   const ungroupedBeforeUse = (await fixtureGroup()) === "null";
   await shot(page, "6b-home-shared");
@@ -731,21 +723,17 @@ try {
   const siteRevoked = JSON.parse(await readStored(sitesKey))?.[site] === undefined;
   await toHome(page);
   report.sharedTabs = {
-    sharedOnByDefault,
     switchOnByDefault,
     turnedOff,
     ungroupedBeforeUse,
     inOpenBotGroup,
-    presenceAccepted,
     askShown: true,
     buttonClicked: true,
     siteStored,
     siteRevoked,
   };
-  assert.ok(sharedOnByDefault, "The server did not get shared tabs before any choice was saved.");
   assert.ok(switchOnByDefault, "The sharing switch is off before any choice was saved.");
   assert.ok(turnedOff, "The sharing switch did not save off.");
-  assert.ok(presenceAccepted, "The server did not accept the presence.");
   assert.ok(ungroupedBeforeUse, "The page joined the OpenBot group before an agent used it.");
   assert.ok(inOpenBotGroup, "The page that the agent used is not in the OpenBot group.");
   assert.ok(siteStored, "Always for this site did not store the site.");
@@ -789,7 +777,7 @@ try {
     const ready = status?.ready === true;
     const blocked = xPage.locator('[data-testid="replyComposerSubmit"][data-openbot-x-reply="blocked"]');
     await blocked.waitFor({ timeout: 60_000 });
-    notReadyWithoutAgent = ready !== true && ((await blocked.getAttribute("title")) ?? "").includes("has no X agent");
+    notReadyWithoutAgent = !ready && ((await blocked.getAttribute("title")) ?? "").includes("has no X agent");
     await shot(xPage, "6-x-without-agent");
     assert.ok(notReadyWithoutAgent, "The reply button did not say that the server has no X agent.");
     const seeded = spawnSync("bun", ["run", "marketplace:seed:local"], {

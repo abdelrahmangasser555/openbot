@@ -103,7 +103,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
   function openAttachment(attachment: AttachmentSummary) {
     const url = props.workspace.media.url(attachment.id);
     if (url) window.open(url, "_blank", "noopener");
-    else void props.workspace.media.save(attachment).catch(() => undefined);
+    else void props.workspace.saveChatFile(attachment);
   }
 
   createEffect(
@@ -262,7 +262,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
                         attachments={files()}
                         mediaSource={props.workspace.media}
                         onPreview={openAttachment}
-                        onAction={(attachment) => void props.workspace.media.save(attachment).catch(() => undefined)}
+                        onAction={(attachment) => void props.workspace.saveChatFile(attachment)}
                       />
                     </div>
                   )}
