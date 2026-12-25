@@ -839,6 +839,12 @@ try {
     },
   );
   await check(
+    "routine update resumes a routine",
+    ["routine", "update", "Ada", "routine-1", "--resume"],
+    0,
+    () => routines.get("routine-1")?.active === true,
+  );
+  await check(
     "routine update accepts --paused",
     ["routine", "update", "Ada", "routine-1", "--paused", "--name", "Plan"],
     0,

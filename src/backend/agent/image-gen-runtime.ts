@@ -10,7 +10,8 @@ import { isNumber, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
 import { newAssistantMessage } from "../conversation-snapshots";
 import { causeHelpers } from "../effect-boundary";
-import { imageSize, imageSizeOfBytes } from "../image-size";
+import { readImageHeaderSize } from "../image-header-size";
+import { imageSizeOfBytes } from "../image-size";
 import type { MailboxStore } from "../mailbox-store";
 import { getString, type ThreadItem } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -260,8 +261,7 @@ export class ImageGenRuntime {
         );
         if (Result.isSuccess(saved)) {
           attachment = saved.success;
-          if (kind === "image")
-            size = yield* Effect.tryPromise(() => imageSize(savedPath)).pipe(Effect.orElseSucceed(() => null));
+          if (kind === "image") size = yield* readImageHeaderSize(savedPath).pipe(Effect.orElseSucceed(() => null));
         } else {
           if (!result) return yield* saved.failure;
           attachment = yield* storeBytes;

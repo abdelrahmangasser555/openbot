@@ -15,7 +15,7 @@ import {
   type WAMessageKey,
 } from "@openbot/whatsapp/baileys";
 import { Effect, Result } from "effect";
-import { imageSize } from "../../image-size";
+import { readImageHeaderSize } from "../../image-header-size";
 import type { AuthoredEntry } from "../messaging-history-store";
 import type { MessagingAnswerFile } from "../messaging-threads";
 import {
@@ -372,7 +372,7 @@ class WhatsAppAdapter implements MessagingAdapter {
     });
     if (size === 0 || size > WHATSAPP_FILE_BYTES_LIMIT) return null;
     const image = IMAGE_TYPES[extname(file.name).toLowerCase()];
-    const dimensions = image ? yield* Effect.promise(() => imageSize(file.path).catch(() => null)) : null;
+    const dimensions = image ? yield* readImageHeaderSize(file.path).pipe(Effect.orElseSucceed(() => null)) : null;
     const content: AnyMessageContent = image
       ? { image: { url: file.path }, mimetype: image, ...dimensions }
       : {
