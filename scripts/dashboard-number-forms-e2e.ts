@@ -16,7 +16,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/dashboard-number-for
 const { values: options } = parseArgs({
   options: { "user-data": { type: "string" }, "agent-id": { type: "string", default: "agent-number-forms" } },
 });
-const agentId = options["agent-id"] ?? "agent-number-forms";
+const agentId = options["agent-id"];
 const scratch = await mkdtemp(join(tmpdir(), "openbot-dashboard-number-forms-"));
 const userData = options["user-data"] ?? join(scratch, "user-data");
 const workspace = join(scratch, "workspace");
@@ -87,7 +87,7 @@ function shellJson(value: unknown): string {
   return `printf '%s' '${JSON.stringify(value)}'`;
 }
 
-function printing(content: Parameters<typeof shellJson>[0]) {
+function printing(content: unknown) {
   return { command: shellJson(content), everySeconds: 3600 };
 }
 
@@ -223,6 +223,7 @@ const orphan = await call("refuse change with no number", {
   change: { text: "1", direction: "up", tone: "good" },
 });
 assert.equal(orphan.success, false);
+assert.equal(orphan.result.error, "Give caption, change, trend and progress only with number.");
 
 const single = await call("refuse numbers with one item", {
   action: "add",

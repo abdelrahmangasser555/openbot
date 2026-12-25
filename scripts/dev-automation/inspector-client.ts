@@ -7,7 +7,6 @@ import WebSocket from "ws";
 const BYTES_PER_MB = 1_024 * 1_024;
 
 export interface MainHeap {
-  rssMb: number;
   heapUsedMb: number;
   heapTotalMb: number;
   externalMb: number;
@@ -110,7 +109,6 @@ export class InspectorClient {
       return isNumber(bytes) ? round(bytes / BYTES_PER_MB) : 0;
     };
     return {
-      rssMb: megabytes("rss"),
       heapUsedMb: megabytes("heapUsed"),
       heapTotalMb: megabytes("heapTotal"),
       externalMb: megabytes("external"),

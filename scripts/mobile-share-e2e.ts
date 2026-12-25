@@ -39,7 +39,6 @@ interface ShareCase {
 interface CaseResult {
   name: string;
   coldStart: boolean;
-  payloadTaken: boolean;
   appGroupCopyRemoved: boolean | null;
   receivedFile: string | null;
   screenshot: string;
@@ -237,7 +236,6 @@ async function main(): Promise<void> {
       results.push({
         name: shareCase.name,
         coldStart: shareCase.coldStart,
-        payloadTaken: true,
         appGroupCopyRemoved: groupCopy ? !existsSync(groupCopy) : null,
         receivedFile,
         screenshot,

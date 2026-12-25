@@ -347,7 +347,7 @@ other places.
 
 1. **Descriptor.** Add the id to `AGENT_PROVIDERS` and a row to `AGENT_PROVIDER_DESCRIPTOR_TABLE` in
    [`packages/contracts/src/agent-providers.ts`](../../packages/contracts/src/agent-providers.ts):
-   `displayName`, `cliName`, `authKind`, `signInMessage`, `localCodeSignIn`, `skillFolders` and the
+   `displayName`, `cliName`, `signInMessage`, `localCodeSignIn`, `skillFolders` and the
    other fields. The table uses `satisfies Record<AgentProviderId, ...>`, so a missing row does not
    compile. Do not add to `AGENT_IDS_RESERVED_AT_RELEASE`: it is frozen.
 2. **Driver.** Add a row to `BUILT_IN_PROVIDER_DRIVERS` in
@@ -362,8 +362,7 @@ other places.
    [`codex-login.ts`](../../src/backend/agent/codex-login.ts) and
    [`provider-terminal-login.ts`](../../src/backend/provider-terminal-login.ts).
 3. **Backend.** `resolve<X>Cli` in `src/backend/cli.ts`, the state paths in
-   `src/backend/process-confinement.ts`, `providerLabel` in `src/backend/agent/thread-items.ts` and
-   `src/backend/agent/provider-diagnostics.ts`.
+   `src/backend/process-confinement.ts`, and `src/backend/agent/provider-diagnostics.ts`.
 4. **Managed runtime** (when OpenBot installs the CLI): `native-runtime.lock.json`,
    `scripts/agent-runtime-lock.ts`, and `src/main/provider-runtime-descriptors.ts`,
    `provider-runtime-releases.ts` and `provider-runtime-manager.ts`.
@@ -786,8 +785,8 @@ To add a connector:
    (`openbot://...`) reaches only the computer that opened the page. Add its kind to
    [`deep-link-router.ts`](../../src/main/deep-link-router.ts), and keep a grant out of the renderer.
 4. Add the id to `CONNECTOR_IDS` and its entry to `CONNECTORS` in
-   [`connectors.ts`](../../packages/ui/src/features/connectors/connectors.ts). `server` is the capability that
-   lets a joined server run it, or `null` when only the user's own computer can, as for a vault app.
+   [`connectors.ts`](../../packages/ui/src/features/connectors/connectors.ts). Its value is the capability
+   that lets a joined server run it.
    [`connector-access.ts`](../../src/renderer/src/features/connectors/connector-access.ts) reads it;
    no surface has its own gate.
 5. Add its name, tagline, Marketplace category and mark to `CONNECTOR_LISTINGS` in
@@ -806,7 +805,7 @@ To add a connector:
 [`connectors-context.tsx`](../../src/renderer/src/features/connectors/connectors-context.tsx) makes
 two registries on the desktop: one for the server on screen (Marketplace and chat cards) and one
 for the server whose settings are open. The browser client makes one in `WebWorkspace.tsx`. A
-registry gives each connector its access: `available` with its controller, `local-only`,
+registry gives each connector its access: `available` with its controller,
 `hidden`, `unsupported` (such as GitHub with no GitHub App), or `loading` before the first read.
 
 On a joined server, the optional capability `connectors-v1`
@@ -1166,8 +1165,8 @@ The extension (`apps/browser-extension`) sends a post from X to the user's X age
 (`X_AGENT_LISTING_ID` in `packages/contracts/src/browser-extension-x.ts`, a Marketplace Agent in
 `marketplace/production-catalog`). On desktop and web, the user adds this agent with the X app of
 the Marketplace (`MarketplaceXAppPage` in `packages/ui/src/features/marketplace`), not from the Agents
-tab. Its setup has two steps, as a chat app has: get the extension (`X_EXTENSION_URL`), then add the
-agent through the usual Marketplace install. `X_EXTENSION_URL` is the Chrome Web Store page of the
+tab. Its setup has two steps, as a chat app has: get the extension (`CHROME_EXTENSION_URL`), then add the
+agent through the usual Marketplace install. `CHROME_EXTENSION_URL` is the Chrome Web Store page of the
 extension (ID `eggdpikcggoicfcfdpdihfkinajchpfj`, also in `BROWSER_EXTENSION_IDS` of
 `apps/auth-api/wrangler.jsonc`). The X app shows on this computer, and on a joined server only for an
 admin that can install agents (`agent-install-v1`), as Discord and the other chat apps do.

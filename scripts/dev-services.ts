@@ -64,18 +64,12 @@ export interface DevelopmentServiceSpec {
 }
 
 export type OwnedProcess = Pick<ChildProcess, "pid" | "exitCode">;
-type KillProcess = (pid: number, signal?: NodeJS.Signals | number) => boolean;
 
 type SignalScope = "group" | "process";
 
 interface StopOwnedProcessesOptions {
-  platform?: NodeJS.Platform;
-  killProcess?: KillProcess;
   timeoutMs?: number;
-  pollIntervalMs?: number;
   scope?: SignalScope;
-  now?: () => number;
-  wait?: (milliseconds: number) => Promise<void>;
 }
 
 export function developmentEnvironmentForTarget(
@@ -104,7 +98,6 @@ const DEFAULT_REMOTE_DEBUGGING_PORTS = {
 } as const;
 
 export function servicesForTarget(target: DevelopmentTarget): DevelopmentService[] {
-  if (target === "all") return ["api", "remote", "app"];
   if (target === "test-client") return ["api", "remote", "app", "test-client"];
   if (target === "api") return ["api"];
   return ["api", "remote", "app"];
@@ -131,7 +124,7 @@ export function createDevelopmentServiceSpec(
       executable: process.execPath,
       args: [join(projectRoot, "scripts/run-development.ts"), "remote"],
       cwd: projectRoot,
-      env: { ...childEnvironment },
+      env: childEnvironment,
     };
   }
 
@@ -195,7 +188,6 @@ function usedDevApps(specs: readonly DevelopmentServiceSpec[]): UsedDevApp[] {
 
 export function developmentProfileToSeed(
   specs: readonly DevelopmentServiceSpec[],
-  profileExists: (path: string) => boolean = existsSync,
 ): { profile: string; env: NodeJS.ProcessEnv } | null {
   const app = specs.find((spec) => spec.name === "app");
   if (!app) return null;
@@ -204,7 +196,7 @@ export function developmentProfileToSeed(
     resolveDevelopmentAppDataRoot(process.platform, app.env),
     developmentUserDataName("app", instanceId),
   );
-  return profileExists(profile) ? null : { profile, env: app.env };
+  return existsSync(profile) ? null : { profile, env: app.env };
 }
 
 async function runPackageScript(
@@ -782,11 +774,10 @@ export async function findAvailablePort(
   preferredPort: number,
   reservedPorts: Set<number>,
   heldPorts: Set<number> = new Set(),
-  isAvailable: (port: number) => Promise<boolean> = isPortAvailable,
 ): Promise<number> {
   for (let port = preferredPort; port <= 65_535; port += 1) {
     if (reservedPorts.has(port) || heldPorts.has(port)) continue;
-    if (await isAvailable(port)) return port;
+    if (await isPortAvailable(port)) return port;
   }
   throw new Error("No available development port was found.");
 }
@@ -841,24 +832,18 @@ function validateServiceSpecs(specs: DevelopmentServiceSpec[]): void {
   }
 }
 
-export function signalOwnedProcess(
-  child: OwnedProcess,
-  signal: NodeJS.Signals,
-  platform: NodeJS.Platform = process.platform,
-  killProcess: KillProcess = process.kill,
-  scope: SignalScope = "group",
-): void {
+function signalOwnedProcess(child: OwnedProcess, signal: NodeJS.Signals, scope: SignalScope): void {
   if (!child.pid) return;
   try {
-    if (platform === "win32") {
+    if (process.platform === "win32") {
       if (child.exitCode !== null) return;
-      if (scope === "group" && stopWindowsProcessTree(child.pid, killProcess)) return;
-      killProcess(child.pid, signal);
+      if (scope === "group" && stopWindowsProcessTree(child.pid)) return;
+      process.kill(child.pid, signal);
     } else {
-      killProcess(scope === "group" ? -child.pid : child.pid, signal);
+      process.kill(scope === "group" ? -child.pid : child.pid, signal);
     }
   } catch (error) {
-    if (!isUnavailableProcess(error, platform)) throw error;
+    if (!isUnavailableProcess(error)) throw error;
   }
 }
 
@@ -867,50 +852,36 @@ export async function stopOwnedProcesses(
   signal: NodeJS.Signals,
   options: StopOwnedProcessesOptions = {},
 ): Promise<void> {
-  const {
-    platform = process.platform,
-    killProcess = process.kill,
-    timeoutMs = 3_000,
-    pollIntervalMs = 50,
-    scope = "group",
-    now = Date.now,
-    wait = (milliseconds) => new Promise<void>((resolveDelay) => setTimeout(resolveDelay, milliseconds)),
-  } = options;
-  for (const child of owned) signalOwnedProcess(child, signal, platform, killProcess, scope);
+  const { timeoutMs = 3_000, scope = "group" } = options;
+  for (const child of owned) signalOwnedProcess(child, signal, scope);
 
-  const deadline = now() + timeoutMs;
-  while (owned.some((child) => ownedProcessIsRunning(child, platform, killProcess, scope))) {
-    const remaining = deadline - now();
+  const deadline = Date.now() + timeoutMs;
+  while (owned.some((child) => ownedProcessIsRunning(child, scope))) {
+    const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    await wait(Math.min(pollIntervalMs, remaining));
+    await new Promise<void>((resolveDelay) => setTimeout(resolveDelay, Math.min(50, remaining)));
   }
 
   for (const child of owned) {
-    if (ownedProcessIsRunning(child, platform, killProcess, scope)) {
-      signalOwnedProcess(child, "SIGKILL", platform, killProcess, scope);
-    }
+    if (ownedProcessIsRunning(child, scope)) signalOwnedProcess(child, "SIGKILL", scope);
   }
 }
 
-function ownedProcessIsRunning(
-  child: OwnedProcess,
-  platform: NodeJS.Platform,
-  killProcess: KillProcess,
-  scope: SignalScope = "group",
-): boolean {
+function ownedProcessIsRunning(child: OwnedProcess, scope: SignalScope): boolean {
   if (!child.pid) return false;
-  if (platform === "win32" && child.exitCode !== null) return false;
+  if (process.platform === "win32" && child.exitCode !== null) return false;
   try {
-    killProcess(scope === "group" && platform !== "win32" ? -child.pid : child.pid, 0);
+    process.kill(scope === "group" && process.platform !== "win32" ? -child.pid : child.pid, 0);
     return true;
   } catch (error) {
-    if (isUnavailableProcess(error, platform)) return false;
-    if (platform === "win32" && error instanceof Error && "code" in error && error.code === "EPERM") return true;
+    if (isUnavailableProcess(error)) return false;
+    if (process.platform === "win32" && error instanceof Error && "code" in error && error.code === "EPERM")
+      return true;
     throw error;
   }
 }
 
-function stopWindowsProcessTree(pid: number, killProcess: KillProcess): boolean {
+function stopWindowsProcessTree(pid: number): boolean {
   const taskkill = (): boolean => {
     try {
       execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], {
@@ -925,7 +896,7 @@ function stopWindowsProcessTree(pid: number, killProcess: KillProcess): boolean 
   };
   const rootRunning = (): boolean => {
     try {
-      killProcess(pid, 0);
+      process.kill(pid, 0);
       return true;
     } catch (error) {
       return error instanceof Error && "code" in error && error.code === "EPERM";
@@ -935,11 +906,11 @@ function stopWindowsProcessTree(pid: number, killProcess: KillProcess): boolean 
   return taskkill() || !rootRunning();
 }
 
-function isUnavailableProcess(error: unknown, platform: NodeJS.Platform): error is NodeJS.ErrnoException {
+function isUnavailableProcess(error: unknown): error is NodeJS.ErrnoException {
   return (
     error instanceof Error &&
     "code" in error &&
-    (error.code === "ESRCH" || (platform === "darwin" && error.code === "EPERM"))
+    (error.code === "ESRCH" || (process.platform === "darwin" && error.code === "EPERM"))
   );
 }
 

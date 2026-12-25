@@ -716,7 +716,6 @@ async function urgentThenEnd() {
   );
 
   const beforeEnd = sentTo(ONE_THREAD).length;
-  const statusesBefore = beforeEnd;
   const warningsBefore = oneThread.warnings.length;
   failNext.set(ONE_THREAD, 1);
   oneThread.approvals.length = 0;
@@ -727,7 +726,7 @@ async function urgentThenEnd() {
   const endStatuses = await until(
     () => {
       const statuses = routeStatuses.get(ONE_THREAD) ?? [];
-      return statuses.length >= statusesBefore + 2 ? statuses.slice(statusesBefore) : undefined;
+      return statuses.length >= beforeEnd + 2 ? statuses.slice(beforeEnd) : undefined;
     },
     "The Worker answer to the retried end event",
     STEP_DEADLINE_MS,
@@ -800,7 +799,6 @@ try {
         surface:
           "LiveActivityPushService -> HTTP -> Worker ApnsRelaySender (route status mapping) -> fake APNs -> widget open",
         changeWindowMs: CHANGE_WINDOW_MS,
-        durableObjectRowsWritten: 0,
         checks,
         measurements,
         apnsRequests: requests.length,

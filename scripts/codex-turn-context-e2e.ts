@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { type AgentMemory, type AgentSummary, DEFAULT_AGENT_DEFAULTS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import {
-  developerInstructions,
+  developerInstructionParts,
   isTurnContextBlock,
   memoryContext,
   type SectionTeammates,
@@ -169,14 +169,14 @@ function instructionParams(memories: AgentMemory[], inTurns: boolean, savedLogin
     sectionTeammates: SECTION,
     homeSkills: [],
   };
-  const instructions = developerInstructions(
+  const instructions = developerInstructionParts(
     agent,
     "/shared",
     memories,
     "/automation",
     DEFAULT_AGENT_DEFAULTS,
     options,
-  );
+  ).instructions;
   return inTurns
     ? {
         developerInstructions: instructions,

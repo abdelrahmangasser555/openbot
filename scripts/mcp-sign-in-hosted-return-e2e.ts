@@ -19,7 +19,7 @@ import { chromium } from "playwright-core";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
-import { testMcpServer } from "../src/backend/mcp-probe";
+import { inspectMcpServer } from "../src/backend/mcp-probe";
 import { McpHostSignIns } from "../src/main/mcp-host-sign-ins";
 import { SignInRelayHost } from "../src/main/sign-in-relay-host";
 
@@ -31,7 +31,6 @@ const TOOLS = ["search_profiles", "read_posts"];
 const POLL_MS = 50;
 const PAGE_TIMEOUT_MS = 60_000;
 const CLIENT_DOCUMENT_URL = "https://openbot.run/oauth/mcp-client.json";
-const browserExecutable = process.env.OPENBOT_E2E_BROWSER;
 
 type ClientSupport = "registration" | "document" | "refused-registration";
 type ServedDocument = "current" | "loopback-only" | "unreachable";
@@ -134,7 +133,7 @@ async function fakeServer(
 ): Promise<FakeServer> {
   let base = "";
   const registrations: string[][] = [];
-  const codes = new Map<string, { clientId: string; redirectUri: string; challenge: string }>();
+  const codes = new Map<string, { redirectUri: string; challenge: string }>();
   const tokens = new Set<string>();
   const refusals: string[] = [];
   const tokenRedirects: string[] = [];
@@ -240,7 +239,6 @@ async function fakeServer(
       const redirectUri = url.searchParams.get("redirect_uri") ?? "";
       const code = `code-${randomUUID()}`;
       codes.set(code, {
-        clientId: url.searchParams.get("client_id") ?? "",
         redirectUri,
         challenge: url.searchParams.get("code_challenge") ?? "",
       });
@@ -286,7 +284,7 @@ function relayHost(oauth: McpOAuth) {
   const signIns = new McpHostSignIns({
     service: {
       signInMcpServer: (input, open, returnUrl) =>
-        testMcpServer(
+        inspectMcpServer(
           input.config,
           20_000,
           undefined,
@@ -418,7 +416,7 @@ async function chatPasteCase(): Promise<CaseResult> {
       accessToken: (url: string) => setup.oauth.accessToken(url),
       signIn: (url: string) => setup.oauth.signIn(url),
     };
-    const press = Effect.runFork(testMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
+    const press = Effect.runFork(inspectMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
     const approved = server.approve(await pageOpened);
     entry.pageRedirect = approved.redirectUri;
     const otherState = await runCauseEffect(
@@ -462,9 +460,7 @@ async function browserCase(origin: string): Promise<CaseResult> {
     detail: {},
     failures: [],
   };
-  const browser = await chromium.launch(
-    browserExecutable ? { executablePath: browserExecutable } : { channel: "chrome" },
-  );
+  const browser = await chromium.launch({ channel: "chrome" });
   try {
     const context = await browser.newContext();
     const tab = await context.newPage();

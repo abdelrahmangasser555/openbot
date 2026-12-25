@@ -125,7 +125,6 @@ export async function checkProviderAccountReload(): Promise<void> {
         claudeUsageReads += 1;
         return { rate_limits_available: true };
       }),
-      undefined,
       5_000,
       () => [],
       undefined,

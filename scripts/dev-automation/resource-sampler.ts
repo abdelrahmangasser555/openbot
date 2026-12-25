@@ -17,8 +17,6 @@ export interface ResourceSamplerOptions {
   rootPid: number;
   appPage: () => Page | null;
   logger: Logger;
-  intervalMs?: number;
-  heapEvery?: number;
 }
 
 export interface ResourceSample {
@@ -48,6 +46,8 @@ async function readFootprints(rows: ProcessTableRow[]): Promise<Map<number, numb
 
 const READ_PROCESS_KINDS = "globalThis.__openbotPerfProbes?.processKinds() ?? null";
 const KIND_REFRESH_TICKS = 10;
+const SAMPLE_INTERVAL_MS = 1_000;
+const HEAP_EVERY_TICKS = 5;
 
 export async function readAppProcessKinds(inspector: InspectorClient | null): Promise<Map<number, string>> {
   const kinds = new Map<number, string>();
@@ -149,13 +149,11 @@ export class ResourceSampler {
   }
 
   start(): void {
-    const intervalMs = this.#options.intervalMs ?? 1_000;
-    const heapEvery = this.#options.heapEvery ?? 5;
     this.#stopped = false;
     const loop = async (): Promise<void> => {
       if (this.#stopped) return;
       const started = Date.now();
-      const sample = await this.#sample(this.#tick % heapEvery === 0);
+      const sample = await this.#sample(this.#tick % HEAP_EVERY_TICKS === 0);
       this.#tick += 1;
       this.#samples.push(sample);
       if (this.#stopped) return;
@@ -163,7 +161,7 @@ export class ResourceSampler {
         () => {
           this.#running = loop();
         },
-        Math.max(intervalMs - (Date.now() - started), 0),
+        Math.max(SAMPLE_INTERVAL_MS - (Date.now() - started), 0),
       );
     };
     this.#running = loop();

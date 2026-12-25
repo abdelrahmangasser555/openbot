@@ -440,18 +440,16 @@ async function session(
   token: string,
   capabilities: readonly TeamCurrentCapability[],
   change: (index: number) => Promise<void>,
-): Promise<{ counted: CountedFetch; bodies: unknown[] }> {
+): Promise<CountedFetch> {
   const cache = new ConditionalReadCache();
-  const { value: bodies, counted } = await countFetches(async () => {
-    const bodies: unknown[] = [];
+  const { counted } = await countFetches(async () => {
     for (let index = 0; index < SESSION_READS; index += 1) {
       if (SESSION_CHANGES.includes(index)) await change(index);
-      bodies.push(await desktopRead(TEAM_API_ROUTES.agents.all, token, capabilities, cache));
-      bodies.push(await desktopRead(TEAM_API_ROUTES.agents.status, token, capabilities, cache));
+      await desktopRead(TEAM_API_ROUTES.agents.all, token, capabilities, cache);
+      await desktopRead(TEAM_API_ROUTES.agents.status, token, capabilities, cache);
     }
-    return bodies;
   });
-  return { counted, bodies };
+  return counted;
 }
 
 async function refreshBurst(paced: boolean): Promise<Record<string, number>> {
@@ -474,9 +472,13 @@ async function refreshBurst(paced: boolean): Promise<Record<string, number>> {
       }).pipe(Effect.mapError((cause) => new RemoteWorkflowError({ cause }))),
     hasServer: () => true,
     emit: () => undefined,
+    onReceivedRuntimeSnapshot: () => undefined,
+    onMemberChatColors: () => undefined,
     hasModelSources: () => true,
     hasUsageLimits: () => true,
     hasAgentWaits: () => true,
+    hasSyncedQueue: () => false,
+    hasSyncedConversation: () => false,
   });
   const agentId = current().agents.listAgents()[0]?.id;
   assert.ok(agentId, "No agent for the burst.");
@@ -650,16 +652,16 @@ try {
     };
     const before = await session(setup.memberToken, WITHOUT_CONDITIONAL, change);
     const after = await session(setup.memberToken, WITH_CONDITIONAL, change);
-    assert.equal(before.counted.requests, after.counted.requests);
-    assert.equal(before.counted.statuses["304"] ?? 0, 0);
-    assert.ok((after.counted.statuses["304"] ?? 0) > 0);
-    const saved = 1 - after.counted.responseBytes / before.counted.responseBytes;
+    assert.equal(before.requests, after.requests);
+    assert.equal(before.statuses["304"] ?? 0, 0);
+    assert.ok((after.statuses["304"] ?? 0) > 0);
+    const saved = 1 - after.responseBytes / before.responseBytes;
     assert.ok(saved >= 0.5, `The conditional reads saved only ${(saved * 100).toFixed(1)}% of the bytes.`);
     const measured = {
-      reads: before.counted.requests,
+      reads: before.requests,
       changes: SESSION_CHANGES.length,
-      before: before.counted,
-      after: after.counted,
+      before,
+      after,
       savedBytesPercent: Number((saved * 100).toFixed(1)),
     };
     report.measurements.conditionalReads = measured;

@@ -31,7 +31,6 @@ interface ListedWait {
   note: string;
   openedAt: string;
   routineId: string | null;
-  wokenAt: string | null;
   hasRequestText: boolean;
 }
 
@@ -110,7 +109,6 @@ function listed(value: DynamicRecord): ListedWait[] {
       note: String(wait.note),
       openedAt: String(wait.openedAt),
       routineId: typeof wait.routineId === "string" ? wait.routineId : null,
-      wokenAt: typeof wait.wokenAt === "string" ? wait.wokenAt : null,
       hasRequestText: "requestText" in wait,
     };
   });

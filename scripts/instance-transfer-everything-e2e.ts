@@ -32,6 +32,7 @@ import {
 import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { GoogleAppsState } from "../src/main/google-apps-allowance";
 import { completeLines } from "./complete-lines";
@@ -303,6 +304,7 @@ function profile(name: string, disk?: { freeBytes: number; dataBytes?: number })
   const transfer = new InstanceTransferService({
     agents,
     userDataPath: userData,
+    uploadDirectory: join(userData, "instance-transfer-uploads"),
     ...(disk
       ? {
           importDisk: (path: string) =>
@@ -459,7 +461,6 @@ function idle(agents: InstanceType<typeof AgentService>, agentId: string) {
 const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 async function checkIncompleteTransfer(file: string, archive: Record<string, Uint8Array>) {
-  const { zipSync } = await import("fflate");
   const entries = Object.entries(archive);
   const manifest = archive[INSTANCE_TRANSFER_MANIFEST];
   assert.ok(manifest);
@@ -551,7 +552,6 @@ async function checkIncompleteTransfer(file: string, archive: Record<string, Uin
 }
 
 async function checkRoutineThreads() {
-  const { unzipSync, zipSync } = await import("fflate");
   const reader = "local";
   const source = profile("routine-source");
   await runCauseEffect(source.agents.initialize());
@@ -1060,26 +1060,23 @@ try {
     },
   } satisfies typeof source.serverPreferences);
 
-  const fflate = await import("fflate");
   const skillBundle = (name: string, body: string) =>
-    fflate.zipSync({
-      "SKILL.md": fflate.strToU8(`---\nname: ${name}\ndescription: ${name} for the newsroom.\n---\n\n${body}\n`),
+    zipSync({
+      "SKILL.md": strToU8(`---\nname: ${name}\ndescription: ${name} for the newsroom.\n---\n\n${body}\n`),
     });
   await runCauseEffect(source.library.createFromBundle(skillBundle("Style guide", "Use short headlines.")));
   await runCauseEffect(source.library.createFromBundle(skillBundle("Fact check", "Check two sources.")));
   await runCauseEffect(target.library.createFromBundle(skillBundle("Fact check", "Check one source.")));
   const largeSkillFiles = 400;
   const largeSkill: Record<string, Uint8Array> = {
-    "SKILL.md": fflate.strToU8(
-      "---\nname: Photo desk\ndescription: Photo desk for the newsroom.\n---\n\nUse the photos.\n",
-    ),
+    "SKILL.md": strToU8("---\nname: Photo desk\ndescription: Photo desk for the newsroom.\n---\n\nUse the photos.\n"),
   };
   for (let index = 1; index < largeSkillFiles; index += 1)
     largeSkill[`photos/${index}.bin`] = new Uint8Array(randomBytes(50 * 1024));
-  await runCauseEffect(source.library.createFromBundle(fflate.zipSync(largeSkill)));
-  const brokenBundle = fflate.zipSync({
-    ...fflate.unzipSync(skillBundle("Broken kit", "Use the script.")),
-    "scripts/run.txt": fflate.strToU8("run ".repeat(200)),
+  await runCauseEffect(source.library.createFromBundle(zipSync(largeSkill)));
+  const brokenBundle = zipSync({
+    ...unzipSync(skillBundle("Broken kit", "Use the script.")),
+    "scripts/run.txt": strToU8("run ".repeat(200)),
   });
   const brokenKit = await runCauseEffect(source.library.createFromBundle(brokenBundle));
   const scriptName = "scripts/run.txt";
@@ -1124,7 +1121,6 @@ try {
     }),
   );
   {
-    const { unzipSync } = await import("fflate");
     const entries = unzipSync(new Uint8Array(await readFile(chatsOnly)));
     const chatsManifest: {
       agents: { history?: string }[];
@@ -1157,7 +1153,6 @@ try {
     }),
   );
   report.exportWarnings = exported.warnings;
-  const { unzipSync, zipSync } = await import("fflate");
   const archive = unzipSync(new Uint8Array(await readFile(file)));
   report.archiveEntries = Object.keys(archive).length;
   const manifestBytes = archive[INSTANCE_TRANSFER_MANIFEST];
@@ -1351,7 +1346,7 @@ try {
   );
   const photoDesk = targetSkills.find((skill) => skill.slug === "photo-desk");
   const movedPhotos = photoDesk
-    ? fflate.unzipSync(await runCauseEffect(target.library.bundle(photoDesk.id, photoDesk.version)))
+    ? unzipSync(await runCauseEffect(target.library.bundle(photoDesk.id, photoDesk.version)))
     : {};
   pass(
     "a shared skill with 400 files and 20 MB moves with every file",

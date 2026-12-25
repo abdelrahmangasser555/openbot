@@ -122,7 +122,7 @@ page. Each agent has folders for its files, five levels in all, and a file is in
 agent or in none. The folders are a layout over the stored files: a change moves, copies and deletes
 no file. The host keeps them in `openbot-library-folders-v1.json` in its user data
 (`src/backend/library-folders-store.ts`), and `src/main/library-folders-service.ts` applies each change
-for the `storage:getLibraryFolders` and `storage:changeLibraryFolders` IPC of this computer and for the
+for the `storage:get-library-folders` and `storage:change-library-folders` IPC of this computer and for the
 route, so a joined server uses the same rules. The service reads the agent of a file from the `host`
 scan, and scans one more time when the kept scan result does not have the file. Every member reads
 the folders of each agent that they can see. A member changes the folders of an agent only with `chat`
@@ -140,7 +140,7 @@ The optional `dashboard-v1` capability (`team-protocol/dashboard-v1.ts`, protoco
 host. Only agents add cards and change their content, with the deferred `openbot.dashboard` tool. Users
 move, resize and remove cards. The host keeps the cards in `openbot-dashboard-v1.json` in its user
 data (`src/backend/dashboard-store.ts`), and `src/main/dashboard-service.ts` applies each change for
-the `storage:getDashboard` and `storage:changeDashboard` IPC of this computer and for the route.
+the `storage:get-dashboard` and `storage:change-dashboard` IPC of this computer and for the route.
 Every member reads the cards of each agent that they can see. A member changes a card only with `chat`
 access to its agent. A card of an agent that they cannot see, or that the host does not have, gets
 404; each other refused change is 400. Each route answers the full snapshot that the member can see.
@@ -151,7 +151,7 @@ The read is a passive route. A deleted agent loses its cards. A host without the
 null, and a change is refused before any request. The instance transfer does not carry the cards.
 
 With the optional `dashboard-refresh-v1` capability, `POST /v1/dashboard/refresh` and
-`storage:refreshDashboardCard` accept only `{ cardId }`. The member needs at least `chat` access to
+`storage:refresh-dashboard-card` accept only `{ cardId }`. The member needs at least `chat` access to
 the agent. For a card without a command, the host returns `{ ok: true, card }`. This read keeps
 the card time and Dashboard revision. The client applies the reply only if the card is still
 the one it requested. For a card with a command, the host runs it and returns `{ ok }`.
@@ -1696,11 +1696,11 @@ another device while the page is open.
 ### Client use
 
 The host counts each authenticated request that is not `GET`, `HEAD` or `OPTIONS` as use of its
-session (`isClientUse` in `src/main/team-api/client-use.ts`), unless its path is in `PASSIVE_ROUTES`
+session (`isClientUse` in `src/main/team-api/client-use.ts`), unless its path is in `PASSIVE_TEAM_API_ROUTES`
 or `PASSIVE_PATTERNS`. Use from another session of the member stops the phone push for 30 seconds,
 and use keeps a hosted server running. A client sends some `POST` reads by itself: on a timer, on a
 host event such as `runtime-snapshot`, or when a page loads. Put each such read route in
-`PASSIVE_ROUTES` in the change that adds it, so that an open client that nobody uses does not stop the
+`PASSIVE_TEAM_API_ROUTES` in the change that adds it, so that an open client that nobody uses does not stop the
 phone push. Keep a route that changes data out of the list. `scripts/computer-activity-e2e.ts` checks
 both cases through the Team API.
 
@@ -1712,7 +1712,7 @@ focus and the server is online, through `createFocusUsePing` in `packages/team-c
 main process, the web client and the mobile app each give it their own focus signal and transport.
 The host keeps the focus period of each session apart from `#sessionUse`, so a focused desktop does
 not stop the phone's push notifications. A ping moves `lastClientUseAt` only for 30 minutes after the
-later of the last user action of its session and the start of its focus period. The route is in `PASSIVE_ROUTES`, so the generic client use path
+later of the last user action of its session and the start of its focus period. The route is in `PASSIVE_TEAM_API_ROUTES`, so the generic client use path
 does not count it. See [hosted servers](../hosted-servers.md) step 5.
 
 ### Computer activity
@@ -1724,7 +1724,7 @@ when it sends phone notifications (`pushNotifications` in `TeamApiOptions`), and
 only. `PushNotificationService.computerInput` keeps the input time of each session in memory and
 uses it for the away time only. It removes an old time at the next report and at the end of the
 session. A phone of the same member stays quiet until that time passes, as after a send
-from another session. The route is in `PASSIVE_ROUTES`: input on a computer does not keep a hosted
+from another session. The route is in `PASSIVE_TEAM_API_ROUTES`: input on a computer does not keep a hosted
 server running.
 
 The desktop main process sends it through `ComputerActivityReport`, owned by `RemoteServerManager`. It

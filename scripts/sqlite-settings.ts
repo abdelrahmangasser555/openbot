@@ -177,7 +177,7 @@ function crmSource(crm: CrmStore, customerId: string) {
   };
   const sync = (entry: SourcePlan, charge: SourcePayment) =>
     sources.apply(source.id, { customers: [customer, another], plans: [entry], payments: [charge] }, skipped);
-  assert.ok(sync(plan, payment).changed);
+  sync(plan, payment);
   assert.equal(crm.customer(customerId).source, "stripe");
   assert.equal(sources.openRefs(source.id).length, 2);
   const changed: SourcePlan = {

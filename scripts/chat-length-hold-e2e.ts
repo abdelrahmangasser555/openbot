@@ -571,10 +571,11 @@ async function checkThread(page: Page): Promise<void> {
     await page.waitForTimeout(FRAME_WAIT_MS);
   }
   const samples = await recorded(page);
-  check("Side thread: the text stays while steps and answers replace each other", movedDown(samples) <= 1, {
+  const seen = samples.some(({ top }) => top !== null);
+  check("Side thread: the text stays while steps and answers replace each other", movedDown(samples) <= 1 && seen, {
     movedDown: movedDown(samples),
     frames: samples.length,
-    seen: samples.some(({ top }) => top !== null),
+    seen,
   });
 
   const approval = {

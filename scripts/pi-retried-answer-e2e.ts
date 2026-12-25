@@ -384,8 +384,8 @@ try {
   const session = service.database.activeProviderSession(thread, "deepseek");
   assert.ok(session);
   const items = service.database
-    .stagedProviderHistoryTurns(session.id)
-    .flatMap(({ turnId }) =>
+    .stagedProviderHistoryTurnPage(session.id)
+    .turns.flatMap(({ turnId }) =>
       service.database
         .stagedProviderHistoryItems({ sessionId: session.id, turnId, afterIndex: -1, limit: 100 })
         .map((row) => row.item),

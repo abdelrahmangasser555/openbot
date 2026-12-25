@@ -74,8 +74,8 @@ async function step(name: string, run: () => Promise<unknown>): Promise<void> {
   }
 }
 
-async function waitFor<T>(what: string, read: () => T | null | undefined, timeoutMs = 10_000): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
+async function waitFor<T>(what: string, read: () => T | null | undefined): Promise<T> {
+  const deadline = Date.now() + 10_000;
   for (;;) {
     const value = read();
     if (value !== null && value !== undefined) return value;
@@ -187,7 +187,6 @@ const driver: MessagingDriver = {
 function memoryCredentials(): MessagingCredentials {
   const values = new Map<string, Record<string, string>>();
   return {
-    keys: () => [...values.keys()],
     status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
     get: (connectionId) => values.get(connectionId) ?? null,
     set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),

@@ -284,7 +284,6 @@ async function main(): Promise<void> {
     skew += 61_000;
     const latestPid = await restartFor(click("dead"), 4, grantedPid);
     checks.newGrantResetsDeadWorkerGap = true;
-    const latest = { pid: latestPid };
 
     await call(tapAddress(), click("ok"));
     const refused = await call(tapAddress(), click("refused"));
@@ -296,14 +295,14 @@ async function main(): Promise<void> {
     const restarted = nextMcpChange();
     const lost = await call(tapAddress(), clickSteps("lost-steps"));
     assert(lost.text.includes("foreground_timeout"), "The failed run_steps answer did not reach the agent.");
-    assert(lost.pid === latest.pid, "The failed answer came from a different driver.");
+    assert(lost.pid === latestPid, "The failed answer came from a different driver.");
     assert(losses() === lossesBeforeLost + 1, "A lost Wayland input after a working one was not seen.");
     await waitForDiagnostic(RESTART_DIAGNOSTIC, 5);
     await restarted;
     assert(runtime.lastState.status === "ready", `The restarted driver is not ready: ${runtime.lastState.status}`);
     const afterRestart = await call(tapAddress(), click("ok"));
-    assert(afterRestart.pid !== latest.pid, "The click after the restart reached the old driver.");
-    checks.restartAfterLostInputInRunSteps = { oldPid: latest.pid, newPid: afterRestart.pid };
+    assert(afterRestart.pid !== latestPid, "The click after the restart reached the old driver.");
+    checks.restartAfterLostInputInRunSteps = { oldPid: latestPid, newPid: afterRestart.pid };
 
     const restartedAgain = nextMcpChange();
     await call(tapAddress(), click("lost"));

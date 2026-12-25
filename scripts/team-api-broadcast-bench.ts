@@ -46,7 +46,6 @@ interface RunResult {
   clients: number;
   sessions: number;
   scope: Scope;
-  includeConversations: boolean;
   events: number;
   deltas: number;
   snapshots: number;
@@ -55,7 +54,6 @@ interface RunResult {
     stringifyBytes: number;
     stringifyPerEvent: number;
     runtimeSnapshots: number;
-    runtimeSnapshotsPerTurn: number;
     listAgentsCalls: number;
     probes: Record<string, number>;
   };
@@ -76,7 +74,7 @@ function unused(name: string): () => never {
 
 function parseList(value: string, flag: string): number[] {
   const values = value.split(",").map((part) => Number(part.trim()));
-  if (values.length === 0 || values.some((count) => !Number.isInteger(count) || count < 1)) {
+  if (values.some((count) => !Number.isInteger(count) || count < 1)) {
     throw new Error(`${flag} must be a list of positive integers.`);
   }
   return values;
@@ -108,7 +106,7 @@ function parseOptions(argv: readonly string[]): Options {
     else if (flag === "--snapshot-every") options.snapshotEvery = parseList(value, flag)[0] ?? options.snapshotEvery;
     else if (flag === "--scopes") {
       const scopes = value.split(",").map((part) => part.trim());
-      if (scopes.length === 0 || scopes.some((scope) => scope !== "chat" && scope !== "status")) {
+      if (scopes.some((scope) => scope !== "chat" && scope !== "status")) {
         throw new Error("--scopes must be a list of chat and status.");
       }
       options.scopes = scopes.filter((scope): scope is Scope => scope === "chat" || scope === "status");
@@ -195,7 +193,7 @@ function replayEvents(deltas: number, snapshotEvery: number): AgentEvent[] {
       createdAt,
       revision,
     });
-    if (snapshotEvery > 0 && (index + 1) % snapshotEvery === 0) events.push(snapshot("streaming", TURN_ID));
+    if ((index + 1) % snapshotEvery === 0) events.push(snapshot("streaming", TURN_ID));
   }
   revision += 1;
   events.push(snapshot("completed", null));
@@ -560,7 +558,6 @@ async function run(port: number, tokens: readonly string[], clientCount: number,
       clients: clientCount,
       sessions: Math.min(clientCount, tokens.length),
       scope,
-      includeConversations,
       events: events.length,
       deltas: options.deltas,
       snapshots,
@@ -569,7 +566,6 @@ async function run(port: number, tokens: readonly string[], clientCount: number,
         stringifyBytes: hostStringify.bytes,
         stringifyPerEvent: Math.round((hostStringify.calls / events.length) * 100) / 100,
         runtimeSnapshots: hostRuntimeSnapshots,
-        runtimeSnapshotsPerTurn: hostRuntimeSnapshots,
         listAgentsCalls: hostListAgents,
         probes: hostProbes,
       },
@@ -591,7 +587,7 @@ function budgetValues(result: RunResult): Record<string, number> {
     [`${prefix}.stringifyCalls`]: result.host.stringifyCalls,
     [`${prefix}.stringifyPerEvent`]: result.host.stringifyPerEvent,
     [`${prefix}.stringifyBytes`]: result.host.stringifyBytes,
-    [`${prefix}.runtimeSnapshotsPerTurn`]: result.host.runtimeSnapshotsPerTurn,
+    [`${prefix}.runtimeSnapshotsPerTurn`]: result.host.runtimeSnapshots,
     [`${prefix}.listAgentsCalls`]: result.host.listAgentsCalls,
     [`${prefix}.messagesPerClient`]: result.perClient.messages.max,
     [`${prefix}.bytesPerClient`]: result.perClient.bytes.max,

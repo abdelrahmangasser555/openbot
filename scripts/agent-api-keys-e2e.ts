@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { AgentEvent, ConversationSnapshot } from "@openbot/contracts/ipc";
-import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
+import { UI_API_KEY_SCOPE_FIELD_ID, type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { redactPostText, redactText } from "@openbot/logging";
 import { Effect } from "effect";
 
@@ -18,12 +18,7 @@ function runTool(command: string, args: readonly string[]): Promise<string> {
 }
 
 import { AttentionRegistry, type PromptResponder } from "../src/backend/agent/attention-registry";
-import {
-  API_KEY_FIELD_ID,
-  API_KEY_SCOPE_AGENT,
-  API_KEY_SCOPE_FIELD_ID,
-  apiKeyFormSpec,
-} from "../src/backend/agent/prompts";
+import { API_KEY_FIELD_ID, API_KEY_SCOPE_AGENT, apiKeyFormSpec } from "../src/backend/agent/prompts";
 import { AgentApiKeys } from "../src/backend/agent-api-keys";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -860,7 +855,7 @@ try {
 
       const scope = ask("DEPLOY_TOKEN", "turn-vault-0").spec;
       assert.ok(scope.type === "form");
-      const scopeField = scope.fields?.find((field) => field.id === API_KEY_SCOPE_FIELD_ID);
+      const scopeField = scope.fields?.find((field) => field.id === UI_API_KEY_SCOPE_FIELD_ID);
       assert.ok(scopeField && scopeField.kind === "segmented");
       assert.deepEqual(scopeField.options, ["All agents (Vault)", API_KEY_SCOPE_AGENT]);
       assert.equal(scopeField.value, "All agents (Vault)");
@@ -869,7 +864,7 @@ try {
       await Effect.runPromise(keys.save({ id: AGENT, name: "Coder" }, "DEPLOY_TOKEN", KEY));
       assert.deepEqual(vault.items.apiKeys(AGENT), [{ name: "DEPLOY_TOKEN", value: KEY, own: true }]);
       const { id, spec } = ask("DEPLOY_TOKEN", "turn-vault-1");
-      const values = { [API_KEY_FIELD_ID]: ` ${VAULT_KEY}\n`, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" };
+      const values = { [API_KEY_FIELD_ID]: ` ${VAULT_KEY}\n`, [UI_API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" };
       const answers = uiBlockAnswersFromResponse(spec, { actionId: "submit", values });
       await respond(id, answers, MEMBER);
       const vaultPath = join(root, "form-api-keys", ".vault", AGENT, "DEPLOY_TOKEN");
@@ -911,7 +906,7 @@ try {
       { id, method: "item/tool/call", params: { threadId: THREAD, turnId: "turn-private" } },
       { blockId: `block-${id}`, spec, apiKey: { name: "PRIVATE_TOKEN", vault: true } },
     );
-    const values = { [API_KEY_FIELD_ID]: KEY, [API_KEY_SCOPE_FIELD_ID]: API_KEY_SCOPE_AGENT };
+    const values = { [API_KEY_FIELD_ID]: KEY, [UI_API_KEY_SCOPE_FIELD_ID]: API_KEY_SCOPE_AGENT };
     await runCauseEffect(
       privateRegistry.respondToPrompt({
         requestId: id,
@@ -984,7 +979,7 @@ try {
           requestId: id,
           answers: uiBlockAnswersFromResponse(spec, {
             actionId: "submit",
-            values: { [API_KEY_FIELD_ID]: pasted, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" },
+            values: { [API_KEY_FIELD_ID]: pasted, [UI_API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" },
           }),
         },
         ADMIN,
@@ -1083,22 +1078,22 @@ try {
       runCauseEffect(unreadRegistry.respondToPrompt({ requestId: id, answers }, responder));
     const unreadable = /OpenBot could not read the API key/;
     await assert.rejects(
-      respond({ [API_KEY_FIELD_ID]: [KEY], [API_KEY_SCOPE_FIELD_ID]: ["Todos os agentes"] }, MEMBER),
+      respond({ [API_KEY_FIELD_ID]: [KEY], [UI_API_KEY_SCOPE_FIELD_ID]: ["Todos os agentes"] }, MEMBER),
       unreadable,
     );
     await assert.rejects(
-      respond({ [API_KEY_FIELD_ID]: [KEY], [API_KEY_SCOPE_FIELD_ID]: ["Todos os agentes"] }),
+      respond({ [API_KEY_FIELD_ID]: [KEY], [UI_API_KEY_SCOPE_FIELD_ID]: ["Todos os agentes"] }),
       unreadable,
     );
     await assert.rejects(
-      respond({ [API_KEY_FIELD_ID]: ["k".repeat(8_001)], [API_KEY_SCOPE_FIELD_ID]: ["All agents (Vault)"] }),
+      respond({ [API_KEY_FIELD_ID]: ["k".repeat(8_001)], [UI_API_KEY_SCOPE_FIELD_ID]: ["All agents (Vault)"] }),
       unreadable,
     );
     assert.equal(client.answers.has(id), false, "the agent got an answer for a refused form");
     assert.deepEqual(await Effect.runPromise(keys.list(AGENT)), []);
     const message = snapshot.messages.find((candidate) => candidate.uiBlock?.blockId === `block-${id}`);
     assert.equal(message?.uiBlock?.state.status, "pending");
-    await respond({ [API_KEY_FIELD_ID]: [KEY], [API_KEY_SCOPE_FIELD_ID]: ["All agents (Vault)"] });
+    await respond({ [API_KEY_FIELD_ID]: [KEY], [UI_API_KEY_SCOPE_FIELD_ID]: ["All agents (Vault)"] });
     assert.equal(agentAnswer(client.answers.get(id)).status, "saved");
     assert.deepEqual(
       (await Effect.runPromise(keys.list(AGENT))).map((key) => key.name),
@@ -1141,7 +1136,7 @@ try {
             requestId: id,
             answers: uiBlockAnswersFromResponse(spec, {
               actionId: "submit",
-              values: { [API_KEY_FIELD_ID]: value, [API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" },
+              values: { [API_KEY_FIELD_ID]: value, [UI_API_KEY_SCOPE_FIELD_ID]: "All agents (Vault)" },
             }),
           },
           MEMBER,
@@ -1344,7 +1339,7 @@ try {
         { id, method: "item/tool/call", params: { threadId: THREAD, turnId: `turn-replace-${id}` } },
         { blockId: `block-${id}`, spec, apiKey: { name, vault: true } },
       );
-      const values = { [API_KEY_FIELD_ID]: value, [API_KEY_SCOPE_FIELD_ID]: scope };
+      const values = { [API_KEY_FIELD_ID]: value, [UI_API_KEY_SCOPE_FIELD_ID]: scope };
       await runCauseEffect(
         replaceRegistry.respondToPrompt({
           requestId: id,

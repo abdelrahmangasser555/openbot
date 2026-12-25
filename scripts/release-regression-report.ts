@@ -71,7 +71,6 @@ interface Row {
   readonly note: string;
   readonly z: number | null;
   readonly status: Status;
-  readonly regression: boolean;
   readonly judged: boolean;
 }
 
@@ -343,9 +342,8 @@ function status(
   return worse(limits[1]) ? "yellow" : "green";
 }
 
-function makeRow(fields: Omit<Row, "status" | "regression">, limits: readonly [Limit, Limit]): Row {
-  const rowStatus = status(limits, fields.previous, fields.next, fields.z, fields.judged);
-  return { ...fields, status: rowStatus, regression: rowStatus === "red" };
+function makeRow(fields: Omit<Row, "status">, limits: readonly [Limit, Limit]): Row {
+  return { ...fields, status: status(limits, fields.previous, fields.next, fields.z, fields.judged) };
 }
 
 function compare(
@@ -506,7 +504,6 @@ function loopRows(all: readonly ErrorCounts[], versions: Compared, nextTurns: nu
           note: eventsNote(counts, versions, code),
           z: null,
           status: "yellow",
-          regression: false,
           judged: true,
         };
       }),
@@ -786,7 +783,7 @@ function discordMessages(report: Report): Embed[][] {
   return messages;
 }
 
-async function sendDiscord(message: { readonly content?: string; readonly embeds?: readonly Embed[] }): Promise<void> {
+async function sendDiscord(embeds: readonly Embed[]): Promise<void> {
   const url = process.env.RELEASE_REGRESSION_WEBHOOK_URL ?? "";
   if (!DISCORD_WEBHOOK.test(url)) throw new Error("RELEASE_REGRESSION_WEBHOOK_URL is not a Discord webhook URL.");
   let response: Response;
@@ -794,7 +791,7 @@ async function sendDiscord(message: { readonly content?: string; readonly embeds
     response = await fetch(`${url}?wait=true`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...message, allowed_mentions: { parse: [] } }),
+      body: JSON.stringify({ embeds, allowed_mentions: { parse: [] } }),
       signal: AbortSignal.timeout(DISCORD_TIMEOUT_MS),
     });
   } catch {
@@ -884,7 +881,7 @@ async function buildReport(connection: Connection): Promise<Report | null> {
     nextFirstSeen,
     early,
     rows,
-    regressions: rows.filter((row) => row.regression),
+    regressions: rows.filter((row) => row.status === "red"),
     risenErrorCodes: errorsJudged ? risenErrors.length : null,
   };
 }
@@ -958,7 +955,7 @@ async function main(): Promise<void> {
     const state = statePath ? await readState(statePath) : null;
     const send = discord && (!statePath || shouldSend(state, current, parsed.values.always === true));
     if (send) {
-      for (const embeds of discordMessages(report)) await sendDiscord({ embeds });
+      for (const embeds of discordMessages(report)) await sendDiscord(embeds);
     }
     if (statePath && send) await writeState(statePath, current);
     if (quiet) {
@@ -981,9 +978,9 @@ async function main(): Promise<void> {
     }
     process.stderr.write("The release regression report failed.\n");
     if (discord) {
-      await sendDiscord({
-        embeds: [{ title: "🔴 Release regression check failed", description: detail, color: STATUS_COLOR.red }],
-      }).catch(() => {
+      await sendDiscord([
+        { title: "🔴 Release regression check failed", description: detail, color: STATUS_COLOR.red },
+      ]).catch(() => {
         process.stderr.write("The failure could not be sent to Discord.\n");
       });
     }

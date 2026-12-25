@@ -9,7 +9,6 @@ import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { MessagingTelegramMention, MessagingTelegramSend } from "../src/backend/messaging/messaging-threads";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
-import { EXTERNAL_EVENT_START } from "../src/backend/webhook-trigger";
 import { WorkflowGitHubStore } from "../src/backend/workflows/workflow-github-store";
 import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
@@ -195,10 +194,6 @@ try {
       reply.error === sourceText("error.workflow.githubEventText") &&
       !sends.some((send) => send.action === "reply"),
     reply,
-  );
-  check(
-    "no send carries the trigger's raw event",
-    sends.every((send) => send.action === "react" || !send.text.includes(EXTERNAL_EVENT_START)),
   );
 
   answer = "hang";

@@ -12,7 +12,6 @@ import { Effect } from "effect";
 import { McpGateway } from "../src/backend/agent/mcp-gateway";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { GoogleMcpUsage } from "../src/backend/google-mcp-usage";
-import { OPENCODE_SENDS_MCP_FORMS_SINCE } from "../src/backend/mcp-approval-filter";
 import type { McpOAuthAuthority } from "../src/backend/mcp-oauth-provider";
 import { McpServerStore } from "../src/backend/mcp-server-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -435,7 +434,6 @@ try {
   });
 
   await step("with no tested OpenCode release, the filter stays on for each version, also an unknown one", async () => {
-    assert.equal(OPENCODE_SENDS_MCP_FORMS_SINCE, null);
     const evidence: string[] = [];
     for (const version of ["2.5.1", "99.0.0", null]) {
       versions.openCode = version;

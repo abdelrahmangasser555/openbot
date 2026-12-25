@@ -59,7 +59,6 @@ const setup = (sessionId) => ({ sessionId, models: { availableModels: [{ modelId
 let sessions = 0;
 function handle(message) {
   const params = message.params ?? {};
-  if (message.method) log({ method: message.method, sessionId: params.sessionId ?? null });
   if (message.id === undefined) return;
   if (message.method === "initialize")
     return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } } } });
@@ -153,8 +152,6 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 interface LogEntry {
   pid: number;
   start?: boolean;
-  method?: string;
-  sessionId?: string | null;
   prompt?: string;
 }
 

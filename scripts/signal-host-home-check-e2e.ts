@@ -26,8 +26,6 @@ const logger = createOpenBotLogger("signal-host-home-check-e2e");
 const SESSION_SECRET = randomBytes(32).toString("base64url");
 const AUTH_WEBHOOK_SECRET = randomBytes(32).toString("base64url");
 const TURN_SECRET = randomBytes(32).toString("base64url");
-const METRICS_TOKEN = randomBytes(32).toString("base64url");
-const ADMIN_TOKEN = randomBytes(32).toString("base64url");
 
 interface Check {
   name: string;
@@ -204,7 +202,6 @@ function startControlPlane(port: number): Promise<Server> {
 interface Home {
   id: HomeId;
   signalPort: number;
-  healthPort: number;
   child: ChildProcess;
 }
 
@@ -228,8 +225,6 @@ function spawnHome(id: HomeId, signalPort: number, healthPort: number, controlPl
       TURN_SHARED_SECRET: TURN_SECRET,
       TURN_HOST: "127.0.0.1",
       TURN_PORT: String(turnPort),
-      REMOTE_METRICS_TOKEN: METRICS_TOKEN,
-      REMOTE_ADMIN_TOKEN: ADMIN_TOKEN,
       REMOTE_HOST_HOME_CHECK_SECONDS: "1",
       SIGNAL_ID: id,
     },
@@ -371,9 +366,6 @@ interface WaiterFrame {
 
 interface Waiter {
   name: string;
-  hostId: string;
-  home: HomeId;
-  goAway: boolean;
   socket: WebSocket | null;
   frames: WaiterFrame[];
 }
@@ -387,7 +379,7 @@ async function startWaiter(name: string, hostId: string, home: HomeId, goAway: b
     role: "member",
     clientPublicKey: randomBytes(32).toString("base64url"),
   });
-  const waiter: Waiter = { name, hostId, home, goAway, socket: null, frames: [] };
+  const waiter: Waiter = { name, socket: null, frames: [] };
   const token = await ticketFor(sessionId, home);
   const socket = new WebSocket(homeUrls[home]);
   waiter.socket = socket;
@@ -439,13 +431,11 @@ homeUrls.b = `ws://127.0.0.1:${signalPortB}/v1/signal`;
 const homeA: Home = {
   id: "a",
   signalPort: signalPortA,
-  healthPort: healthPortA,
   child: spawnHome("a", signalPortA, healthPortA, controlPlanePort, turnPort),
 };
 const homeB: Home = {
   id: "b",
   signalPort: signalPortB,
-  healthPort: healthPortB,
   child: spawnHome("b", signalPortB, healthPortB, controlPlanePort, turnPort),
 };
 const stuck = newReleasedHost("host-stuck");

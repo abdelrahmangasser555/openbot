@@ -73,7 +73,6 @@ interface Report {
     totalHistoryExceedsPerMessageGuard: boolean;
     everyPageWithinLimit: boolean;
     cacheWithinPerConversationLimit: boolean;
-    cacheWithinProcessLimit: boolean;
     allStagedItemsScanned: boolean;
     messageImportCountMatchesItems: boolean;
     idempotentDuplicateImport: boolean;
@@ -86,7 +85,7 @@ interface Options {
   outputPath: string;
 }
 
-export async function runProviderHistoryReport(options: Options): Promise<Report> {
+async function runProviderHistoryReport(options: Options): Promise<Report> {
   const databaseRoot = await mkdtemp(join(tmpdir(), "openbot-provider-history-report-"));
   const homeRoot = await mkdtemp(join(tmpdir(), "openbot-provider-history-report-home-"));
   const database = new OpenBotDatabase(databaseRoot);
@@ -238,9 +237,6 @@ export async function runProviderHistoryReport(options: Options): Promise<Report
             checkpoint.cache.cachedMessageCount <= CONVERSATION_SNAPSHOT_MESSAGE_LIMIT &&
             checkpoint.cache.cachedBytes <= CONVERSATION_CACHE_BYTES_LIMIT,
         ),
-        cacheWithinProcessLimit: checkpoints.every(
-          (checkpoint) => checkpoint.cache.cachedBytes <= CONVERSATION_CACHE_TOTAL_BYTES_LIMIT,
-        ),
         allStagedItemsScanned: final.scannedItemCount === final.stagedItemCount,
         messageImportCountMatchesItems:
           final.importedMessageCount === firstImport.messages && final.stagedItemCount === firstImport.messages,
@@ -302,11 +298,12 @@ function scanStagedPages(
   return { pagesRead, maxPageItems, scannedItemCount };
 }
 
-function rowCount(database: OpenBotDatabase, table: string, column: string, value: string): number {
-  const allowed = new Set(["provider_history_turns", "provider_history_staging", "projection_thread_messages"]);
-  if (!allowed.has(table) || (column !== "session_id" && column !== "thread_id")) {
-    throw new Error("Provider history report requested an invalid count query.");
-  }
+function rowCount(
+  database: OpenBotDatabase,
+  table: "provider_history_turns" | "provider_history_staging" | "projection_thread_messages",
+  column: "session_id" | "thread_id",
+  value: string,
+): number {
   const row = database.connection.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE ${column} = ?`).get(value);
   if (!isRecord(row) || typeof row.count !== "number")
     throw new Error("Provider history report received an invalid row count.");
@@ -401,15 +398,13 @@ function parseOptions(argv: readonly string[]): Options {
   return { totalBytes, outputPath };
 }
 
-if (import.meta.main) {
-  const options = parseOptions(process.argv.slice(2));
-  const report = await runProviderHistoryReport(options);
-  const final = report.checkpoints.at(-1);
-  if (!final || !Object.values(report.acceptance).every(Boolean)) {
-    throw new Error(`Provider history report failed acceptance checks: ${options.outputPath}`);
-  }
-  process.stdout.write(
-    `Provider history report: ${final.stagedHistoryBytes} bytes, ${final.pagesRead} pages, ` +
-      `${final.cache.cachedBytes} cached bytes. Wrote ${options.outputPath}.\n`,
-  );
+const options = parseOptions(process.argv.slice(2));
+const report = await runProviderHistoryReport(options);
+const final = report.checkpoints.at(-1);
+if (!final || !Object.values(report.acceptance).every(Boolean)) {
+  throw new Error(`Provider history report failed acceptance checks: ${options.outputPath}`);
 }
+process.stdout.write(
+  `Provider history report: ${final.stagedHistoryBytes} bytes, ${final.pagesRead} pages, ` +
+    `${final.cache.cachedBytes} cached bytes. Wrote ${options.outputPath}.\n`,
+);

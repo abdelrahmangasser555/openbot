@@ -13,8 +13,8 @@ const label = process.argv.find((argument) => argument.startsWith("--label="))?.
 const OUT = resolve(import.meta.dirname, "../.openbot-build/attachment-load-bench");
 const APP_VERSION = "0.0.0-bench";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
-const ROUND_TRIP_MS = Number(process.env.BENCH_ROUND_TRIP_MS ?? 100);
-const MEGABITS_PER_SECOND = Number(process.env.BENCH_MEGABITS ?? 20);
+const ROUND_TRIP_MS = 100;
+const MEGABITS_PER_SECOND = 20;
 const ONE_WAY_MS = ROUND_TRIP_MS / 2;
 const LINK_BYTES_PER_MS = (MEGABITS_PER_SECOND * 1024 * 1024) / 8 / 1000;
 const PIECE_BYTES = 512 * 1024;

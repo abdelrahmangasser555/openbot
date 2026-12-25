@@ -252,11 +252,7 @@ async function hostFiles(): Promise<StoredFileRow[]> {
 
 function draftEntries(record: DevInstanceRecord): string[] {
   const directory = join(homedir(), "Library", "Application Support", record.profile, "attachment-drafts");
-  try {
-    return readdirSync(directory);
-  } catch {
-    return [];
-  }
+  return readdirSync(directory);
 }
 
 let hostStopped = false;

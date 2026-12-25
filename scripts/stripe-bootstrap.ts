@@ -569,7 +569,7 @@ async function defaultPortalConfiguration(stripe: StripeAdmin): Promise<string> 
 }
 
 async function updatePortalConfiguration(stripe: StripeAdmin): Promise<void> {
-  const configuration = { id: await defaultPortalConfiguration(stripe) };
+  const configurationId = await defaultPortalConfiguration(stripe);
   const body = new URLSearchParams({
     "features[invoice_history][enabled]": "true",
     "features[payment_method_update][enabled]": "true",
@@ -582,7 +582,7 @@ async function updatePortalConfiguration(stripe: StripeAdmin): Promise<void> {
     body.append("features[subscription_cancel][cancellation_reason][options][]", reason);
   await stripe.request(
     "POST",
-    `/v1/billing_portal/configurations/${configuration.id}`,
+    `/v1/billing_portal/configurations/${configurationId}`,
     body,
     z.object({ id: z.string() }),
   );

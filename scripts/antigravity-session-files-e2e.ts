@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type AgentModelOption, isAgentModel } from "@openbot/contracts/ipc";
+import type { AgentModelOption } from "@openbot/contracts/ipc";
 import { generateTextWithoutTools } from "../src/backend/agent/profile-generation";
 import type { AgentClient } from "../src/backend/agent-client";
 import { resolveAntigravityCli } from "../src/backend/cli";
@@ -133,11 +133,9 @@ try {
   assert.ok(createProfileClient, "Antigravity has a profile client.");
   const profileClient = createProfileClient(cli, 10_000, NO_PROVIDER_CREDENTIALS);
   clients.push(profileClient);
-  const modelId = `antigravity/${MODEL}`;
-  assert.ok(isAgentModel(modelId) || isAgentModel(MODEL), "The fake model id is valid.");
   const model: AgentModelOption = {
     provider: "antigravity",
-    id: isAgentModel(MODEL) ? MODEL : modelId,
+    id: MODEL,
     name: "Gemini Fake",
     description: "",
     defaultReasoningEffort: "medium",

@@ -198,14 +198,13 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: (history.find((turn) => turn.threadId === params.threadId && turn.turnId === params.turnId)?.items || []).map((item) => ({ turnId: params.turnId, item })), nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
-      const input = (params.input || []).map((item) => item.text || "").join("\\n");
-      const refuseStart = refusedThread === params.threadId || (input.includes("HANDOFF-START-FAIL") && !input.includes("<<CALLS"));
+      const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      const refuseStart = refusedThread === params.threadId || (text.includes("HANDOFF-START-FAIL") && !text.includes("<<CALLS"));
       if (refuseStart) {
         refusedThread = null;
         return write({ id: message.id, error: { code: -32000, message: ${JSON.stringify(HANDOFF_START_ERROR)} } });
       }
       const turnId = "turn-" + (++turns);
-      const text = input;
       log({ method: "turn/start", threadId: params.threadId, turnId, text });
       if (text.includes("KEEP-HISTORY")) {
         const startedAt = Math.floor(Date.now() / 1000);

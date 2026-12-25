@@ -108,21 +108,19 @@ async function runCase(client: AgentClient, thread: string, flags: string, log: 
     ),
   );
   const request = await within(approval, `the ${mode} approval card`);
-  let aborted = false;
   let abortReason: string | null = null;
   if (mode === "answer") {
     client.respond(request.id, { decision: "accept" });
   } else {
     await writeFile(join(flags, mode), "");
     abortReason = await within(abortOf(request.signal), `the ${mode} card to close`);
-    aborted = true;
   }
   const { reply, status } = await within(ended, `the ${mode} turn`);
   const entries = await readJsonl<LogEntry>(log);
   return {
     method: request.method,
     command: getString(request.params, "command"),
-    aborted: aborted || request.signal?.aborted === true,
+    aborted: request.signal?.aborted === true,
     abortReason,
     agentOutcome: entries.find((entry) => entry.event === "outcome" && entry.text === mode)?.outcome,
     reply,

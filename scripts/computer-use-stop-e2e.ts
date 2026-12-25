@@ -694,10 +694,6 @@ async function main(): Promise<void> {
       },
       tray: { beforeStart: trayBeforeStart, whileBothWork: trayWhileBothWork, afterStop: trayAfterStop },
       stop: {
-        userActions: ["open the tray or menu bar menu", "choose Stop <agent name> under Computer Use"],
-        userActionCount: 2,
-        stopsTheWholeTurn: false,
-        keepsAgentAndThread: true,
         refusedMs: Number((refused.end - clickedAt).toFixed(1)),
         driverSessionEndedMs: Number(sessionEndedMs.toFixed(1)),
         stoppedAgentCallsThatReachedTheDriver: afterStop(agentA).filter((call) => call.ok).length,

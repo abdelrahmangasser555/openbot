@@ -30,7 +30,7 @@ Preset options:
   --environment <name>    environment property (default production; "any" for all)
   --print-sql             print the SQL and do not run it`;
 
-const SSH_HOST = process.env.OPENPANEL_SSH_HOST || "sui-alexandria";
+const SSH_HOST = "sui-alexandria";
 const CONTAINER = "self-hosting-op-ch-1";
 const CLICKHOUSE_HTTP_PORT = 8123;
 const TUNNEL_TIMEOUT_MS = 15_000;

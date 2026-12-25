@@ -157,7 +157,6 @@ const ingress: MessagingIngress = {
 
 const values = new Map<string, Record<string, string>>();
 const credentials: MessagingCredentials = {
-  keys: () => [...values.keys()],
   status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
   get: (connectionId) => values.get(connectionId) ?? null,
   set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),

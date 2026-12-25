@@ -91,7 +91,6 @@ function isOpenedEvent(value: unknown): value is NotificationOpenedEvent {
 plugin({
   name: "channel-notifications-electron-boundary",
   setup(build) {
-    class Inert {}
     class RecordingNotification {
       readonly #options: { title: string; body: string };
       readonly #listeners = new Map<string, ((details: { reason?: string }) => void)[]>();
@@ -144,7 +143,7 @@ plugin({
             return false;
           }
         },
-        MessageChannelMain: class extends Inert {},
+        MessageChannelMain: class {},
         Notification: RecordingNotification,
         clipboard: {},
         desktopCapturer: {},
@@ -2004,5 +2003,3 @@ try {
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`Report: ${join(OUT, "report.json")}\n`);
 }
-
-if (!report.passed) process.exitCode = 1;

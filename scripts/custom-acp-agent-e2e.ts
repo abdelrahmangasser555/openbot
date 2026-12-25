@@ -248,7 +248,7 @@ try {
   report.modelsNotListed = { message: notListed };
 
   const open = () => {
-    const client = driver.createClient(cli, 20_000, context, undefined);
+    const client = driver.createClient(cli, 20_000, context);
     clients.push(client);
     client.start();
     return client;

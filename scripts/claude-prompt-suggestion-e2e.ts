@@ -158,8 +158,6 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
       () => suggestionSetting,
     );
     this.readHistory = this.#real.readHistory;
@@ -347,10 +345,8 @@ const flagsFor = (sessionId: string) =>
   standInLog().flatMap((entry) =>
     entry.sessionId === sessionId && entry.suggestionFlag !== undefined ? [entry.suggestionFlag] : [],
   );
-const suggestedSince = (sessionId: string, from: number) =>
-  standInLog()
-    .slice(from)
-    .filter((entry) => entry.sessionId === sessionId && entry.suggested !== undefined);
+const suggestedBy = (sessionId: string) =>
+  standInLog().filter((entry) => entry.sessionId === sessionId && entry.suggested !== undefined);
 const suggestedAfterPrompt = (marker: string): string | null => {
   const entries = standInLog();
   const start = entries.findIndex((entry) => entry.prompt?.includes(marker) === true);
@@ -378,10 +374,10 @@ const agents = new AgentService({
   promptSuggestions: () => suggestionSetting,
 });
 const events: AgentEvent[] = [];
-const errors: { agentId: string | null; message: string }[] = [];
+const errors: string[] = [];
 agents.on("event", (event) => {
   events.push(event);
-  if (event.type === "error") errors.push({ agentId: event.agentId ?? null, message: event.message });
+  if (event.type === "error") errors.push(event.message);
 });
 const idle = (agentId: string) =>
   !agents.listQueue(agentId).deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
@@ -507,7 +503,7 @@ try {
   const bravoFirst = await nextCompletion(bravo.id, 0, "the first turn of Bravo to end");
   const bravoSecond = await runTurn(bravo.id, "Bravo second message.");
   const bravoSession = sessionWithPrompt("Bravo first message.");
-  const standInSuggestionsWhileOff = bravoSession ? suggestedSince(bravoSession, 0).length : -1;
+  const standInSuggestionsWhileOff = bravoSession ? suggestedBy(bravoSession).length : -1;
   const suggestionEventsWhileOff = suggestions(bravo.id).length;
   suggestionSetting = true;
   const bravoThird = await runTurn(bravo.id, "Bravo third message after the setting is on.");
@@ -572,7 +568,7 @@ try {
   await suggestionFor(delta.id, deltaTurns.russian, "the Russian suggestion after a Russian message");
   const deltaSession = sessionWithPrompt(SUGGEST_FROM_NOW_MARKER);
   report.cases.chatScripts = {
-    sentByStandIn: deltaSession ? suggestedSince(deltaSession, 0).length : -1,
+    sentByStandIn: deltaSession ? suggestedBy(deltaSession).length : -1,
     shown: Object.fromEntries(
       Object.entries(deltaTurns).map(([name, turnId]) => [
         name,
@@ -601,9 +597,8 @@ try {
   report.cases.everySuggestionFollowsUserTurn = { suggestions: suggestions().length, withoutUserTurn };
   if (withoutUserTurn.length > 0) report.failures.push("A suggestion event has no completed user turn.");
 
-  const agentErrors = errors.map((error) => error.message);
-  report.cases.errors = agentErrors;
-  if (agentErrors.length > 0) report.failures.push(`Errors: ${JSON.stringify(agentErrors)}.`);
+  report.cases.errors = [...errors];
+  if (errors.length > 0) report.failures.push(`Errors: ${JSON.stringify(errors)}.`);
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

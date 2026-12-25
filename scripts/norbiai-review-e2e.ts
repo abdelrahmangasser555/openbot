@@ -10,7 +10,6 @@ type JsonObject = { [key: string]: JsonValue };
 
 type ScenarioResult = {
   name: string;
-  passed: boolean;
   details: string;
 };
 
@@ -308,7 +307,7 @@ function makeToolCall(id: string, name: string, input: JsonObject, isError = fal
   ];
 }
 
-export function makeClaudeStream(output: JsonObject, toolCalls: number, tokens = 1200): string {
+export function makeClaudeStream(output: JsonObject, toolCalls: number): string {
   const lines: string[] = [];
   for (let i = 0; i < toolCalls; i += 1) lines.push(...makeToolCall(`tool-${i + 1}`, "Bash", {}));
   lines.push(
@@ -318,7 +317,7 @@ export function makeClaudeStream(output: JsonObject, toolCalls: number, tokens =
       is_error: false,
       result: JSON.stringify(output),
       structured_output: output,
-      usage: { input_tokens: tokens - 600, cache_read_input_tokens: 600, output_tokens: 100 },
+      usage: { input_tokens: 600, cache_read_input_tokens: 600, output_tokens: 100 },
     }),
   );
   return `${lines.join("\n")}\n`;
@@ -527,7 +526,7 @@ function main(): void {
     };
     const pass = { findings: [], withdrawn: [] };
     const accepted = { stdout: makeClaudeStream(pass, 0) };
-    const check = (name: string, details: string) => results.push({ name, passed: true, details });
+    const check = (name: string, details: string) => results.push({ name, details });
     const commit = (files: Record<string, string>) => {
       for (const [file, text] of Object.entries(files)) {
         const path = join(repoDir, file);

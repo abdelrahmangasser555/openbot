@@ -927,7 +927,7 @@ async function runClaudeReviewer(
     let repeatReads = 0;
     let resultPayload: JsonObject | null = null;
 
-    for (const line of (proc.stdout ?? "").split("\n")) {
+    for (const line of proc.stdout.split("\n")) {
       if (!line.trim()) continue;
       const event = parseJson(line);
       if (!isJsonObject(event)) continue;

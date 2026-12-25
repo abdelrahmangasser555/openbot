@@ -127,20 +127,18 @@ try {
     return installed.find(entry => entry.path === ${JSON.stringify(dist)})?.id;
   })()`);
   assert.ok(extensionId, "Chrome did not load the development extension from this worktree.");
-  {
-    await context.newPage();
-    const restarted = context.waitForEvent("serviceworker", {
-      predicate: (next) => next.url() === `chrome-extension://${extensionId}/background.js`,
-      timeout: WAIT_MS,
-    });
-    await extensions.evaluate(`(async () => {
-      await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true });
-      await chrome.management.setEnabled(${JSON.stringify(extensionId)}, true);
-      await chrome.developerPrivate.reload(${JSON.stringify(extensionId)}, { failQuietly: false });
-    })()`);
-    await extensions.close();
-    await restarted;
-  }
+  await context.newPage();
+  const restarted = context.waitForEvent("serviceworker", {
+    predicate: (next) => next.url() === `chrome-extension://${extensionId}/background.js`,
+    timeout: WAIT_MS,
+  });
+  await extensions.evaluate(`(async () => {
+    await chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true });
+    await chrome.management.setEnabled(${JSON.stringify(extensionId)}, true);
+    await chrome.developerPrivate.reload(${JSON.stringify(extensionId)}, { failQuietly: false });
+  })()`);
+  await extensions.close();
+  await restarted;
 
   const panel =
     context.pages().find((page) => page.url() === "about:blank" || page.url().endsWith("/sidepanel.html")) ??

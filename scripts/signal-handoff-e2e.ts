@@ -387,9 +387,6 @@ interface ReadyFrame {
 
 interface SocketCounts {
   unauthenticated: number;
-  ingress: number;
-  host: number;
-  client: number;
 }
 
 interface SnapshotPayload {

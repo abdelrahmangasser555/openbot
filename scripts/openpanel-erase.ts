@@ -29,7 +29,7 @@ Options:
 
 const PROJECT_ID = "openbot";
 const DATABASE = "openpanel";
-const SSH_HOST = process.env.OPENPANEL_SSH_HOST || "sui-alexandria";
+const SSH_HOST = "sui-alexandria";
 const API_CONTAINER = "self-hosting-op-api-1";
 const REDIS_CONTAINER = "self-hosting-op-kv-1";
 const D1_DATABASE_NAME = "openbot-auth";

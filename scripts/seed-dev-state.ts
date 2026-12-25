@@ -180,7 +180,6 @@ export interface DevelopmentSeedSummary {
   attachments: number;
   teamMembers: number;
   activeInvites: number;
-  sessions: number;
   directThreads: number;
   queuedDeliveries: number;
   memories: number;
@@ -200,7 +199,6 @@ const SEED_SUMMARY = {
   attachments: 14,
   teamMembers: 2,
   activeInvites: 1,
-  sessions: 2,
   directThreads: 1,
   queuedDeliveries: 0,
   memories: 7,
@@ -301,11 +299,8 @@ export async function seedDevelopmentState(options: DevelopmentSeedOptions = {})
   return { ...summary, seeded: true };
 }
 
-export async function isDevelopmentProfileActive(
-  profilePath: string,
-  platform: NodeJS.Platform = process.platform,
-): Promise<boolean> {
-  if (platform === "win32") {
+export async function isDevelopmentProfileActive(profilePath: string): Promise<boolean> {
+  if (process.platform === "win32") {
     try {
       await lstat(join(profilePath, "lockfile"));
       return true;
@@ -338,9 +333,9 @@ export async function isDevelopmentProfileActive(
   }
 }
 
-export async function cleanupSeedOwnedTransfers(profilePath: string, homeDirectory = homedir()): Promise<string[]> {
+export async function cleanupSeedOwnedTransfers(profilePath: string, homeDirectory = homedir()): Promise<void> {
   const directories = await readSeedTransferDirectories(profilePath);
-  return removeTransferDirectories(homeDirectory, directories);
+  await removeTransferDirectories(homeDirectory, directories);
 }
 
 async function buildSeedProfile(
@@ -1602,28 +1597,19 @@ async function seedTeam(profilePath: string, agentStore: AgentStore, clock: Seed
     avatarUrl: null,
   };
   const teamIdentity = await runCauseEffect(team.configureWithAccount("OpenBot Dev Team", owner));
-  const joined = [];
-  for (const member of [
-    { id: "openbot-dev-alice", email: "alice@example.com", name: "Alice Chen", role: "admin" as const },
-  ]) {
-    const invite = await runCauseEffect(team.createInvite(member.role, member.email));
-    joined.push(
-      await runCauseEffect(
-        team.acceptInviteWithAccount(invite.token, {
-          id: member.id,
-          email: member.email,
-          name: member.name,
-          avatarUrl: null,
-        }),
-      ),
-    );
-  }
+  const invite = await runCauseEffect(team.createInvite("admin", "alice@example.com"));
+  const alice = await runCauseEffect(
+    team.acceptInviteWithAccount(invite.token, {
+      id: "openbot-dev-alice",
+      email: "alice@example.com",
+      name: "Alice Chen",
+      avatarUrl: null,
+    }),
+  );
   await runCauseEffect(team.createInvite("member", "new-person@example.com"));
   const ownerSession = await runCauseEffect(team.loginWithAccount(owner));
   await runCauseEffect(team.setEnabledOnLaunch(teamIdentity.serverId, true));
 
-  const [alice] = joined;
-  if (!alice) throw new Error("The development team members could not be created.");
   const chat = new TeamChatStore(agentStore.database);
   chat.sendMessage({
     clientMessageId: "dev-seed-dm-owner-alice-1",
@@ -1688,19 +1674,16 @@ async function readSeedTransferDirectories(profilePath: string): Promise<string[
   }
 }
 
-async function removeTransferDirectories(homeDirectory: string, directories: string[]): Promise<string[]> {
+async function removeTransferDirectories(homeDirectory: string, directories: string[]): Promise<void> {
   const root = resolve(homeDirectory, "OpenBot", "Shared", "Transfers");
   const generatedRoot = resolve(root, "generated");
-  const removed: string[] = [];
   for (const relativePath of directories) {
     if (!GENERATED_DIRECTORY_PATTERN.test(relativePath)) continue;
     const target = resolve(root, ...relativePath.split("/"));
     if (dirname(target) !== generatedRoot) continue;
     if (!(await pathExists(target))) continue;
     await rm(target, { recursive: true, force: true });
-    removed.push(target);
   }
-  return removed;
 }
 
 async function cleanupStagedSeed(
@@ -1737,7 +1720,7 @@ function conversationMessage(
   return {
     id,
     author,
-    source: author === "assistant" ? "assistant" : author,
+    source: author,
     text,
     createdAt: clock.at(millisecondsAgo),
     status: "completed",

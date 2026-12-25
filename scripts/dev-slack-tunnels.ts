@@ -9,28 +9,21 @@ import { closeTunnels, openTunnel, signalTunnelUrl, type TunnelledSpec } from ".
 const logger = createOpenBotLogger("dev-slack");
 
 const SLACK_FILE = ".env.slack-dev";
-const SLACK_KEYS = ["OPENBOT_DEV_SLACK_SIGNING_SECRET"] as const;
 const DEVELOPMENT_SLACK_APP_ID = "A0C5G5XGS83";
 
-export function readSlackDevelopmentValues(text: string, environment: NodeJS.ProcessEnv): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const line of text.split("\n")) {
-    const match = /^\s*(?:export\s+)?([A-Z_]+)\s*=\s*(.*?)\s*$/u.exec(line);
-    const key = match?.[1];
-    if (!key || !SLACK_KEYS.some((allowed) => allowed === key)) continue;
-    values[key] = (match[2] ?? "").replace(/^(['"])(.*)\1$/u, "$2");
-  }
-  for (const key of SLACK_KEYS) {
-    const fromShell = environment[key];
-    if (fromShell) values[key] = fromShell;
-  }
-  return values;
+function readSlackSigningSecret(file: string): string | undefined {
+  const fromShell = process.env.OPENBOT_DEV_SLACK_SIGNING_SECRET;
+  if (fromShell || !existsSync(file)) return fromShell;
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .map((line) => /^\s*(?:export\s+)?OPENBOT_DEV_SLACK_SIGNING_SECRET\s*=\s*(.*?)\s*$/u.exec(line)?.[1])
+    .findLast((value) => value !== undefined)
+    ?.replace(/^(['"])(.*)\1$/u, "$2");
 }
 
 export async function attachSlackTunnels(specs: TunnelledSpec[], projectRoot: string): Promise<() => void> {
-  const file = join(projectRoot, SLACK_FILE);
-  const values = readSlackDevelopmentValues(existsSync(file) ? readFileSync(file, "utf8") : "", process.env);
-  if (!values.OPENBOT_DEV_SLACK_SIGNING_SECRET) {
+  const signingSecret = readSlackSigningSecret(join(projectRoot, SLACK_FILE));
+  if (!signingSecret) {
     throw new Error(`--slack needs OPENBOT_DEV_SLACK_SIGNING_SECRET in ${SLACK_FILE} or the shell.`);
   }
   const signalPort = specs.find((spec) => spec.name === "remote")?.env.REMOTE_SIGNAL_PORT;
@@ -51,8 +44,7 @@ export async function attachSlackTunnels(specs: TunnelledSpec[], projectRoot: st
     };
     for (const spec of specs) {
       Object.assign(spec.env, tunnelled);
-      if (spec.name === "remote")
-        spec.env.SLACK_SIGNING_SECRET = `${DEVELOPMENT_SLACK_APP_ID}:${values.OPENBOT_DEV_SLACK_SIGNING_SECRET}`;
+      if (spec.name === "remote") spec.env.SLACK_SIGNING_SECRET = `${DEVELOPMENT_SLACK_APP_ID}:${signingSecret}`;
     }
     logger.info(
       `Set the development Slack app's request URL to ${signalUrl}/v1/slack/events and its redirect URL to ${apiUrl}/v2/slack/callback.`,

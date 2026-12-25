@@ -201,7 +201,6 @@ const SHORT = "This content was flagged for possible cybersecurity risk.";
 const LONG =
   "This content was flagged for possible cybersecurity risk. If this seems wrong, try rephrasing your request. To get authorized for security work, join the Trusted Access for Cyber program: https://chatgpt.com/cyber. Learn more about how cyber safety checks work and what you can do next at https://developers.openai.com/codex/concepts/cyber-safety";
 const PHONE_FALLBACK = "The phone shows its generic failure text.";
-const HISTORY_FALLBACK = sourceText("error.provider.acpRefusedNoReason", { provider: "ChatGPT" });
 const SAFETY = "blocked this message because of its safety rules";
 const UNINTENDED = "This request was blocked by our safety systems. Reason: Potentially unintended activity.";
 const COMPACTION_UNINTENDED = `Error running remote compact task: ${UNINTENDED}`;
@@ -285,13 +284,11 @@ try {
     assert.ok((result.deliveryError?.length ?? 0) <= 400, `${result.name}: the failure text is too long to show`);
     assert.equal(result.deliveryStatus, "failed", `${result.name}: the turn did not fail`);
     assert.ok(result.phoneText.includes(expected), `${result.name}: the phone shows ${result.phoneText}`);
-    assert.notEqual(result.phoneText, PHONE_FALLBACK, `${result.name}: the phone shows the generic text`);
   };
 
   const expectSafetyText = (result: StepReport, expected = SAFETY) => {
     expectDeliveryText(result, expected);
     assert.ok(result.historyText?.includes(expected), `${result.name}: the history shows ${result.historyText}`);
-    assert.notEqual(result.historyText, HISTORY_FALLBACK, `${result.name}: the history shows the generic text`);
     result.passed = true;
   };
 

@@ -112,19 +112,18 @@ const StatusUpdate = Schema.Struct({
 type StatusUpdate = typeof StatusUpdate.Type;
 const decodeStatus = Schema.decodeUnknownSync(StatusUpdate);
 
-const PostArgs = Schema.Struct({
-  place: Schema.String,
-  text: Schema.String,
-  files: Schema.optional(Schema.Array(Schema.String)),
-});
-type PostArgs = typeof PostArgs.Type;
+interface PostArgs {
+  place: string;
+  text: string;
+  files?: string[];
+}
 
 class FakeAgentPlatform {
   readonly entries: Entry[] = [];
   readonly sent: SentMessage[] = [];
   readonly statuses: StatusUpdate[] = [];
   readonly media = new Map<string, { bytes: Uint8Array; mimeType: string }>();
-  readonly polls: Array<{ offset: string | null; at: number }> = [];
+  readonly polls: Array<{ offset: string | null }> = [];
   readonly contentAuth: string[] = [];
   token = TOKEN;
   refuseUploads: number | null = null;
@@ -243,7 +242,7 @@ class FakeAgentPlatform {
     this.#pollId += 1;
     const pollId = this.#pollId;
     const raw = url.searchParams.get("offset");
-    this.polls.push({ offset: raw, at: Date.now() });
+    this.polls.push({ offset: raw });
     const timeout = Math.min(25, Math.max(0, Number(url.searchParams.get("timeout") ?? 15)));
     const offset = raw === null ? this.#nextOffset : Math.max(0, Number(raw));
     const deadline = Date.now() + timeout * 1_000;
@@ -320,7 +319,7 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-function memoryCredentials(): MessagingCredentials {
+function memoryCredentials(): MessagingCredentials & { keys(): string[] } {
   const values = new Map<string, Record<string, string>>();
   return {
     keys: () => [...values.keys()],

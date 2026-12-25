@@ -25,7 +25,7 @@ const slugPattern = /^[a-z0-9][a-z0-9-]{0,62}$/u;
 const secretPattern =
   /(ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-(?:live|test|proj)-[A-Za-z0-9]{8,}|xox[bpas]-[A-Za-z0-9-]{8,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|phx_[A-Za-z0-9]{8,}|re_[A-Za-z0-9]{8,})/u;
 
-export interface PluginCatalogPaths {
+interface PluginCatalogPaths {
   sourceRoot: string;
   rendererPath: string;
   workerPath: string;
@@ -53,12 +53,12 @@ interface PluginCatalogSpec {
   featured: string[];
 }
 
-export interface PluginPrompt {
+interface PluginPrompt {
   id: string;
   text: string;
 }
 
-export interface PluginAuthField {
+interface PluginAuthField {
   id: string;
   label: string;
   url?: boolean;
@@ -70,13 +70,13 @@ export interface PluginAuthField {
   optional?: boolean;
 }
 
-export interface PluginLinkFlow {
+interface PluginLinkFlow {
   id: string;
   kind: "link";
   label: string;
 }
 
-export interface PluginKeyFlow {
+interface PluginKeyFlow {
   id: string;
   kind: "key";
   label: string;
@@ -85,7 +85,7 @@ export interface PluginKeyFlow {
   docsLabel?: string;
 }
 
-export interface PluginLocalFlow {
+interface PluginLocalFlow {
   id: string;
   kind: "local";
   label: string;
@@ -95,9 +95,9 @@ export interface PluginLocalFlow {
   docsLabel?: string;
 }
 
-export type PluginAuthFlow = PluginLinkFlow | PluginKeyFlow | PluginLocalFlow;
+type PluginAuthFlow = PluginLinkFlow | PluginKeyFlow | PluginLocalFlow;
 
-export interface PluginHttpServer {
+interface PluginHttpServer {
   name: string;
   transport: "http";
   url: string;
@@ -105,7 +105,7 @@ export interface PluginHttpServer {
   auth?: PluginAuthFlow[];
 }
 
-export interface PluginStdioServer {
+interface PluginStdioServer {
   name: string;
   transport: "stdio";
   command: string;
@@ -114,7 +114,7 @@ export interface PluginStdioServer {
   auth?: PluginAuthFlow[];
 }
 
-export type PluginServer = PluginHttpServer | PluginStdioServer;
+type PluginServer = PluginHttpServer | PluginStdioServer;
 
 export interface PluginApp {
   id: string;
@@ -125,7 +125,7 @@ export interface PluginApp {
   macAutomation?: MacAutomationTarget[];
 }
 
-export interface PluginDetail {
+interface PluginDetail {
   slug: string;
   name: string;
   tagline: string;
@@ -219,7 +219,7 @@ function parseCatalogSpec(value: unknown): PluginCatalogSpec {
   };
 }
 
-export function validatePlugin(slug: string, value: unknown, featured: boolean, updatedAt: string): PluginDetail {
+function validatePlugin(slug: string, value: unknown, featured: boolean, updatedAt: string): PluginDetail {
   if (!isDynamicRecord(value)) throw new Error(`Plugin ${slug} is invalid.`);
   if (value.slug !== slug) throw new Error(`Plugin ${slug} names itself ${String(value.slug)}.`);
   const text = (field: string): string => {
@@ -777,12 +777,11 @@ function renderWorkerModule(spec: PluginCatalogSpec, plugins: PluginDetail[]): s
     slug: plugin.slug,
     version: plugin.version,
     featured: spec.featured.includes(plugin.slug),
-    detailSha256: sha256(jsonLiteral(details[plugin.slug])),
   }));
   const index = {
     schemaVersion: spec.schemaVersion,
     catalogVersion: spec.catalogVersion,
-    catalogSha256: sha256(jsonLiteral({ updatedAt: spec.updatedAt, plugins: entries })),
+    catalogSha256: sha256(jsonLiteral({ updatedAt: spec.updatedAt, plugins: entries, details })),
     updatedAt: spec.updatedAt,
     plugins: entries,
   };
@@ -799,7 +798,7 @@ export interface PluginCatalogIndex {
   catalogSha256: string;
   /** When the catalog last changed. The public site dates its listing pages by it. */
   updatedAt: string;
-  plugins: Array<{ slug: string; version: string; featured: boolean; detailSha256: string }>;
+  plugins: Array<{ slug: string; version: string; featured: boolean }>;
 }
 
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = ${tsLiteral(index)};
@@ -891,7 +890,6 @@ function renderSnapshot(spec: PluginCatalogSpec, plugins: PluginDetail[]): Array
         slug: plugin.slug,
         version: plugin.version,
         featured: spec.featured.includes(plugin.slug),
-        detailSha256: sha256(jsonLiteral(details[plugin.slug])),
       })),
     }),
   });

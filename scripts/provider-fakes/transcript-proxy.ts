@@ -21,9 +21,7 @@ const known = [
   user.homedir,
   user.username,
   hostname(),
-  ...Object.entries(process.env)
-    .filter(([name, value]) => value !== undefined && isSecretName(name))
-    .map(([, value]) => value ?? ""),
+  ...Object.entries(process.env).flatMap(([name, value]) => (value !== undefined && isSecretName(name) ? [value] : [])),
   ...(Array.isArray(extra) ? extra.filter((entry): entry is string => typeof entry === "string") : []),
 ];
 const redactor = createTranscriptRedactor(known);

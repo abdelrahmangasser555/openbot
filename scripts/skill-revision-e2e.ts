@@ -16,7 +16,6 @@ import { Effect, Exit, Schema } from "effect";
 import { zipSync } from "fflate";
 import { runLocalSkillTool } from "../src/backend/agent/skill-tools";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
-import { isMissingFileError } from "../src/backend/file-errors";
 import { AgentTemplateService } from "../src/main/agent-template-service";
 import { localSkillLearner } from "../src/main/local-skill-learner";
 import { LocalSkillLibrary } from "../src/main/local-skill-library";
@@ -35,6 +34,7 @@ const report: {
   status: "running" | "pass" | "fail";
   cases: CaseReport[];
   events: SkillConversationEvent[];
+  error?: string;
 } = { status: "running", cases: [], events: [] };
 
 const decodeLock = Schema.decodeUnknownSync(
@@ -57,7 +57,6 @@ const skillFile = (body: string) =>
 const V1 = skillFile("1. Collect the numbers.\n2. Write a long summary.");
 const V2 = skillFile("1. Collect the numbers.\n2. Write three bullets, no summary.");
 const V3 = skillFile("1. Collect the numbers from the CSV column `total_eur`.\n2. Write three bullets, no summary.");
-const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 const HELPER = "helper";
 const helperFile = (body: string) => `---\nname: ${HELPER}\ndescription: Help with the task.\n---\n${body}\n`;
@@ -473,7 +472,7 @@ async function main(): Promise<void> {
       assert.ok(String(revised.cause).includes("was saved as revision 4"));
       assert.equal((await Effect.runPromise(library.get(skillId))).version, 4);
       assert.equal(await readFile(join(callerWorkspace, ".claude/skills", SLUG, "SKILL.md"), "utf8"), edited);
-      assert.equal(hash(await readFile(join(callerWorkspace, ".agents/skills", SLUG, "SKILL.md"), "utf8")), hash(V3));
+      assert.equal(await readFile(join(callerWorkspace, ".agents/skills", SLUG, "SKILL.md"), "utf8"), V3);
     });
 
     await scenario("create quotes an unquoted colon in the frontmatter", async () => {
@@ -920,17 +919,16 @@ async function main(): Promise<void> {
       assert.equal(await readFile(child, "utf8"), text("own-pack-child", "Child two."));
     });
   } finally {
-    await rm(base, { recursive: true, force: true }).catch((error: unknown) => {
-      if (!isMissingFileError(error)) throw error;
-    });
+    await rm(base, { recursive: true, force: true });
   }
   report.status = report.cases.every((item) => item.status === "pass") ? "pass" : "fail";
 }
 
-await main().catch(() => {
+await main().catch((error: unknown) => {
   report.status = "fail";
+  report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 });
 await mkdir(".openbot-build", { recursive: true });
 await writeFile(".openbot-build/skill-revision-e2e.json", `${JSON.stringify(report, null, 2)}\n`);
-process.stdout.write(`${JSON.stringify({ status: report.status, cases: report.cases })}\n`);
+process.stdout.write(`${JSON.stringify({ status: report.status, cases: report.cases, error: report.error })}\n`);
 process.exitCode = report.status === "pass" ? 0 : 1;

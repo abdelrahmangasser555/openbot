@@ -181,10 +181,6 @@ export function summarizeRuns(runs: readonly RunResult[]): Record<string, Metric
   return metrics;
 }
 
-export function kilobytesToMegabytes(kilobytes: number): number {
-  return round(kilobytes / KB_PER_MB);
-}
-
 const HEADLINE_METRICS: readonly string[] = [
   "mem.total",
   "mem.main",

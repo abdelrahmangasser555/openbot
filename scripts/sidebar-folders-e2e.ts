@@ -87,7 +87,6 @@ const report: { passed: boolean; findings: string[]; unverified: string[]; steps
   findings: [],
   unverified: [
     "The desktop and iPhone sidebars. This check drives the host contract only; the Sidebar stories show the desktop tree.",
-    "Instance transfer. Its export file has no field for the parents, so a moved instance gets its folders at the top level.",
   ],
   steps: [],
 };
@@ -665,13 +664,9 @@ try {
       body: { type: "create", name: "Old client", parentId: tree.clients },
     });
     const afterCreate = current().sidebar.getSnapshot();
-    if (created.status !== 200) {
-      assert.equal(created.status, 400, `The released create returned ${created.status}.`);
-      assert.ok(afterCreate.sections.every((section) => section.name !== "Old client"));
-    } else {
-      const oldClient = sectionIdNamed(afterCreate, "Old client");
-      assert.equal(parentOf(afterCreate, oldClient), undefined, "The released route nested a folder.");
-    }
+    assert.equal(created.status, 200, `The released create returned ${created.status}.`);
+    const oldClient = sectionIdNamed(afterCreate, "Old client");
+    assert.equal(parentOf(afterCreate, oldClient), undefined, "The released route nested a folder.");
     const renamed = await call("POST", TEAM_API_ROUTES.sidebarLayout.actions, {
       token: setup.memberToken,
       protocol: TEAM_PROTOCOL_V7,

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { DEFAULT_PROVIDER_ACCOUNT_ID, MAX_PROVIDER_ACCOUNTS } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -31,7 +32,6 @@ import { sourceText } from "@openbot/i18n/source";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import { ProviderAccountStore } from "../src/backend/agent/provider-account-store";
-import { providerLabel } from "../src/backend/agent/thread-items";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentLifecycleFailed, AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -210,7 +210,10 @@ function accountLimitFailure() {
   return new AgentLifecycleFailed({
     operation: "connectProviderAccount",
     cause: new Error(
-      sourceText("error.provider.accountLimit", { provider: providerLabel(PROVIDER), limit: MAX_PROVIDER_ACCOUNTS }),
+      sourceText("error.provider.accountLimit", {
+        provider: agentProviderName(PROVIDER),
+        limit: MAX_PROVIDER_ACCOUNTS,
+      }),
     ),
   });
 }
@@ -602,7 +605,7 @@ try {
   await step("the host refuses the 101st account", async () => {
     const extra = await addAccount(token, PROVIDER_MANY_ACCOUNTS_V2_LIMIT + 1);
     const limit = sourceText("error.provider.accountLimit", {
-      provider: providerLabel(PROVIDER),
+      provider: agentProviderName(PROVIDER),
       limit: MAX_PROVIDER_ACCOUNTS,
     });
     assert.equal(extra.status, 409, `Expected 409, got ${extra.status}.`);

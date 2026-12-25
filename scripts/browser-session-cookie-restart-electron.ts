@@ -69,7 +69,7 @@ async function main(): Promise<void> {
     const fixturePort = await listenOnLoopback(server);
     const page = (name: string) => `http://127.0.0.1:${fixturePort}/${name}`;
     await app.whenReady();
-    browser = new BrowserHost(newWindow(), join(fixtureRoot, "downloads"), statePath, hostOptions);
+    browser = new BrowserHost(hiddenFixtureWindow(), join(fixtureRoot, "downloads"), statePath, hostOptions);
     const host = browser;
     const openLoaded = async (url: string, open: () => Promise<{ id: string }>) => {
       const loaded = loadedContents(host, url);
@@ -187,10 +187,6 @@ async function cookieNamed(partition: string, name: string): Promise<Cookie> {
   const cookie = (await cookies(partition)).find((candidate) => candidate.name === name);
   assert(cookie, `Missing cookie ${name} in ${partition}.`);
   return cookie;
-}
-
-function newWindow(): BrowserWindow {
-  return hiddenFixtureWindow();
 }
 
 function loadedContents(host: BrowserHost, url: string): Promise<WebContents> {

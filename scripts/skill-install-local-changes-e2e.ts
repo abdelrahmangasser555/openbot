@@ -440,7 +440,7 @@ await scenario("N An own skill with the same name and other files stays and name
   assert.equal(install, sourceText("error.skill.ownSkillExists", { slug: context.slug }));
   const kept = await readFile(ownFile, "utf8");
   assert.equal(kept, ownText);
-  return { install, kept: kept === ownText ? "unchanged" : "changed" };
+  return { install, kept: "unchanged" };
 });
 
 async function editAndSaveRevision2(context: Context): Promise<void> {

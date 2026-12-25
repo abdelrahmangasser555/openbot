@@ -377,7 +377,7 @@ async function main() {
       createdAt: new Date().toISOString(),
       commit: await commit(),
       metro,
-      device: target.deviceName ?? null,
+      device: target.deviceName,
       app,
       runs,
       screens: cases.map((screen) => {

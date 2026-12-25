@@ -22,7 +22,6 @@ interface Report {
   clientError?: string;
   cancelReason?: string;
   cardAfterCancel?: CardState;
-  answer?: string;
   cardAfterAnswer?: CardState;
   cardAfterSkip?: CardState;
   lateAnswers?: string[];
@@ -208,7 +207,6 @@ try {
   const prompt = registry.pendingPrompts()[0];
   assert.ok(prompt?.detached, "The card waits for a late answer.");
   await runCauseEffect(registry.respondToPrompt({ requestId: prompt.requestId, answers: { walk: ["Hold"] } }));
-  report.answer = "accepted";
   report.cardAfterAnswer = card(turn);
   assert.deepEqual(report.cardAfterAnswer, {
     status: "answered",

@@ -218,7 +218,6 @@ async function main(): Promise<void> {
 
   try {
     await openEmail();
-    const before = await withImap(target, async (client) => draftsFolder(await client.list())?.path ?? null);
 
     (await step("new-email-autosaves-full-text", async () => {
       await newEmail(`New ${marker}`);
@@ -347,7 +346,6 @@ async function main(): Promise<void> {
         (found) => found.length === 1 && found[0]?.subject === `Flush ${marker}`,
         "the draft saved when the page unloads",
       );
-      await page.locator("body").waitFor();
     });
 
     await step("reload-during-undo-delivers", async () => {
@@ -373,10 +371,7 @@ async function main(): Promise<void> {
         (found) => found.length > 0,
         "the mail sent when the page unloads",
       );
-      await page.locator("body").waitFor();
     });
-
-    steps.push({ name: `drafts-folder-before:${before ?? "none"}`, passed: true, ms: 0 });
   } finally {
     await withImap(target, async (client) => {
       const folders = await client.list();

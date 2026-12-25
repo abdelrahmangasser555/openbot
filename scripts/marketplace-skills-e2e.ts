@@ -225,16 +225,6 @@ try {
   steps.push("a remove commits after the Marketplace closes");
 
   await openSkills();
-  const local = marketplace.getByRole("button", { name: "Open smoke-hello", exact: true });
-  if ((await local.count()) > 0) {
-    await local.click();
-    await marketplace.getByRole("heading", { name: "smoke-hello", exact: true }).first().waitFor();
-    await marketplace.getByRole("switch", { name: "smoke-hello for Chief" }).waitFor();
-    steps.push("local skill page opens with its agents");
-  } else {
-    steps.push("no local skill on this profile");
-  }
-
   mkdirSync(OUT, { recursive: true });
   await page.screenshot({ path: resolve(OUT, "skills.png") });
   const report = { passed: true, steps, consoleErrors };

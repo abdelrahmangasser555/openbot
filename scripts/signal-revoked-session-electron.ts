@@ -262,14 +262,7 @@ async function clientSession(
   url: string,
 ): Promise<{ sessionId: string; peerId: string }> {
   const sessionId = `session-${name}-${randomUUID()}`;
-  const peerId = await page(
-    z.string(),
-    "connectClient",
-    name,
-    sessionId,
-    url,
-    await ticket({ sessionId, userId, role: "owner" }),
-  );
+  const peerId = await page(z.string(), "connectClient", name, url, await ticket({ sessionId, userId, role: "owner" }));
   return { sessionId, peerId };
 }
 
@@ -279,11 +272,10 @@ async function hostSignalDown(): Promise<void> {
   await page(z.unknown(), "waitHostEvent", from, { type: "signal-closed", peerId: HOST_ID }, 10_000);
 }
 
-async function hostSignalUp(): Promise<number> {
+async function hostSignalUp(): Promise<void> {
   const from = await page(z.number(), "mark");
   hostProxy.unblock();
   await page(z.unknown(), "waitHostEvent", from, { type: "signal-ready", peerId: HOST_ID }, HOST_RECONNECT_MS);
-  return Date.now();
 }
 
 async function staleChannelEvidence(

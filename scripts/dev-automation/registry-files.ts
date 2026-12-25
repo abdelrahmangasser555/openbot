@@ -18,11 +18,8 @@ function rejectForeignOwner(directory: string): never {
   throw registryUnavailable(`${directory} is not owned by this user`);
 }
 
-export function assertOwnerOnlyDirectory(
-  directory: string,
-  stats: DirectoryOwnership,
-  owner = process.getuid?.(),
-): void {
+export function assertOwnerOnlyDirectory(directory: string, stats: DirectoryOwnership): void {
+  const owner = process.getuid?.();
   if (stats.symbolicLink || (owner !== undefined && stats.uid !== owner)) rejectForeignOwner(directory);
   if ((stats.mode & 0o077) !== 0) {
     throw new Error(
@@ -173,12 +170,9 @@ function readWindowsProcessStartedAt(pid: number): number | null {
 
 export type RecordedProcessState = "live" | "gone" | "unverified";
 
-export function verifyRecordedProcess(
-  entry: { pid: number; startedAt: number },
-  readStartedAt: (pid: number) => number | null = readProcessStartedAt,
-): RecordedProcessState {
+export function verifyRecordedProcess(entry: { pid: number; startedAt: number }): RecordedProcessState {
   if (!isProcessAlive(entry.pid)) return "gone";
-  const startedAt = readStartedAt(entry.pid);
+  const startedAt = readProcessStartedAt(entry.pid);
   if (startedAt === null) return "unverified";
   return isRecordedProcess(entry, startedAt) ? "live" : "gone";
 }
@@ -201,8 +195,8 @@ function hasWindowsChildProcess(pid: number) {
   }
 }
 
-export function isProcessGroupAlive(pid: number, platform: NodeJS.Platform = process.platform): boolean {
-  if (platform === "win32") {
+export function isProcessGroupAlive(pid: number): boolean {
+  if (process.platform === "win32") {
     return hasWindowsChildProcess(pid);
   }
   try {
@@ -222,6 +216,6 @@ function processExists(pid: number): boolean {
   }
 }
 
-export function outlivedProcessGroup(pid: number, platform: NodeJS.Platform = process.platform): boolean {
-  return (platform === "win32" || !processExists(pid)) && isProcessGroupAlive(pid, platform);
+export function outlivedProcessGroup(pid: number): boolean {
+  return (process.platform === "win32" || !processExists(pid)) && isProcessGroupAlive(pid);
 }

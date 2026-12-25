@@ -50,7 +50,6 @@ interface Outcome {
   stderr: string;
   exit: { code: number | null; signal: string | null } | null;
   error: { message: string; code: string | null } | null;
-  exitAfterError: boolean;
 }
 
 interface Timing {

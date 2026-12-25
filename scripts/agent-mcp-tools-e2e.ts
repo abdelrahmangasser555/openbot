@@ -257,8 +257,6 @@ interface LateServerBehavior {
 }
 
 interface LateStdioStartReport {
-  sessions: number;
-  processesBeforeCalls: number;
   failures: string[];
   alwaysStarted: string[];
 }
@@ -608,7 +606,7 @@ async function checkLateStdioStart(folder: string): Promise<LateStdioStartReport
   await capabilities.learn();
   await capabilities.learn({ roots: true });
   assert.equal(capabilities.pids().length, 2, "another client capability starts the server");
-  return { sessions: 5, processesBeforeCalls: 0, failures, alwaysStarted };
+  return { failures, alwaysStarted };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-agent-mcp-tools-"));

@@ -1334,5 +1334,5 @@ case $command in
   start) start "$@" ;;
   resume) resume "$@" ;;
   discard) discard "$@" ;;
-  *) fail "usage: $0 prepare|upgrade|update|offer|withdraw|packages|install-packages|export|import|restore|start|resume|discard (the top of this file has the arguments)" ;;
+  *) fail "usage: $0 prepare|upgrade|update|offer|withdraw|packages|install-packages|export|import|restore|start|resume|discard" ;;
 esac

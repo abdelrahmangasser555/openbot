@@ -182,7 +182,7 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
     await writeFile(join(staging, "agents.json"), stableJson(agents));
     await writeFile(join(staging, "UPSTREAM_NOTICES.md"), notices);
 
-    const checksumPaths = (await listRelativeFiles(staging)).filter((path) => path !== "SHA256SUMS");
+    const checksumPaths = await listRelativeFiles(staging);
     const checksums = await Promise.all(
       checksumPaths.map(async (path) => `${sha256(await readFile(join(staging, path)))}  ${path}`),
     );
@@ -194,7 +194,7 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
   }
 }
 
-export function validateSkillMarkdown(slug: string, markdown: string): void {
+function validateSkillMarkdown(slug: string, markdown: string): void {
   if (!markdown.startsWith("---\n")) throw new Error(`${slug}/SKILL.md must start with YAML frontmatter.`);
   if (dependencyPattern.test(markdown)) {
     throw new Error(`${slug}/SKILL.md requires a forbidden external dependency or network resource.`);
@@ -487,7 +487,6 @@ async function loadCatalogSpec(): Promise<CatalogSpec> {
 }
 
 function parseRetiredAgents(value: unknown): string[] {
-  if (value === undefined) return [];
   if (
     !isDynamicRecord(value) ||
     !Array.isArray(value.agents) ||

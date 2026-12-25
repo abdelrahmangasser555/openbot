@@ -472,7 +472,7 @@ stage() {
   [ -n "$current" ] || fail "The installed version is not known."
   newer "$version" "$current" || return 0
   [ -d "$INSTALL/staged" ] && return 0
-  echo "Staging OpenBot $version (installed: ${current:-unknown})."
+  echo "Staging OpenBot $version (installed: $current)."
   work=$(mktemp -d "$SCRATCH/openbot-update.XXXXXX")
   trap 'rm -rf "$work"; rm -f "$STATE"' EXIT
   download "$RELEASES/download/v$version/$path" "$work/OpenBot.AppImage" "$size"

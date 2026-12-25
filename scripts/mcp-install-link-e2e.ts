@@ -3,7 +3,6 @@ import { spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
-  createMcpInstallShareUrl,
   createOpenBotMcpInstallUrl,
   createWebAppMcpInstallPath,
   isMcpInstallRequest,
@@ -51,12 +50,9 @@ const refused = (reason: McpInstallRefusal, name: string | null): McpInstallRequ
   name,
 });
 
-const share = createMcpInstallShareUrl(EXAMPLE);
+const share =
+  "https://openbot.run/mcp/install?name=t3code&config=eyJ0eXBlIjoiaHR0cCIsInVybCI6Imh0dHBzOi8vZXhhbXBsZS5jb20vbWNwIn0%3D";
 const scheme = createOpenBotMcpInstallUrl(EXAMPLE);
-assert.equal(
-  share,
-  "https://openbot.run/mcp/install?name=t3code&config=eyJ0eXBlIjoiaHR0cCIsInVybCI6Imh0dHBzOi8vZXhhbXBsZS5jb20vbWNwIn0%3D",
-);
 assert.equal(
   scheme,
   "openbot://mcp/install?name=t3code&config=eyJ0eXBlIjoiaHR0cCIsInVybCI6Imh0dHBzOi8vZXhhbXBsZS5jb20vbWNwIn0%3D",

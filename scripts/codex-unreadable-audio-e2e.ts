@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -40,7 +41,6 @@ mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
-const { providerLabel } = await import("../src/backend/agent/thread-items");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -234,7 +234,7 @@ agents.on("event", (event: AgentEvent) => {
 
 const unreadableText = sourceText("error.provider.codexAudioUnreadable");
 const refusedText = sourceText("error.provider.codexAudioRefused");
-const refusedImageText = sourceText("error.provider.imageUnreadable", { provider: providerLabel("codex") });
+const refusedImageText = sourceText("error.provider.imageUnreadable", { provider: agentProviderName("codex") });
 const FIRST_MESSAGE = "Remember the code word HERON.";
 const CLIP_MESSAGE = "Review the clip review.mp4.";
 

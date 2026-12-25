@@ -11,7 +11,6 @@ import {
   type AcpFlavor,
   CURSOR_ACP_FLAVOR,
   customAgentFlavor,
-  DEFAULT_ACP_FLAVOR,
   DEVIN_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
   HERMES_ACP_FLAVOR,
@@ -1108,7 +1107,7 @@ try {
   assert.equal(report.slowResume.resumes, 1, "The session is resumed once.");
 
   const noLoadLog = join(root, "no-load.jsonl");
-  const noLoad = await open("cline", DEFAULT_ACP_FLAVOR, noLoadLog, { FAKE_NO_LOAD: "1" });
+  const noLoad = await open("cline", {}, noLoadLog, { FAKE_NO_LOAD: "1" });
   const noLoadThread = await startThread(noLoad, { cwd: workspace });
   const noLoadTurn = runTurn(noLoad, noLoadThread, { text: "hang", timeoutMs: 30_000 });
   await waitForEntry(noLoadLog, (entry) => entry.event === "prompt" && entry.text === "hang");
@@ -1128,7 +1127,7 @@ try {
   assert.equal(report.noLoad.sessionsOpened, 0, "The agent keeps its session.");
   assert.equal(report.noLoad.loads, 0, "OpenBot does not try to open the session again.");
 
-  const silentNew = await open("cline", DEFAULT_ACP_FLAVOR, join(root, "silent-new.jsonl"), { FAKE_SILENT_NEW: "1" });
+  const silentNew = await open("cline", {}, join(root, "silent-new.jsonl"), { FAKE_SILENT_NEW: "1" });
   const silentStart = await timed(() =>
     startThread(silentNew, { cwd: workspace }).then(
       () => "",

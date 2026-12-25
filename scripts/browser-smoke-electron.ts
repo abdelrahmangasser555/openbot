@@ -24,6 +24,7 @@ import { saveBrowserScreenshot } from "../src/backend/agent/browser-screenshot-f
 import { BrowserUploads } from "../src/backend/agent/browser-uploads";
 import { attachmentCall } from "../src/backend/attachment-effects";
 import { CONSENT_WORLD } from "../src/backend/browser-consent";
+import { BrowserControlSessions } from "../src/backend/browser-control-sessions";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type DynamicToolResult, getString, TEXT_ONLY_MODEL_IMAGE_NOTE } from "../src/backend/protocol";
@@ -159,10 +160,7 @@ const server = createServer((request, response) => {
       <p id="result">Signed out</p><script>
       document.cookie='popup_session=shared; Path=/';
       addEventListener('resize', () => {
-        const expected = window.callbackViewport;
-        if (expected) {
-          window.callbackExpired = true;
-        }
+        if (window.callbackViewport) window.callbackExpired = true;
       });
       addEventListener('message', event => {
         if (event.origin === location.origin && event.data === 'signed-in') document.querySelector('#result').textContent = window.callbackExpired ? 'Sign-in expired after resize' : 'Signed in';
@@ -749,15 +747,7 @@ const server = createServer((request, response) => {
     <button aria-label="Save" onclick="document.querySelector('output').textContent = document.querySelector('input').value + '|input:' + document.querySelector('input').dataset.trusted + '|click:' + event.isTrusted">Save</button>
     <a href="/child" target="_blank">Child</a>
     <a href="/download" download>Download</a>
-    <output>empty</output>
-    <script>
-      window.smokePointerEvents = [];
-      for (const type of ['pointerdown', 'pointerup', 'click']) {
-        document.addEventListener(type, event => {
-          window.smokePointerEvents.push({ type, target: event.target.tagName, x: event.clientX, y: event.clientY, trusted: event.isTrusted });
-        }, true);
-      }
-    </script>`);
+    <output>empty</output>`);
 });
 
 const HANG_LIMIT_MS = 10 * 60_000;
@@ -2370,7 +2360,10 @@ async function main(): Promise<void> {
     if (canvaLive) await runCanvaLiveProbe(browser);
     if (framerLive) await runFramerLiveProbe(browser, panelBounds);
     if (amazonLive) await runAmazonLiveProbe(browser);
-    await expectFailure(() => runCauseEffect(browser.act(tab.id, first.revision, { type: "click", ref: save.ref })));
+    await expectFailure(
+      () => runCauseEffect(browser.act(tab.id, first.revision, { type: "click", ref: save.ref })),
+      /Stale browser references/u,
+    );
 
     const current = await runCauseEffect(browser.snapshot(tab.id));
     const child = current.elements.find((element) => element.name === "Child");
@@ -2414,13 +2407,16 @@ async function main(): Promise<void> {
     }
     process.stdout.write("BrowserHost: top-level cache revalidation passed.\n");
 
-    await expectFailure(() => runCauseEffect(browser.open("file:///etc/passwd")));
+    await expectFailure(
+      () => runCauseEffect(browser.open("file:///etc/passwd")),
+      /Only HTTP\(S\) browser URLs are allowed/u,
+    );
     const tabIdsBeforeAbort = new Set(browser.listTabs().map((tab) => tab.id));
     const agentAbort = await callBrowserTool(browser, "open", { url: `${origin}/abort` });
     if (agentAbort.success || browser.listTabs().length !== tabIdsBeforeAbort.size) {
       throw new Error("A failed navigation leaked a browser tab.");
     }
-    await expectFailure(() => runCauseEffect(browser.open(`${origin}/abort`)));
+    await expectFailure(() => runCauseEffect(browser.open(`${origin}/abort`)), /Unable to open/u);
     const keptTabs = browser.listTabs().filter((tab) => !tabIdsBeforeAbort.has(tab.id));
     if (keptTabs.length !== 1 || keptTabs[0]?.url !== `${origin}/abort`) {
       throw new Error("A person's failed navigation did not keep its tab.");
@@ -2512,7 +2508,7 @@ async function main(): Promise<void> {
     if (!controlledTabIds.some(Boolean)) {
       throw new Error("Opening a page did not bind browser control to the new tab.");
     }
-    await new Promise((resolve) => setTimeout(resolve, BrowserHost.CONTROL_IDLE_GRACE_MS + 100));
+    await new Promise((resolve) => setTimeout(resolve, BrowserControlSessions.IDLE_GRACE_MS + 100));
     if (browser.getControlState().sessions.length !== 0 || !controlPhases.includes("ended")) {
       throw new Error("Browser control indicator did not clear after the idle grace period.");
     }
@@ -3926,33 +3922,27 @@ async function runStalledOpenScenario(browser: BrowserHost, origin: string): Pro
 async function runBackgroundScenario(browser: BrowserHost, origin: string): Promise<void> {
   const tab = await runCauseEffect(browser.open(origin, "smoke-thread", "smoke-bot"));
   const other = await runCauseEffect(browser.open(`${origin}/child`, "other-thread", "other-agent"));
-  const failures: string[] = [];
   try {
-    try {
-      const first = await runCauseEffect(browser.snapshot(tab.id));
-      const input = first.elements.find((element) => element.name === "Task");
-      if (!input) throw new Error("Background page did not expose Task.");
-      const typed = await runCauseEffect(
-        browser.act(tab.id, first.revision, { type: "type", ref: input.ref, text: "background" }),
-      );
-      if (!typed.text.includes("typed:background|input:true")) {
-        const pages = await Promise.all(
-          webContents
-            .getAllWebContents()
-            .filter((contents) => !contents.isDestroyed() && contents.getURL() === `${origin}/`)
-            .map((contents) =>
-              contents.executeJavaScript(
-                "JSON.stringify({ keys: window.smokeKeys ?? '', value: document.querySelector('input')?.value, active: document.activeElement?.ariaLabel ?? document.activeElement?.localName, focus: document.hasFocus(), visibility: document.visibilityState, size: [innerWidth, innerHeight] })",
-                true,
-              ),
+    const first = await runCauseEffect(browser.snapshot(tab.id));
+    const input = first.elements.find((element) => element.name === "Task");
+    if (!input) throw new Error("Background page did not expose Task.");
+    const typed = await runCauseEffect(
+      browser.act(tab.id, first.revision, { type: "type", ref: input.ref, text: "background" }),
+    );
+    if (!typed.text.includes("typed:background|input:true")) {
+      const pages = await Promise.all(
+        webContents
+          .getAllWebContents()
+          .filter((contents) => !contents.isDestroyed() && contents.getURL() === `${origin}/`)
+          .map((contents) =>
+            contents.executeJavaScript(
+              "JSON.stringify({ keys: window.smokeKeys ?? '', value: document.querySelector('input')?.value, active: document.activeElement?.ariaLabel ?? document.activeElement?.localName, focus: document.hasFocus(), visibility: document.visibilityState, size: [innerWidth, innerHeight] })",
+              true,
             ),
-        );
-        throw new Error(`Background input was not native: ${typed.text} ${pages.join(" ")}`);
-      }
-    } catch (error) {
-      failures.push(`input: ${String(error)}`);
+          ),
+      );
+      throw new Error(`Background input was not native: ${typed.text} ${pages.join(" ")}`);
     }
-    if (failures.length) throw new Error(`Background browser failed: ${failures.join("; ")}`);
   } finally {
     await runCauseEffect(browser.close(tab.id));
     await runCauseEffect(browser.close(other.id));
@@ -5579,7 +5569,7 @@ async function runToolBoundaryScenario(browser: BrowserHost, origin: string): Pr
 }
 
 async function runPersistencePhase(root: string, origin: string, phase: string): Promise<void> {
-  if (!new Set(["write", "read", "clear", "verify-cleared", "read-clear"]).has(phase)) {
+  if (!new Set(["write", "read-clear", "verify-cleared"]).has(phase)) {
     throw new Error(`Unknown persistence phase: ${phase}`);
   }
   await app.whenReady();
@@ -5592,7 +5582,7 @@ async function runPersistencePhase(root: string, origin: string, phase: string):
       await checkOnePersistencePage(browser, origin, "clear", false);
       await runCauseEffect(browser.flushPersistentStorage());
     } else {
-      await checkOnePersistencePage(browser, origin, phase, phase === "write" || phase === "read");
+      await checkOnePersistencePage(browser, origin, phase, phase === "write");
       await runCauseEffect(browser.flushPersistentStorage());
     }
   } finally {
@@ -5850,9 +5840,7 @@ async function runPopupScenario(browser: BrowserHost, origin: string): Promise<v
         throw new Error("Duplicate named popup.");
       if (button !== "Iframe sign-in") await runCauseEffect(browser.reload(parent.id));
       if (!browser.listTabs().some((tab) => tab.id === popup.id)) throw new Error("Parent reload closed popup.");
-      await contents.executeJavaScript(
-        "window.callbackExpired = false; window.callbackViewport = { width: innerWidth, height: innerHeight, scale: devicePixelRatio }; void 0",
-      );
+      await contents.executeJavaScript("window.callbackExpired = false; window.callbackViewport = true; void 0");
       await runCauseEffect(browser.capturePreview(parent.id));
       await click(popup.id, "button", "Use test account");
       await waitFor(
@@ -6634,13 +6622,8 @@ async function waitForGoogleSnapshot(
   throw new Error("Timed out waiting for the Google sign-in step.");
 }
 
-async function expectFailure(operation: () => Promise<unknown>): Promise<void> {
-  try {
-    await operation();
-  } catch {
-    return;
-  }
-  throw new Error("Expected operation to fail.");
+async function expectFailure(operation: () => Promise<unknown>, message: RegExp): Promise<void> {
+  await assert.rejects(operation, { message });
 }
 
 interface FinishedDownload {

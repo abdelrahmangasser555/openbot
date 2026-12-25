@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import {
   type AgentAccessChange,
   decodeWorkflowFile,
@@ -135,7 +136,6 @@ import {
 } from "@openbot/team-client/workflow-decoding";
 import { plugin } from "bun";
 import { Effect } from "effect";
-import { providerLabel } from "../src/backend/agent/thread-items";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -2623,7 +2623,7 @@ try {
       assert.equal(missing.status, "failed");
       assert.equal(
         missing.error,
-        sourceText("error.provider.accountNotFound", { provider: providerLabel("codex") }),
+        sourceText("error.provider.accountNotFound", { provider: agentProviderName("codex") }),
         JSON.stringify(missing.error),
       );
       const own = await run("");

@@ -34,11 +34,19 @@ const returnedKeyring = {
 interface Step {
   name: string;
   passed: boolean;
+  error?: string;
 }
 const report: { steps: Step[]; passed: boolean } = { steps: [], passed: false };
 const step = async (name: string, check: () => Promise<void>) => {
-  await check();
-  report.steps.push({ name, passed: true });
+  const entry: Step = { name, passed: false };
+  report.steps.push(entry);
+  try {
+    await check();
+    entry.passed = true;
+  } catch (error) {
+    entry.error = error instanceof Error ? error.message : String(error);
+    throw error;
+  }
 };
 const envelopeSchema = z.object({ connections: z.record(z.string(), z.string()) });
 const entries = () => envelopeSchema.parse(JSON.parse(readFileSync(path, "utf8"))).connections;

@@ -48,25 +48,17 @@ interface ResponsesRequest {
   tools?: Array<{ name?: string }>;
 }
 
-interface ModelItem {
-  type: string;
-  id: string;
-  role: string;
-  content: Array<{ type: string; text: string }>;
-}
-
 async function startFakeModel() {
   const offered: string[][] = [];
   const server = modelStreamServer((body) => {
     const parsed: ResponsesRequest = JSON.parse(body || "{}");
     offered.push((parsed.tools ?? []).flatMap((tool) => (tool.name?.startsWith("mcp__") ? [tool.name] : [])).sort());
-    const item: ModelItem = {
+    return {
       type: "message",
       role: "assistant",
       id: "m",
       content: [{ type: "output_text", text: "done" }],
     };
-    return item;
   });
   return { offered, ...(await listen(server)) };
 }
@@ -138,7 +130,6 @@ interface Case {
   name: string;
   user: string;
   rows: McpServerConfig[];
-  legacy?: boolean;
   foreign?: Record<string, CodexMcpServer>;
 }
 
@@ -213,15 +204,7 @@ async function run(executable: string, modelPort: number, test: Case): Promise<O
         : [];
     const foreignBefore = await foreignTurn("before");
     const usable = await runCauseEffect(usableMcpServers(test.rows));
-    const keyed = (own: CodexOwnTransports) =>
-      test.legacy
-        ? Object.fromEntries(
-            Object.entries(codexMcpServers(usable).servers).map(([key, server]) => [
-              key.replace(/^openbot_/u, ""),
-              server,
-            ]),
-          )
-        : codexMcpServers(usable, own).servers;
+    const keyed = (own: CodexOwnTransports) => codexMcpServers(usable, own).servers;
     const own = await runCauseEffect(
       codexDisabledServers(() => readCodexMcpConfig(client, keyed).pipe(toMcpShapeFailed)),
     );
@@ -292,14 +275,6 @@ const userFiltered = `[mcp_servers.github]${NL}command = "/unused-legacy-command
 const connector = row("github", { id: "openbot-github", transport: "http", url: httpUrl });
 
 try {
-  await step(
-    "before the fix: OpenBot's http github over the user's stdio github stops Codex",
-    { name: "legacy", user: userStdio, rows: [connector], legacy: true },
-    (o) => {
-      assert.equal(o.started, false, "Codex started the thread");
-      assert.match(o.error ?? "", /url is not supported for stdio\s+in `mcp_servers\.github`/u);
-    },
-  );
   await step(
     "http connector, user stdio github: the connector travels as openbot_github",
     { name: "http-over-stdio", user: userStdio, rows: [connector] },

@@ -328,22 +328,6 @@ async function runCase(name: string, options: CaseOptions): Promise<CaseResult> 
     if (options.quit) {
       await new Promise((done) => setTimeout(done, 2_500));
       await runCauseEffect(agents.stop());
-      const { deliveries } = mailbox.listQueue(first);
-      const cut = deliveries.filter((delivery) => delivery.text.includes("CUT-"));
-      return {
-        statuses: cut.map((delivery) => delivery.status),
-        deliveryErrors: cut.map((delivery) => delivery.error ?? null),
-        errors: [...errors],
-        prompts: (await records()).filter((record) => record.event === "prompt").length - before,
-        continuations: 0,
-        continuationKnowsQuestion: true,
-        notices: 0,
-        partialShown: 1,
-        streaming: 0,
-        secondPrompts: 0,
-        secondStatus: null,
-        next: "",
-      };
     }
     const settled = () => {
       if (channelId)
@@ -356,8 +340,10 @@ async function runCase(name: string, options: CaseOptions): Promise<CaseResult> 
           .every((run) => !["queued", "running"].includes(run.status));
       return ids.every(idle);
     };
-    await new Promise((done) => setTimeout(done, 3_500));
-    await waitFor("the cut turn to settle", settled);
+    if (!options.quit) {
+      await new Promise((done) => setTimeout(done, 3_500));
+      await waitFor("the cut turn to settle", settled);
+    }
     const queue = ids.flatMap((agentId) => mailbox.listQueue(agentId).deliveries);
     const cutDeliveries = queue.filter((delivery) => /CUT-|HOLD-/u.test(delivery.text));
     const run = routineId ? agents.listRoutineRuns({ agentId: first, routineId })[0] : undefined;
@@ -397,7 +383,7 @@ async function runCase(name: string, options: CaseOptions): Promise<CaseResult> 
         : {}),
       next: "",
     };
-    if (options.noRestart) return result;
+    if (options.noRestart || options.quit) return result;
     await runCauseEffect(agents.sendMessage({ agentId: target, text: "Next question." }));
     await waitFor("the next message", () => idle(target));
     result.next =
@@ -538,8 +524,8 @@ for (const [name, expected] of Object.entries(EXPECTED)) {
   try {
     assert.ok(typeof result === "object", String(result));
     assert.deepEqual({ ...result, ...expected }, result);
-    assert.equal(result.streaming, 0);
-    if (result.routineRun) assert.equal(result.routineRun.status, "failed");
+    assert.equal(result.streaming, CASES[name]?.quit ? 1 : 0);
+    if (CASES[name]?.kind === "routine") assert.equal(result.routineRun?.status, "failed", "The routine run failed.");
   } catch (error) {
     failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
   }

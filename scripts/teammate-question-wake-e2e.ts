@@ -33,7 +33,6 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { mcpTables } = await import("./openbot-mcp-actions-e2e");
 
 const PERSON = { id: "local", name: "Alex" };
-const MEMBER = { id: "member-remote", name: "Sam" };
 const WAIT_MS = 6_000;
 const listedAgents = z.object({
   agents: z.array(
@@ -310,7 +309,6 @@ const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 const pages = new DashboardPagesStore(join(userData, "pages.json"));
-const hidden = { agentId: "" };
 
 function createService() {
   return new AgentService({
@@ -323,9 +321,6 @@ function createService() {
     preferredProvider: "codex",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
     timezone: () => "UTC",
-    channelRemotePerson: (personId) => personId === MEMBER.id,
-    channelPersonAgentLevel: (personId, agentId) =>
-      personId === MEMBER.id && agentId === hidden.agentId ? "none" : "chat",
     approvalAutomation: {
       autoApproves: () => true,
       set: () => Effect.succeed({ defaultAutoApprove: true, autoApproveOverrides: {} }),
@@ -365,8 +360,7 @@ async function create(name: string) {
   return agent;
 }
 
-const send = (agentId: string, text: string, person = PERSON) =>
-  runCauseEffect(agents.sendMessage({ agentId, text }, person));
+const send = (agentId: string, text: string) => runCauseEffect(agents.sendMessage({ agentId, text }, PERSON));
 const fromAgent = (recipientId: string, senderId: string) =>
   mailbox
     .listQueue(recipientId)

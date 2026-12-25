@@ -191,8 +191,6 @@ function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-const PROCESS_TYPES: readonly ChromiumProcessType[] = REPORTED_TYPES;
-
 export function parseCpuReport(value: unknown): CpuReport | null {
   if (!isDynamicRecord(value)) return null;
   const { label, durationMs, samples, processes, totalCpuPercent } = value;
@@ -201,7 +199,7 @@ export function parseCpuReport(value: unknown): CpuReport | null {
   const parsed: ProcessTypeUsage[] = [];
   for (const process of processes) {
     if (!isDynamicRecord(process)) return null;
-    if (!isOneOf(PROCESS_TYPES, process.type)) return null;
+    if (!isOneOf(REPORTED_TYPES, process.type)) return null;
     if (!isNumber(process.cpuPercent) || !isNumber(process.processes)) return null;
     parsed.push({ type: process.type, cpuPercent: process.cpuPercent, processes: process.processes });
   }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -252,7 +252,6 @@ const ingress: MessagingIngress = {
 function memoryCredentials(): MessagingCredentials {
   const values = new Map<string, Record<string, string>>();
   return {
-    keys: () => [...values.keys()],
     status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
     get: (connectionId) => values.get(connectionId) ?? null,
     set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
@@ -566,12 +565,12 @@ try {
     const { messaging } = services;
 
     await step("two Discord servers connect, and one Discord Orchestrator answers both", async () => {
-      const overview = messaging.discordOverview().connections;
+      const overview = messaging.overview("discord").connections;
       assert.equal(overview.length, 2);
       assert.ok(overview.every((connection) => connection.state === "connected"));
       const one = await runCauseEffect(messaging.addOrchestrator("discord", { workspaceId: GUILD_ONE }));
       assert.ok(
-        messaging.discordOverview().connections.every((connection) => connection.orchestratorAgentId === one.agentId),
+        messaging.overview("discord").connections.every((connection) => connection.orchestratorAgentId === one.agentId),
         "The second Discord server did not get the orchestrator.",
       );
       const two = await runCauseEffect(messaging.addOrchestrator("discord", { workspaceId: GUILD_TWO }));
@@ -1176,5 +1175,4 @@ try {
   writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });
 }
-assert.ok(!readFileSync(REPORT, "utf8").includes("webhooks for OpenBot"), "The report contains message text.");
 process.stdout.write(`Discord access check passed. Report: ${REPORT}\n`);

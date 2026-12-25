@@ -286,11 +286,10 @@ try {
   const failed = await runTurn(client, thread, { text: "Say done.", timeoutMs: 60_000 });
   report.failedServerReplyMs = Math.round(performance.now() - sentAt);
   assert.equal(failed.error, null, `The turn with a failed server failed: ${failed.error}`);
-  if (process.env.PI_WITHOUT_PENDING_NAMESPACES !== "1")
-    assert.ok(
-      report.failedServerReplyMs < FAILED_SERVER_LIMIT_MS,
-      `A failed server held the reply for ${report.failedServerReplyMs} ms.`,
-    );
+  assert.ok(
+    report.failedServerReplyMs < FAILED_SERVER_LIMIT_MS,
+    `A failed server held the reply for ${report.failedServerReplyMs} ms.`,
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

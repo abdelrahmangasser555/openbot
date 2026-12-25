@@ -790,6 +790,7 @@ try {
           });
         }),
     );
+    const abortedBefore = aborted.length;
     const call = exchange("agent-claude", legacyCall(81, "delete_event"), controller.signal).catch(
       (error: unknown) => error,
     );
@@ -797,7 +798,7 @@ try {
     controller.abort();
     await call;
     const deadline = Date.now() + 5_000;
-    while (!aborted.includes("agent-claude")) {
+    while (aborted.length === abortedBefore) {
       if (Date.now() > deadline) throw new Error("The card's signal did not end.");
       await new Promise((tick) => setImmediate(tick));
     }

@@ -595,14 +595,11 @@ async function checkTeammateThreads() {
   const chat = (agentId: string) => runCauseEffect(agents.readConversation(agentId));
   const thread = (taskId: string) => agents.readTask(worker.id, taskId);
   const resultOf = async (text: string) => {
-    let found: ConversationMessage | undefined;
-    await waitFor(`the ${text} result`, () => {
-      const messageId = mailbox
+    const found = await waitFor(`the ${text} result`, () =>
+      mailbox
         .conversationMessages(lead.id)
-        .find((message) => message.exchange?.direction === "incoming" && message.text.includes(text));
-      found = messageId;
-      return messageId;
-    });
+        .find((message) => message.exchange?.direction === "incoming" && message.text.includes(text)),
+    );
     await idle(lead.id);
     assert.ok(found?.exchange);
     return found.exchange;

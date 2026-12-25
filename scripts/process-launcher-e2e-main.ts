@@ -53,11 +53,10 @@ interface Outcome {
   stderr: string;
   exit: { code: number | null; signal: NodeJS.Signals | null } | null;
   error: { message: string; code: string | null } | null;
-  exitAfterError: boolean;
 }
 
-function settle(child: LaunchedProcess, settleAfterErrorMs = 300): Promise<Outcome> {
-  const outcome: Outcome = { stdout: "", stdoutBytes: 0, stderr: "", exit: null, error: null, exitAfterError: false };
+function settle(child: LaunchedProcess): Promise<Outcome> {
+  const outcome: Outcome = { stdout: "", stdoutBytes: 0, stderr: "", exit: null, error: null };
   child.stdout.on("data", (chunk: Buffer) => {
     outcome.stdoutBytes += chunk.length;
     if (outcome.stdout.length < 4096) outcome.stdout += chunk.toString();
@@ -68,12 +67,11 @@ function settle(child: LaunchedProcess, settleAfterErrorMs = 300): Promise<Outco
   return new Promise((resolve) => {
     child.once("exit", (code, signal) => {
       outcome.exit = { code, signal };
-      if (outcome.error) outcome.exitAfterError = true;
       resolve(outcome);
     });
     child.once("error", (error) => {
       outcome.error = { message: error.message, code: "code" in error ? String(error.code) : null };
-      setTimeout(() => resolve(outcome), settleAfterErrorMs);
+      setTimeout(() => resolve(outcome), 300);
     });
   });
 }

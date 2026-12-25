@@ -27,9 +27,8 @@ interface Report {
   provider?: string;
   mainApproval?: { threadId: string; ownThread: boolean };
   sideApproval?: { taskId: string; threadId: string; ownThread: boolean };
-  bothWaiting?: { inNeedsYou: boolean; sideCardInThreadView: boolean };
-  sideDenied?: { cardGone: boolean; fileExists: boolean; stillInNeedsYou: boolean; mainCardShown: boolean };
-  mainDenied?: { cardGone: boolean; fileExists: boolean; leftNeedsYou: boolean };
+  sideDenied?: { fileExists: boolean; stillInNeedsYou: boolean; mainCardShown: boolean };
+  mainDenied?: { fileExists: boolean; leftNeedsYou: boolean };
   restored?: { access: string };
   pageErrors: string[];
   passed: boolean;
@@ -172,7 +171,6 @@ try {
   });
   const sideCard = threadView.getByRole("article", { name: approvalName });
   await sideCard.waitFor({ timeout: WAIT_MS });
-  report.bothWaiting = { inNeedsYou: true, sideCardInThreadView: true };
   await page.screenshot({ path: resolve(OUT, "3-both-waiting.png") });
 
   await sideCard.getByRole("button", { name: english("prompt.approval.deny"), exact: true }).click();
@@ -187,7 +185,6 @@ try {
     .then(() => true)
     .catch(() => false);
   report.sideDenied = {
-    cardGone: true,
     fileExists: existsSync(files[1] ?? ""),
     stillInNeedsYou,
     mainCardShown,
@@ -202,7 +199,7 @@ try {
   const left = await waitFor(page, "the agent leaves Needs you", agentInNeedsYou, (shown) => !shown, UI_WAIT_MS)
     .then(() => true)
     .catch(() => false);
-  report.mainDenied = { cardGone: true, fileExists: existsSync(files[0] ?? ""), leftNeedsYou: left };
+  report.mainDenied = { fileExists: existsSync(files[0] ?? ""), leftNeedsYou: left };
   assert.equal(report.mainDenied.fileExists, false, "Deny in the agent's own chat still wrote the file.");
   assert.ok(left, "The agent stays in Needs you with no approval.");
   report.passed = true;

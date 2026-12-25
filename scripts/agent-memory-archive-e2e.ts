@@ -525,8 +525,6 @@ try {
     await send(agentId, "The Foxtrot plan is over.");
     await waitFor("the review to archive Foxtrot", () => archived(agentId).includes(FOXTROT));
     reviewInterval = 0;
-    const prompt = logged("review").at(-1)?.method === "review" ? "logged" : "";
-    assert.equal(prompt, "logged", "A review ran.");
     assert.deepEqual(active(agentId), [manual[0], manual[1]].sort());
     return { active: active(agentId), archived: archived(agentId) };
   });

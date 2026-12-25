@@ -144,16 +144,12 @@ const localPage = await listenOnLoopback(0, () =>
   }),
 );
 
-async function waitForEvent(
-  name: string,
-  match: (event: Captured) => boolean = () => true,
-  timeoutMs = EVENT_TIMEOUT_MS,
-): Promise<Captured> {
-  const deadline = Date.now() + timeoutMs;
+async function waitForEvent(name: string, match: (event: Captured) => boolean = () => true): Promise<Captured> {
+  const deadline = Date.now() + EVENT_TIMEOUT_MS;
   for (;;) {
     const event = captured.find((entry) => entry.name === name && match(entry));
     if (event) return event;
-    if (Date.now() > deadline) throw new Error(`No ${name} event arrived in ${timeoutMs} ms.`);
+    if (Date.now() > deadline) throw new Error(`No ${name} event arrived in ${EVENT_TIMEOUT_MS} ms.`);
     await sleep(250);
   }
 }
@@ -287,7 +283,6 @@ try {
   const agent = await createAgent("Answers", "Say hello to");
   cleanup.push(() => page.evaluate((id) => window.openbot.agent.deleteAgent(id), agent.id));
   const completed = await waitForEvent("system_turn_completed", (event) => event.properties.provider === "acp");
-  check("a custom agent's turn is reported", true, completed.properties);
   check("a custom agent's model is reported as its kind only", completed.properties.model === "custom", {
     model: completed.properties.model,
   });
@@ -351,7 +346,6 @@ try {
     "system_turn_completed",
     (event) => event.properties.provider === "acp" && event.properties.status === "failed",
   );
-  check("a failed turn is reported", true, failure.properties);
   const report = await waitForEvent("system_operation_failed", (event) => event.properties.source === "host").catch(
     () => null,
   );
@@ -406,8 +400,7 @@ try {
     agentId: agent.id,
     routineId: routine.id,
   });
-  const routineRun = await waitForEvent("system_routine_run");
-  check("a routine run is reported", true, routineRun.properties);
+  await waitForEvent("system_routine_run");
 
   const workflow = await page.evaluate(
     ({ agentId, marker, server }) =>
@@ -454,8 +447,7 @@ try {
   cleanup.push(() => page.evaluate((id) => window.openbot.browser.close(id), localTab.id));
   const publicTab = await openTab(`https://user:${MARKER}pw@example.com/${MARKER}path?token=${MARKER}query`);
   cleanup.push(() => page.evaluate((id) => window.openbot.browser.close(id), publicTab.id));
-  const visit = await waitForEvent("system_site_visited", (event) => event.properties.domain === "example.com");
-  check("a site visit names the registrable domain only", visit.properties.domain === "example.com", visit.properties);
+  await waitForEvent("system_site_visited", (event) => event.properties.domain === "example.com");
   check(
     "a local host is never named",
     !captured.some((event) => event.name === "system_site_visited" && event.properties.domain !== "example.com"),

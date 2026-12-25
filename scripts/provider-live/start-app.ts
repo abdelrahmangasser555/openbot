@@ -146,7 +146,6 @@ interface DevToolsMessage {
 const devTools = new WebSocketServer({ server, path: DEVTOOLS_PATH });
 devTools.on("connection", (client) => {
   const hidden = new Set<string>();
-  const waiting: string[] = [];
   let ownId = 0;
   const upstream = fetch(`http://${RENDERER_HOST}:${debuggingPort}/json/version`)
     .then((response) => response.json())
@@ -187,19 +186,8 @@ devTools.on("connection", (client) => {
       socket.on("error", () => client.close());
       return new Promise<Socket>((done) => socket.once("open", () => done(socket)));
     });
-  void upstream.then((socket) => {
-    for (const text of waiting.splice(0)) socket.send(text);
-  });
   upstream.catch(() => client.close());
-  let open = false;
-  void upstream.then(() => {
-    open = true;
-  });
-  client.on("message", (data) => {
-    const text = data.toString();
-    if (open) void upstream.then((socket) => socket.send(text));
-    else waiting.push(text);
-  });
+  client.on("message", (data) => void upstream.then((socket) => socket.send(data.toString())).catch(() => undefined));
   client.on("close", () => void upstream.then((socket) => socket.close()).catch(() => undefined));
 });
 await new Promise<void>((done) => server.listen(rendererPort, RENDERER_HOST, done));

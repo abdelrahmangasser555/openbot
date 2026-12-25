@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
-import { testMcpServer } from "../src/backend/mcp-probe";
+import { inspectMcpServer } from "../src/backend/mcp-probe";
 import { writeProviderReport } from "./provider-fakes/host";
 
 const calendar = "https://calendarmcp.googleapis.com/mcp/v1";
@@ -44,7 +44,7 @@ async function authorizationPages(scope?: string) {
     },
   });
   try {
-    await runCauseEffect(testMcpServer(endpoint, 20_000, undefined, auth, "here"));
+    await runCauseEffect(inspectMcpServer(endpoint, 20_000, undefined, auth, "here"));
     return navigations;
   } finally {
     await runCauseEffect(auth.close());

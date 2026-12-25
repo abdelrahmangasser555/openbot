@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { isAgentProvider } from "@openbot/contracts/agent-providers";
@@ -12,13 +11,10 @@ import type {
   ChannelSummary,
   ClientAgentSummary,
   OpenBotDesktopApi,
-  QueueSnapshot,
   UpdateAgentInput,
 } from "@openbot/contracts/ipc";
-import { TEAM_PROTOCOL_V8, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/contracts/team-protocol";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { Locator, Page } from "playwright-core";
-import { decodeTeamProtocolSupportV8Base } from "../packages/contracts/src/team-protocol/v8-base";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
 import { type DevInstanceRecord, readDevInstanceRecords } from "./dev-automation/instance-registry";
 
@@ -90,7 +86,6 @@ export async function waitFor<T>(
 
 export class ChannelClient {
   readonly created: string[] = [];
-  readonly chatted = new Set<string>();
   constructor(readonly page: Page) {}
 
   async agents(): Promise<AgentSummary[]> {
@@ -146,84 +141,22 @@ export class ChannelClient {
     });
   }
 
-  taskCommand(
-    type: "stop" | "resume" | "reassign" | "cancel",
-    channelId: string,
-    taskId: string,
-    recipientAgentId = null,
-  ) {
-    return this.command({ type, operationId: crypto.randomUUID(), channelId, taskId, recipientAgentId });
-  }
-
-  queue(agentId: string): Promise<QueueSnapshot> {
-    return this.page.evaluate((id) => window.openbot.agent.listQueue(id), agentId);
-  }
-
-  sendToAgent(agentId: string, text: string) {
-    this.chatted.add(agentId);
-    return this.page.evaluate(
-      (input) => window.openbot.agent.sendMessage({ ...input, clientMessageId: crypto.randomUUID() }),
-      { agentId, text },
-    );
-  }
-
-  setHidden(agentId: string, hidden: boolean) {
-    return this.page.evaluate((input) => window.openbot.agent.setAgentHidden(input), { agentId, hidden });
+  stopTask(channelId: string, taskId: string) {
+    return this.command({ type: "stop", operationId: crypto.randomUUID(), channelId, taskId, recipientAgentId: null });
   }
 
   update(agentId: string, change: Omit<UpdateAgentInput, "agentId">): Promise<ClientAgentSummary> {
     return this.page.evaluate((input) => window.openbot.agent.updateAgent(input), { agentId, ...change });
   }
 
-  async stopOwnChat(agentId: string): Promise<void> {
-    const snapshot = await this.queue(agentId).catch(() => null);
-    for (const delivery of snapshot?.deliveries ?? [])
-      if (delivery.turnId && (delivery.status === "starting" || delivery.status === "running"))
-        await this.page
-          .evaluate((input) => window.openbot.agent.interrupt(input), { agentId, turnId: delivery.turnId })
-          .catch(() => undefined);
-  }
-
   async cleanup(): Promise<void> {
-    for (const agentId of this.chatted) await this.stopOwnChat(agentId);
     for (const channelId of this.created) {
       const page = await this.read(channelId).catch(() => null);
       for (const task of page?.tasks ?? [])
         if (task.state === "queued" || task.state === "running" || task.state === "waiting")
-          await this.taskCommand("stop", channelId, task.id).catch(() => undefined);
+          await this.stopTask(channelId, task.id).catch(() => undefined);
       await this.command({ type: "archive", operationId: crypto.randomUUID(), channelId }).catch(() => undefined);
       await this.page.evaluate((id) => window.openbot.agent.deleteChannel(id), channelId).catch(() => undefined);
     }
   }
-}
-
-export function queueBusy(snapshot: QueueSnapshot): boolean {
-  return snapshot.deliveries.some((delivery) => delivery.status === "starting" || delivery.status === "running");
-}
-
-export async function hostCapabilities(instance: DevInstanceRecord): Promise<string[]> {
-  const children = execFileSync("pgrep", ["-P", String(instance.pid)], { encoding: "utf8" })
-    .split("\n")
-    .filter(Boolean);
-  const ports = new Set<number>();
-  for (const pid of [String(instance.pid), ...children]) {
-    let listing = "";
-    try {
-      listing = execFileSync("lsof", ["-nP", "-a", "-p", pid, "-iTCP", "-sTCP:LISTEN", "-Fn"], { encoding: "utf8" });
-    } catch {
-      continue;
-    }
-    for (const line of listing.split("\n")) {
-      const match = /^n127\.0\.0\.1:(\d+)$/.exec(line);
-      if (match?.[1] && Number(match[1]) !== instance.remoteDebuggingPort) ports.add(Number(match[1]));
-    }
-  }
-  for (const port of ports) {
-    const response = await fetch(`http://127.0.0.1:${port}/v1/compatibility`, {
-      headers: { [TEAM_PROTOCOL_VERSION_HEADER]: String(TEAM_PROTOCOL_V8) },
-    }).catch(() => null);
-    if (!response?.ok) continue;
-    return decodeTeamProtocolSupportV8Base(await response.json()).capabilities;
-  }
-  throw new Error(`No Team API host answered on the ports of the dev app: ${[...ports].join(", ")}.`);
 }

@@ -52,7 +52,7 @@ interface Registration {
 
 interface CaseResult {
   exitCode: number;
-  missingWorkspaceFiles: string[];
+  missingWorkspaceFiles?: string[];
   registration?: Registration;
   loginItem?: string;
   appFilesInDefaultFolder?: string[];
@@ -353,7 +353,6 @@ async function fullTemporaryDrive(silent = false): Promise<void> {
       earlierCopyOpened: waitForAndStopApp(join(defaultFolder, "OpenBot.exe")),
       registration: registration(),
       appFilesInDefaultFolder: presentAppFiles(defaultFolder),
-      missingWorkspaceFiles: [],
     };
     cases[silent ? "silentUpdateWithFullTemporaryDrive" : "fullTemporaryDrive"] = result;
     check(exitCode === 2, `The update with a full temporary drive exited with ${exitCode}, not 2.`);
@@ -382,7 +381,6 @@ async function temporaryFolderOnOtherDrive(): Promise<void> {
     temporaryFolder: otherDriveTemporaryFolder,
     registration: registration(),
     appFilesInDefaultFolder: presentAppFiles(defaultFolder),
-    missingWorkspaceFiles: [],
   };
   cases.temporaryFolderOnOtherDrive = result;
   await rm(otherDriveTemporaryFolder, { recursive: true, force: true });
@@ -462,7 +460,6 @@ async function newInstallerRemovesTheCopyAbove(): Promise<void> {
     appFilesInDefaultFolder: presentAppFiles(defaultFolder),
     appFilesInNestedFolder: presentAppFiles(nestedFolder),
     otherFileKept: existsSync(otherFile),
-    missingWorkspaceFiles: [],
   };
   cases.newInstallerRemovesTheCopyAbove = result;
   check(exitCode === 0, `The new installer exited with ${exitCode}.`);

@@ -9,13 +9,7 @@ import {
   VOICE_MODELS,
   type VoiceLanguage,
 } from "@openbot/contracts/ipc";
-import { createOpenBotLogger } from "@openbot/logging";
-import { Effect } from "effect";
-import { VoiceApiKeyStore } from "../src/main/voice-api-key-store";
-import { openScribeSocket } from "../src/main/voice-cloud-stream";
 import {
-  BARK_PLUS_MODEL_DIRECTORY,
-  COHERE_TRANSCRIBE_MODEL_DIRECTORY,
   LOMASUB_OPEN_MODEL_DIRECTORY,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
@@ -23,7 +17,12 @@ import {
   SENSE_VOICE_MODEL_DIRECTORY,
   WHISPER_TURBO_MODEL_DIRECTORY,
   ZIPFORMER_THAI_MODEL_DIRECTORY,
-} from "../src/main/voice-model-service";
+} from "@openbot/contracts/speech-models";
+import { createOpenBotLogger } from "@openbot/logging";
+import { Effect } from "effect";
+import { VoiceApiKeyStore } from "../src/main/voice-api-key-store";
+import { openScribeSocket } from "../src/main/voice-cloud-stream";
+import { BARK_PLUS_MODEL_DIRECTORY, COHERE_TRANSCRIBE_MODEL_DIRECTORY } from "../src/main/voice-model-service";
 import { VoicePreferenceStore } from "../src/main/voice-preference-store";
 import type {
   VoiceTranscriptionFailure,

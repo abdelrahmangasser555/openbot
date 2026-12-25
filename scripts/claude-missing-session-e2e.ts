@@ -231,8 +231,8 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
   }
 }
 
-async function settle<T>(label: string, read: () => T | null | undefined | false, timeoutMs?: number) {
-  return waitFor(label, read, timeoutMs).catch(() => null);
+async function settle<T>(label: string, read: () => T | null | undefined | false) {
+  return waitFor(label, read).catch(() => null);
 }
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });

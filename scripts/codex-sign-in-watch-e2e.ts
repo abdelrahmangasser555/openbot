@@ -6,6 +6,7 @@ import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import type { AgentProviderState } from "@openbot/contracts/ipc";
 import { Effect, Result } from "effect";
 import { completeLines } from "./complete-lines";
+import { waitForProvider } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-sign-in-watch-e2e");
 const WAIT_MS = 15_000;
@@ -35,7 +36,7 @@ if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 99.0.0\\n");
   process.exit(0);
 }
-fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify({ pid: process.pid, executable: __filename }) + "\\n");
+fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify({ executable: __filename }) + "\\n");
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -105,7 +106,6 @@ const executable = await installFakeCodex(join(root, "codex", "1"));
 const updatedExecutable = await installFakeCodex(join(root, "codex", "2"));
 const store = new AgentStore(join(root, "profile"), home, new OpenBotDatabase(join(root, "profile")));
 const codexStates: (AgentProviderState | undefined)[] = [];
-let onStatus = () => {};
 const providers = new ProviderRuntime({
   offProviders: BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter((id) => id !== "codex"),
   conversation: new ConversationRuntime(
@@ -132,7 +132,6 @@ const providers = new ProviderRuntime({
     if (event.type !== "status") return;
     const state = event.status.providers?.find((row) => row.id === "codex")?.state;
     if (codexStates.at(-1) !== state) codexStates.push(state);
-    onStatus();
   },
   emitError: () => undefined,
   requestTimeoutMs: 5_000,
@@ -144,26 +143,6 @@ const providers = new ProviderRuntime({
 });
 
 const codexRow = () => providers.status().providers?.find((row) => row.id === "codex");
-
-function waitForCodexStates(from: number, states: readonly AgentProviderState[]): Promise<void> {
-  const reached = () => {
-    let next = 0;
-    for (const state of codexStates.slice(from)) if (state === states[next]) next += 1;
-    return next >= states.length;
-  };
-  return new Promise((resolveWait, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error(`Timed out waiting for Codex to go through ${states.join(", ")}.`)),
-      WAIT_MS,
-    );
-    onStatus = () => {
-      if (!reached()) return;
-      clearTimeout(timer);
-      resolveWait();
-    };
-    onStatus();
-  });
-}
 
 try {
   writeFileSync(authPath, JSON.stringify({ tokens: { refresh_token: "rt-1" } }));
@@ -194,7 +173,7 @@ try {
 
   const from = codexStates.length;
   writeFileSync(authPath, JSON.stringify({ tokens: { refresh_token: "rt-2" } }));
-  await waitForCodexStates(from, ["available"]);
+  await waitForProvider("Codex to become available", () => codexStates.slice(from).includes("available"), WAIT_MS);
   report.signInFileBack = {
     states: codexStates.slice(from),
     email: codexRow()?.email ?? null,

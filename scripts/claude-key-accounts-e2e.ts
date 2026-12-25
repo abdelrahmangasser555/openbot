@@ -138,6 +138,7 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
         }
         return { client, account: read.account };
       }),
+    loginClient: unused("loginClient"),
     stopClient: (client) => client.stop().pipe(Effect.ignore),
     agentClients: () => [],
     isAccountBusy: () => false,
@@ -147,10 +148,13 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
         usageReads.push("read");
         return Effect.die(new Error("A key account read the plan usage."));
       }),
+    readIdleUsage: () => undefined,
     readModels: () => Effect.succeed(null),
     resetCredits: () => undefined,
     consumeUsageReset: unused("consumeUsageReset"),
     changed: () => {},
+    modelsListed: () => Effect.void,
+    signedIn: () => Effect.void,
     usageChanged: () => {},
     redact: (text) => text,
   };

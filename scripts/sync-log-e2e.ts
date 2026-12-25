@@ -1241,10 +1241,12 @@ try {
     const meta = agentMeta.get(SYNC_SNAPSHOT_KEY);
     if (!meta) return null;
     const rows = agentRows.rows().map((entry) => entry.entity);
-    return conversationPageFromSync(rows.slice(0, rows.length - newer), meta, agentRows.references(), {
-      olderCursor: agentRows.olderCursor(),
-      newerCount: newer,
-    });
+    return conversationPageFromSync(
+      rows.slice(0, rows.length - newer),
+      { ...meta, messageCount: meta.messageCount - newer },
+      agentRows.references(),
+      { olderCursor: agentRows.olderCursor() },
+    );
   };
   const rebuiltChannelPage = () => {
     const meta = channelMeta.get(SYNC_SNAPSHOT_KEY);

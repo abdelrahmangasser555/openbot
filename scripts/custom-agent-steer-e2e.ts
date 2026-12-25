@@ -138,12 +138,12 @@ try {
 
   const driver = requireProviderDriver("acp");
   const cli = await runCauseEffect(driver.resolveCli());
-  const client = driver.createClient(
-    cli,
-    20_000,
-    { apiKey: () => null, customProviders: () => [], mcpServers: () => [], customAgents: () => store.configs() },
-    undefined,
-  );
+  const client = driver.createClient(cli, 20_000, {
+    apiKey: () => null,
+    customProviders: () => [],
+    mcpServers: () => [],
+    customAgents: () => store.configs(),
+  });
   clients.push(client);
   client.start();
 

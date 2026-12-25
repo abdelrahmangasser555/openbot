@@ -121,15 +121,15 @@ interface AppConfig {
   certificatePath: string | null;
 }
 
-function appConfig(mobileDir = MOBILE): AppConfig {
-  const expo = JSON.parse(readFileSync(join(mobileDir, "app.json"), "utf8")).expo;
+function appConfig(): AppConfig {
+  const expo = JSON.parse(readFileSync(join(MOBILE, "app.json"), "utf8")).expo;
   const certificate = expo.updates?.codeSigningCertificate;
   const updatesUrl = String(expo.updates?.url);
   return {
     version: String(expo.version),
     updatesUrl,
     serverUrl: new URL(updatesUrl).origin,
-    certificatePath: typeof certificate === "string" ? join(mobileDir, certificate) : null,
+    certificatePath: typeof certificate === "string" ? join(MOBILE, certificate) : null,
   };
 }
 

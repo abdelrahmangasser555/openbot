@@ -7,7 +7,7 @@ import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import { type ChatChartSpec, isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
 import { type AgentSummary, DEFAULT_AGENT_DEFAULTS } from "@openbot/contracts/ipc";
 import { Schema } from "effect";
-import { developerInstructions } from "../src/backend/agent/developer-instructions";
+import { developerInstructionParts } from "../src/backend/agent/developer-instructions";
 import { toolGuidance } from "../src/backend/agent/tool-guidance";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -236,7 +236,7 @@ const agent: AgentSummary = {
 };
 
 function systemPrompt(): string {
-  const base = developerInstructions(agent, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, {
+  const base = developerInstructionParts(agent, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, {
     agentCursorDrawn: true,
     sideThread: false,
     passwordVault: false,
@@ -245,7 +245,7 @@ function systemPrompt(): string {
     teammatesInTurns: true,
     sectionTeammates: null,
     homeSkills: [],
-  });
+  }).instructions;
   const sections = [base, ...toolGuidance("openbot", "html_render")];
   if (values.skill)
     sections.push(readFileSync(resolve(ROOT, "resources/managed-skills/openbot-charts/SKILL.md"), "utf8"));

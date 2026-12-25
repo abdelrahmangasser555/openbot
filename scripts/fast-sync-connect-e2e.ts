@@ -301,7 +301,7 @@ class LoopbackLink {
 
   hostDisconnect(peerId: string): void {
     if (peerId !== this.peerId) return;
-    this.#drop();
+    this.cut();
   }
 
   clientConnect(hostId: string, token: string): void {
@@ -363,15 +363,11 @@ class LoopbackLink {
     if (peer) void Effect.runPromise(peer.dispose()).catch(() => undefined);
   }
 
-  #drop(): void {
+  cut(): void {
     const peerId = this.peerId;
     this.peerId = null;
     if (peerId) this.#endPeer(peerId);
     this.client.emit("disconnected", this.hostId);
-  }
-
-  cut(): void {
-    this.#drop();
   }
 
   async close(): Promise<void> {
@@ -1060,22 +1056,20 @@ async function measureSharedPeerEarlyEvents(host: HostContext) {
     ),
     delay(EARLY_EVENT_WAIT_MS * 2).then(() => "timeout"),
   ]);
-  const toClient = () => link.toClient;
-  const toHost = () => link.toHost;
-  const earlySequences = toClient().flatMap((frame) => {
+  const earlySequences = link.toClient.flatMap((frame) => {
     const sequence = frame.channel === "events" && frame.early ? eventSequence(frame.data) : null;
     return sequence === null ? [] : [sequence];
   });
   const lastEarly = Math.max(0, ...earlySequences);
-  const replayed = await waitFor(() => ackedThrough(toHost()) >= lastEarly, EARLY_EVENT_WAIT_MS);
+  const replayed = await waitFor(() => ackedThrough(link.toHost) >= lastEarly, EARLY_EVENT_WAIT_MS);
   await delay(500);
   const outcome = {
     connected,
-    earlyFrames: toClient().filter((frame) => frame.channel === "events" && frame.early).length,
+    earlyFrames: link.toClient.filter((frame) => frame.channel === "events" && frame.early).length,
     earlySequences,
     replayed,
-    ackedThrough: ackedThrough(toHost()),
-    eventsDelivered: toClient().flatMap((frame) => {
+    ackedThrough: ackedThrough(link.toHost),
+    eventsDelivered: link.toClient.flatMap((frame) => {
       const sequence = frame.channel === "events" ? eventSequence(frame.data) : null;
       return sequence === null ? [] : [sequence];
     }),

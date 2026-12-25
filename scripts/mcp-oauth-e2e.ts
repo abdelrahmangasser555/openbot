@@ -1668,8 +1668,8 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
     });
     assert.equal(postsUpstream(), postsBeforeTooLarge, "A request over the proxy limit reached the server.");
     const fullFill = PROXY_MAX_BODY_MB * MB - Buffer.byteLength(leading.head) - Buffer.byteLength(leading.tail);
-    const held = [largePost(directRoute.url, directRoute.bearer, { ...leading, fill: fullFill }, true)];
-    await Promise.all(held.map((post) => post.sent));
+    const held = largePost(directRoute.url, directRoute.bearer, { ...leading, fill: fullFill }, true);
+    await held.sent;
     const small = largePost(
       directRoute.url,
       directRoute.bearer,
@@ -1686,8 +1686,8 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       code: -32000,
       message: sourceText("error.backend.mcpOAuthProxyBusy"),
     });
-    for (const post of held) await post.finish();
-    await Promise.all(held.map((post) => post.answer));
+    await held.finish();
+    await held.answer;
     assert.ok(!smallAnswer.text.includes(sourceText("error.backend.mcpOAuthProxyBusy")), smallAnswer.text);
     const afterRelease = "a".repeat(20 * MB);
     const released = textOf(await client.callTool({ name: "echo", arguments: { text: afterRelease } }));

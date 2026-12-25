@@ -212,7 +212,7 @@ const answer = (message) => {
       const cached = Math.min(state.prompt, prompt);
       Object.assign(state, { prompt, input: state.input + prompt, cached: state.cached + cached, output: state.output + 100 });
       context.set(params.threadId, state);
-      log({ method: "turn/start", threadId: params.threadId, turnId, characters: text.length, prompt, text, previousAnswer: state.answer });
+      log({ method: "turn/start", threadId: params.threadId, turnId, characters: text.length, text, previousAnswer: state.answer });
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const tokenUsage = { total: breakdown(state.input, state.cached, state.output), last: breakdown(prompt, cached, 100), modelContextWindow: 1000000 };
@@ -335,7 +335,6 @@ interface LogEntry {
   persistSession?: boolean | null;
   forceRefresh?: boolean;
   characters?: number;
-  prompt?: number;
   previousAnswer?: string;
   text?: string;
   instructions?: string;
@@ -364,7 +363,7 @@ const report: {
   turns: TurnReport[];
   routineAnswersInChat: string[];
   routineThreads: { routine: string; taskId: string; threadId: string; title: string; answers: string[] }[];
-  whileHeld?: { chatTurn: string; secondRoutineRun: string; heldRunStatus: string };
+  whileHeld?: { heldRunStatus: string };
   runStatuses?: string[];
   runMarkersInChat?: string[];
   waitInRoutineThread?: unknown[];
@@ -696,8 +695,6 @@ try {
       assert.ok(other.deliveryId, "second routine: no delivery");
       await settled(other.deliveryId, "second routine run while the first runs", 10_000);
       report.whileHeld = {
-        chatTurn: "completed",
-        secondRoutineRun: "completed",
         heldRunStatus: mailbox.getDelivery(runDeliveryId)?.delivery.status ?? "missing",
       };
       pass("The held routine run still runs", report.whileHeld.heldRunStatus === "running");
@@ -907,8 +904,7 @@ try {
   pass("The next chat turn reads the later routine answers", report.digestInNextTurn.marker && answers.length === 2);
   pass(
     "The chat did not resume or restart its session",
-    !fakeEntries().some((entry) => entry.method === "thread/resume" && entry.threadId === mainBefore) &&
-      report.threadStarts.filter((entry) => entry.threadId === mainBefore).length === 1,
+    !fakeEntries().some((entry) => entry.method === "thread/resume" && entry.threadId === mainBefore),
   );
 
   const subagentRoutine = agents.createRoutine({

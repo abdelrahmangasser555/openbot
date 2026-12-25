@@ -448,7 +448,7 @@ try {
         .run(ago(days), ago(days), created.id);
       return created.id;
     };
-    const oldRun = makeRun(90, "succeeded", "RUN-OLD-TEXT");
+    makeRun(90, "succeeded", "RUN-OLD-TEXT");
     const openRun = makeRun(80, "queued", "RUN-OPEN");
     const newestRun = makeRun(70, "succeeded", "RUN-NEWEST");
     const routineThread = app.threads.create({
@@ -461,7 +461,7 @@ try {
     say(agent.id, routineThread.threadId, "RUN-THREAD-TEXT", 90);
     const openRunMessage = say(agent.id, routineThread.threadId, "RUN-THREAD-OPEN", 75);
 
-    const workflows = new WorkflowStore({ database: app.database });
+    const workflows = new WorkflowStore({ database: app.database, nextDueAt: () => null });
     const workflow = workflows.create({ title: "Weekly posts" });
     const runs = new WorkflowRunStore({ database: app.database });
     const workflowRun = (days: number, output: string) => {
@@ -533,7 +533,6 @@ try {
       .all(routine.id)
       .map((row) => row.run_id);
     assert.deepEqual(left.sort(), [openRun, newestRun].sort());
-    assert.equal(left.includes(oldRun), false);
     assert.equal(runs.run(oldWorkflowRun), null);
     assert.ok(runs.run(newestWorkflowRun), "The canvas keeps the newest result of each step.");
     assert.deepEqual(messageIds(routineThread.threadId), [openRunMessage], "The messages of an open run stay.");
@@ -664,7 +663,7 @@ try {
       .run(randomUUID(), agent.id, request, ago(60));
     const branch = thread(agent.id, "Branch of an old message", 17, 20);
     say(agent.id, branch.threadId, "Copied", 90);
-    const workflow = new WorkflowStore({ database: app.database }).create({ title: "Assets" });
+    const workflow = new WorkflowStore({ database: app.database, nextDueAt: () => null }).create({ title: "Assets" });
     policy = { enabled: true, kinds: ["threads", "main"], archiveDays: 14, deleteDays: 30, files: true };
     await runWhile(() => {
       if (!messageIds(threadId).includes(asset.id) && !savedFiles.has(late.file.id)) {

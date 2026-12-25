@@ -65,8 +65,8 @@ const protectedResourceSchema = z.object({
   scopes_supported: z.array(z.string()),
 });
 
-function rpc(method: string, params?: DynamicRecord, id = 1) {
-  return JSON.stringify({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) });
+function rpc(method: string, params?: DynamicRecord) {
+  return JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) });
 }
 
 function makeHeaders(token?: string) {
@@ -93,11 +93,11 @@ function memoryStorage() {
   return { storage, map };
 }
 
-const results: Array<{ name: string; pass: boolean }> = [];
+const results: string[] = [];
 
 async function check(name: string, run: () => Promise<void>) {
   await run();
-  results.push({ name, pass: true });
+  results.push(name);
 }
 
 async function runMailMcpChecks() {

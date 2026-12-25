@@ -450,49 +450,13 @@ itself.
 
 ## Why the jsdom project uses `vmThreads`
 
-The measurements in this section are from the suite before most unit tests were removed.
+The `renderer` project uses `pool: "vmThreads"`: one jsdom per worker, and a module registry per file
+inside a VM context. The renderer files share module-level store state, so without a registry per file
+they pass only in some orders. The `node` project stays on isolated `forks`, because its files register
+IPC handlers and read per-process globals.
 
-`test:desktop` is not slow because of test count. The 54 `renderer` files hold 732 of the 3401
-tests and take three quarters of the run, and what cost the most was per-file setup rather than
-anything in the tests: building a jsdom for each file was 61.8s of a 176.7s CI run. So the
-`renderer` project uses `pool: "vmThreads"`: one jsdom per worker, and a module
-registry per file inside a VM context. That took the full suite from 118.7s to 92.6s locally.
-
-The mounts themselves are not the cost, which is worth recording because the file sizes suggest
-otherwise. Measured on one worker: `installOpenbotStub()` is 0.4ms, `AppProviders` with a probe
-under it is 4.3ms, and a full `<App />` is 21.8ms, of which the view tree is 17.4ms. Dividing a
-file's total time by its render count attributes the whole test to the mount and overstates it by
-more than twenty times. Two other theories also measured close to nothing: the 50ms `waitFor` poll
-interval is worth 9% on the worst file, because `waitFor` runs its callback once before it polls
-and the condition is usually already true.
-
-Isolation is the reason that pool was chosen over the faster `isolate: false`. The renderer files
-share module-level store state, so without a per-file registry they pass only in the order vitest
-happens to pick: `--sequence.shuffle.files` fails eight files under `isolate: false` and passes
-under both `vmThreads` and the previous `forks` default. Use that flag when changing pool settings;
-a green run in the default order proves nothing here.
-
-The `node` project stays on isolated `forks`. Its files register IPC handlers and read
-per-process globals, so they fail on `threads` whether or not isolation is on, and on `vmForks`
-they fail on the filesystem; it also spends its time in the tests themselves rather than in
-environment setup, so it has little to gain.
-
-The worker count is left to vitest. It uses one less than the machine reports, and the runner
-reports four vCPUs, so it runs three. Asking for a fourth is slower, not faster - 125.7s against
-100.6s - because the workers then contend with the main process.
-
-Compare pool settings with the summed `tests` phase divided by the wall clock, not the wall clock
-alone. The wall clock is not usable evidence on its own: five runs of one commit, with nothing
-changed between them, took 106.7s, 131.8s, 134.0s, 134.1s and 141.5s, a spread of 33%. Two runs of
-a config change will therefore agree with almost any conclusion, and reading one slow run as a
-worker-count change cost a wrong commit here.
-
-The ratio is stable where the wall clock is not, because it says how many workers were actually
-busy: it held between 1.99 and 2.08 across all seven runs on three workers, at durations from 100.6s
-to 141.5s, and reached 2.64 on four. Use it, or repeat the run, before believing a pool change.
-
-`deps.optimizer` is not enabled: it left `import` unchanged, at 26.1s against 26.2s, because that
-phase is this repository's own module graph re-executing per file rather than dependency resolution.
+Use `--sequence.shuffle.files` when you change pool settings. A green run in the default order proves
+nothing here.
 
 The development setup script checks Bun, migrates local D1, and creates missing local state in
 `.openbot/dev-state.json`. The committed `apps/auth-api/.env.dev` is encrypted; a missing
@@ -595,8 +559,8 @@ counts in `tools/agent-context/budget.json`. It uses the same rules as the type 
 baseline. A raise is a hand edit that a reviewer sees. The fixture agent has no memories, teammates,
 skills, or connected vault, so the counts measure only OpenBot's own text:
 
-- `instructions.claude` and `instructions.codex`: `developerInstructions()` with the options of each
-  provider.
+- `instructions.claude` and `instructions.codex`: the `instructions` of `developerInstructionParts()`
+  with the options of each provider.
 - `visible-tools`: the visible tool definitions that Codex and the local MCP bridge receive.
 - `catalog.schemas` and `catalog.descriptions`: all built-in catalog tools, which `tool_search` and
   `tool_describe` return.
@@ -607,8 +571,8 @@ The script writes the counts to `.openbot-build/agent-context-budget/report.json
 measure the schemas that the Claude Agent SDK makes from the Zod shapes of Claude's visible tools.
 CI runs it in the `check` job.
 
-`developerInstructions()` adds some rules only on macOS or Windows. The script sets the `platform`
-option to `linux`, so it measures the same sizes as CI on each computer.
+`developerInstructionParts()` adds some rules only on macOS or Windows. The script sets the
+`platform` option to `linux`, so it measures the same sizes as CI on each computer.
 
 ### Frozen migrations
 

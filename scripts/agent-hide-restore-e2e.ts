@@ -163,9 +163,8 @@ interface Step {
   error?: string;
 }
 
-const report: { passed: boolean; findings: string[]; unverified: string[]; steps: Step[] } = {
+const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
   passed: false,
-  findings: [],
   unverified: [
     "A real provider. A fake Codex app-server answers each turn.",
     "A profile that a released version wrote. The first host of this check makes the hidden agent and writes no receipt of the one-time routine step.",

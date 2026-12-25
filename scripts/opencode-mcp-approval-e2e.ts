@@ -35,7 +35,7 @@ const GOOGLE_REFUSAL =
   "Action could not be completed. This action requires user confirmation, which this client does not support. Use a client that supports form elicitation to perform this action.";
 const EXPLANATION = sourceText("error.backend.mcpApprovalUnavailable");
 const GOOGLE_CALENDAR = "https://calendarmcp.googleapis.com/mcp/v1";
-const FORMS_WAIT_MS = Number(process.env.OPENCODE_FORMS_WAIT_MS ?? 45_000);
+const FORMS_WAIT_MS = 45_000;
 const REQUIRE_FORMS = process.env.OPENCODE_REQUIRE_FORMS === "1";
 const run = promisify(execFile);
 
@@ -426,7 +426,10 @@ try {
     };
     if (answer === "approve") assert.equal(toolResults[first]?.includes("event deleted"), true);
     if (answer === "decline") assert.equal(toolResults[first]?.includes("event deleted"), false);
-    if (answer === "stop") assert.notEqual(ended.status, null);
+    if (answer === "stop") {
+      assert.equal(ended.status, "interrupted");
+      assert.ok(!toolResults[first]?.includes("event deleted"));
+    }
   }
   report.withoutFilter = caseResults;
   if (REQUIRE_FORMS) assert.equal(report.formsForwarded, true, "This OpenCode version does not send approval forms.");

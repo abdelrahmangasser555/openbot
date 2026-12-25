@@ -7,7 +7,7 @@ import { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { type AgentSummary, DEFAULT_AGENT_DEFAULTS } from "@openbot/contracts/ipc";
-import { developerInstructions } from "../src/backend/agent/developer-instructions";
+import { developerInstructionParts } from "../src/backend/agent/developer-instructions";
 import { CODEX_FEATURES_CONFIG } from "../src/backend/agent/thread-lifecycle";
 import { discoverTools, visibleDynamicTools } from "../src/backend/agent/tool-catalog";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
@@ -52,7 +52,7 @@ const agent: AgentSummary = {
 
 function instructions(provider: "claude" | "codex"): string {
   const inTurns = provider === "claude";
-  return developerInstructions({ ...agent, provider }, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, {
+  return developerInstructionParts({ ...agent, provider }, "/shared", [], "/automation", DEFAULT_AGENT_DEFAULTS, {
     sideThread: false,
     passwordVault: false,
     storedMemoryCount: 0,
@@ -60,7 +60,7 @@ function instructions(provider: "claude" | "codex"): string {
     teammatesInTurns: inTurns,
     sectionTeammates: null,
     homeSkills: [],
-  });
+  }).instructions;
 }
 
 interface ResponsesTool {

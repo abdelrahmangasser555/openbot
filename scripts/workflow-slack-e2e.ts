@@ -140,7 +140,6 @@ async function open() {
           .prepare("SELECT 1 FROM projection_messaging_connections WHERE connection_id = ? AND enabled = 1")
           .get(connectionId) !== undefined,
       post: () => Effect.succeed({ failure: "refused" as const }),
-      discordSend: () => Effect.succeed({ failure: "refused" as const }),
       slackSend: (connectionId, send) =>
         Effect.suspend(() => {
           sends.push(send);

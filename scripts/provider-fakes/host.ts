@@ -11,31 +11,18 @@ import type { ClaudeAgentClient } from "../../src/backend/claude-client";
 import { runCauseEffect } from "../../src/backend/effect-boundary";
 import { type AppServerNotification, getRecord, getString, isRecord } from "../../src/backend/protocol";
 import type { CustomProviderCipher } from "../../src/main/custom-provider-store";
-import type { TeamApiBrowser } from "../../src/main/team-api/dependencies";
 import { completeLines } from "../complete-lines";
 
-export async function prepareLoginShell(home: string, profile: string, extraPath?: string) {
+export async function prepareLoginShell(home: string, profile: string) {
   for (const file of [".profile", ".bash_profile", ".zprofile", ".zshrc"]) {
     await writeFile(resolve(home, file), profile);
   }
-  const searchPath = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
-  if (extraPath) searchPath.unshift(extraPath);
   delete process.env.ZDOTDIR;
   Object.assign(process.env, {
     HOME: home,
-    PATH: searchPath.join(":"),
+    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
     ...(process.platform === "darwin" ? {} : { SHELL: "/bin/bash" }),
   });
-}
-
-export function providerExited(pid: number) {
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (error) {
-    if (getString(error, "code") !== "ESRCH") throw error;
-    return true;
-  }
 }
 
 export async function linkedServerSender(mcpRoot: string, agentId: string): Promise<{ id: string; name: string }> {
@@ -153,35 +140,6 @@ export interface ThreadStartParams {
   memoryContext?: MemoryContext;
 }
 
-export async function completeProviderTurn(
-  client: AgentClient,
-  threadId: string,
-  input: readonly { type: string }[],
-  model?: string,
-  timeout = 15_000,
-) {
-  const completion = Promise.withResolvers<void>();
-  function observe({ method, params }: AppServerNotification) {
-    if (getString(params, "threadId") !== threadId) return;
-    if (method === "error") completion.reject(new Error("Provider reported a turn error."));
-    if (method !== "turn/completed") return;
-    const status = getString(getRecord(params, "turn"), "status");
-    if (status === "completed") completion.resolve();
-    else completion.reject(new Error(`Turn ended with status ${status}.`));
-  }
-  const timer = setTimeout(() => completion.reject(new Error("Turn completion deadline expired.")), timeout);
-  client.on("notification", observe);
-  client.once("exit", completion.reject);
-  try {
-    const begin = client.request("turn/start", { input, threadId, ...(model && { model }) }, (v) => v);
-    await Promise.all([completion.promise, runCauseEffect(begin)]);
-  } finally {
-    client.off("exit", completion.reject);
-    client.off("notification", observe);
-    clearTimeout(timer);
-  }
-}
-
 export async function startThread(client: AgentClient, params: ThreadStartParams): Promise<string> {
   const response = await runCauseEffect(client.request("thread/start", params, (value) => value));
   const id = getString(getRecord(response, "thread"), "id");
@@ -289,37 +247,4 @@ export const idleAgentBrowser: AgentBrowserHost = {
   shareTab: () => undefined,
   unshareThread: () => undefined,
   agentTab: () => null,
-};
-
-export const idleTeamBrowser: TeamApiBrowser = {
-  listTabs: () => [],
-  getControlState: () => ({ sessions: [] }),
-  open: unusedInCheck,
-  activate: unusedInCheck,
-  navigate: unusedInCheck,
-  reload: unusedInCheck,
-  stop: unusedInCheck,
-  clearSiteData: unusedInCheck,
-  answerPermission: unusedInCheck,
-  takeUserControl: unusedInCheck,
-  startTeach: unusedInCheck,
-  stopTeach: () => [],
-  releaseUserControl: () => {},
-  releaseUserControlHeldBy: () => {},
-  releaseUserControlRefused: () => {},
-  close: unusedInCheck,
-  capturePreview: unusedInCheck,
-  setVisible: unusedInCheck,
-  getDisplayState: () => ({ tabs: [], activeTabId: null }),
-  loadUrl: unusedInCheck,
-  isPrivate: () => false,
-  startView: unusedInCheck,
-  dispatchViewInput: unusedInCheck,
-  copyViewSelection: unusedInCheck,
-  answerViewDialog: unusedInCheck,
-  answerViewFileChooser: unusedInCheck,
-  importSignIn: unusedInCheck,
-  answerHttpSignIn: unusedInCheck,
-  changeElementNotes: unusedInCheck,
-  takeElementNotes: unusedInCheck,
 };

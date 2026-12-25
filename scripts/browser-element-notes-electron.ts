@@ -183,10 +183,6 @@ async function main(): Promise<void> {
     contents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
     await settled(tab.id, (current) => current.elementNotes?.picking === false);
     assert.equal(notesOf(tab.id).length, 2);
-    assert.equal(
-      await contents.executeJavaScript("document.documentElement.classList.contains('openbot-picking')"),
-      false,
-    );
     recordCases("escape-stops-picking-and-keeps-notes");
 
     await waitForPaintedFrame(contents);
@@ -218,9 +214,7 @@ async function main(): Promise<void> {
     contents.reload();
     await reloaded;
     await settled(tab.id, (current) => current.title === "shop" && current.elementNotes?.picking === false);
-    await contents.executeJavaScript(
-      `new Promise((resolve) => { const seen = () => (document.querySelector("openbot-element-picker") ? resolve() : requestAnimationFrame(seen)); seen(); })`,
-    );
+    await waitForPicker(contents);
     recordCases("pins-come-back-after-reload-without-picking");
 
     const shopUrl = `${origin}/shop?sale=spring`;
@@ -388,7 +382,7 @@ async function main(): Promise<void> {
 
 async function waitForPicker(contents: WebContents): Promise<void> {
   await contents.executeJavaScript(
-    `new Promise((resolve) => { const seen = () => (document.documentElement.classList.contains("openbot-picking") ? resolve() : requestAnimationFrame(seen)); seen(); })`,
+    `new Promise((resolve) => { const seen = () => (document.querySelector("openbot-element-picker") ? resolve() : requestAnimationFrame(seen)); seen(); })`,
   );
 }
 

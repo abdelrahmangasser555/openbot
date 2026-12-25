@@ -675,7 +675,9 @@ try {
       !report.posts.slice(postsRestart).some((post) => post.markdown === ""),
     { step, posts: report.posts.slice(postsRestart) },
   );
-  check("both runs end", (await runEnd(workflows, cutRun.id)) === "failed");
+  const cutEnd = await runEnd(workflows, cutRun.id);
+  const waitingEnd = await runEnd(workflows, waitingRun.id);
+  check("both runs end", cutEnd === "failed" && waitingEnd === "done", { cutEnd, waitingEnd });
 
   report.passed = true;
 } catch (error) {

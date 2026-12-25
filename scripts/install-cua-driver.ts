@@ -19,22 +19,18 @@ import { download, isCurrentInstallation } from "./runtime-install";
 
 const logger = createOpenBotLogger("install-cua-driver");
 
-export async function installCuaDriver(
-  input: { sourceRoot?: string; outputRoot?: string; target?: CuaDriverTarget; fetchImpl?: typeof fetch } = {},
-): Promise<"installed" | "current"> {
-  const sourceRoot = input.sourceRoot ?? process.cwd();
-  const target = input.target ?? cuaDriverTarget();
-  const outputRoot = input.outputRoot ?? cuaDriverInstallRoot(sourceRoot, target);
-  const fetchImpl = input.fetchImpl ?? fetch;
+async function installCuaDriver(target: CuaDriverTarget): Promise<void> {
+  const sourceRoot = process.cwd();
+  const outputRoot = cuaDriverInstallRoot(sourceRoot, target);
   const lock = await loadCuaDriverLock(sourceRoot);
   const artifact = lock.artifacts[target];
 
   if (await isCurrentInstallation(() => verifyCuaDriverTree(outputRoot, target, lock))) {
     logger.info(`The ${target} cua-driver ${lock.version} build is current.`);
-    return "current";
+    return;
   }
 
-  const archiveBytes = await download(fetchImpl, cuaDriverDownloadUrl(lock, artifact.asset), "cua-driver");
+  const archiveBytes = await download(fetch, cuaDriverDownloadUrl(lock, artifact.asset), "cua-driver");
   if (archiveBytes.byteLength !== artifact.downloadBytes) {
     throw new Error(
       `The ${target} cua-driver asset is ${archiveBytes.byteLength} bytes and not ${artifact.downloadBytes}.`,
@@ -43,7 +39,7 @@ export async function installCuaDriver(
   if (sha256(archiveBytes) !== artifact.assetSha256) {
     throw new Error(`The ${target} cua-driver asset checksum is invalid.`);
   }
-  const licenseBytes = await download(fetchImpl, cuaDriverLicenseUrl(lock), "cua-driver license");
+  const licenseBytes = await download(fetch, cuaDriverLicenseUrl(lock), "cua-driver license");
   if (sha256(licenseBytes) !== lock.licenseSha256) throw new Error("The cua-driver licence checksum is invalid.");
 
   const temporaryRoot = await mkdtemp(join(tmpdir(), "openbot-cua-driver-install-"));
@@ -66,7 +62,6 @@ export async function installCuaDriver(
     await rm(staging, { recursive: true, force: true });
   }
   logger.info(`Installed cua-driver ${lock.version} for ${target}.`);
-  return "installed";
 }
 
 export async function verifyCuaDriverTree(root: string, target: CuaDriverTarget, lock: CuaDriverLock): Promise<void> {
@@ -110,5 +105,5 @@ async function stageValidatedFiles(
 }
 
 if (import.meta.main) {
-  await installCuaDriver({ target: cuaDriverTarget(process.argv[2], process.argv[3]) });
+  await installCuaDriver(cuaDriverTarget(process.argv[2], process.argv[3]));
 }

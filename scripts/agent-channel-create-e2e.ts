@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
-import { uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
+import { UI_API_KEY_SCOPE_FIELD_ID, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -30,7 +30,7 @@ const { handleChannelAgentTool } = await import("../src/backend/agent/channel-ag
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
-const { API_KEY_FIELD_ID, API_KEY_SCOPE_FIELD_ID, apiKeyFormSpec } = await import("../src/backend/agent/prompts");
+const { API_KEY_FIELD_ID, apiKeyFormSpec } = await import("../src/backend/agent/prompts");
 const { AgentApiKeys } = await import("../src/backend/agent-api-keys");
 const { VaultService } = await import("../src/main/vault-service");
 const { VaultStore } = await import("../src/main/vault-store");
@@ -932,10 +932,10 @@ try {
       );
       const spec = apiKeyFormSpec({ ...formArgs, vault: true });
       assert.ok(spec?.type === "form", "the router would refuse this form");
-      const scope = spec.fields?.find((field) => field.id === API_KEY_SCOPE_FIELD_ID)?.value;
+      const scope = spec.fields?.find((field) => field.id === UI_API_KEY_SCOPE_FIELD_ID)?.value;
       const values = {
         [API_KEY_FIELD_ID]: formKey,
-        ...(scope === undefined ? {} : { [API_KEY_SCOPE_FIELD_ID]: scope }),
+        ...(scope === undefined ? {} : { [UI_API_KEY_SCOPE_FIELD_ID]: scope }),
       };
       await runCauseEffect(
         agents.respondToPrompt({

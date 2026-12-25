@@ -336,7 +336,6 @@ type Received = { type: string; sync: SyncServerMessage | null };
 type Diff = { upserts: Map<string, { version: string; value: unknown }>; deletes: string[]; messages: number };
 
 interface SyncSocket {
-  readonly socket: WebSocket;
   readonly received: Received[];
   readonly closed: Promise<number>;
   send(value: unknown): void;
@@ -402,7 +401,6 @@ async function openSync(
       if (!take()) waiters.add(wake);
     });
   return {
-    socket,
     received,
     closed,
     send: (value) => socket.send(JSON.stringify(value)),
@@ -517,32 +515,18 @@ function upsertKeys(diff: Diff): string[] {
   return [...diff.upserts.keys()].sort();
 }
 
-type HttpBody = DynamicRecord | unknown[] | string | number | boolean | null;
-
-function isHttpBody(value: unknown): value is HttpBody {
-  return (
-    value === null ||
-    typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "boolean" ||
-    Array.isArray(value) ||
-    isDynamicRecord(value)
-  );
-}
-
 async function ok(
   method: string,
   path: string,
   token: string,
   body?: unknown,
   capabilities: readonly string[] = CAPABILITIES,
-): Promise<HttpBody> {
+) {
   const response = await call(method, path, { token, body, capabilities });
   assert.ok(
     response.status >= 200 && response.status < 300,
     `${method} ${path} returned ${response.status}: ${JSON.stringify(response.body)}`,
   );
-  assert.ok(isHttpBody(response.body), `${method} ${path} returned a body that is not JSON.`);
   return response.body;
 }
 
@@ -638,9 +622,6 @@ function addAgentMessage(agentId: string): void {
       `message:${messageId}`,
     );
 }
-
-const syncMessagesAfter = (socket: SyncSocket, from: number) =>
-  socket.received.slice(from).filter((entry) => entry.sync);
 
 try {
   for (const hubCase of syncHubCases) await step(hubCase.name, () => hubCase.run());
@@ -754,18 +735,8 @@ try {
     agentAccess,
     channels: service.channels,
     hiddenAgents: service,
-    sidebarPins: {
-      snapshot: (memberId, hidden) => pins.snapshot(memberId, hidden),
-      set: (memberId, items, hidden) => pins.set(memberId, items, hidden),
-      seed: (memberId, items, hidden) => pins.seed(memberId, items, hidden),
-      subscribe: (listener) => pins.subscribe(listener),
-    },
-    agentNotificationLevels: {
-      snapshot: (memberId, hidden) => levels.snapshot(memberId, hidden),
-      set: (memberId, input) => levels.set(memberId, input),
-      setServer: (memberId, level) => levels.setServer(memberId, level),
-      subscribe: (listener) => levels.subscribe(listener),
-    },
+    sidebarPins: pins,
+    agentNotificationLevels: levels,
     workflows: {
       ...workflows,
       listWithGraphs: () => {
@@ -1770,7 +1741,7 @@ try {
         schedule: { kind: "daily", time: "09:00" },
       });
       await owner.until((entry) => entry.type === "routines-changed", from);
-      assert.deepEqual(syncMessagesAfter(owner, 0), [], "A client without sync-v1 got a sync message.");
+      assert.ok(!owner.received.some((entry) => entry.sync), "A client without sync-v1 got a sync message.");
       const routes = [
         ["GET", TEAM_API_ROUTES.agents.all, undefined],
         ["GET", TEAM_API_ROUTES.agents.conversationReads, undefined],
@@ -1793,6 +1764,10 @@ try {
   );
 
   await step("parity: the key that the host reads from each wire row is the key of the decoded row", async () => {
+    await ok("POST", CRM_ROUTES.apply, ownerToken, {
+      kind: "customer-create",
+      customer: { name: "Parity customer", currency: "EUR", statusId: "customer", notes: "" },
+    });
     const owner = await openSync(ownerToken, SYNC_CAPABILITIES);
     const specs: SyncCollectionSpec<unknown>[] = [
       CHANNELS_SYNC_COLLECTION,
@@ -1817,6 +1792,7 @@ try {
     for (const [key, entry] of routineRows.upserts)
       assert.equal(ROUTINES_SYNC_COLLECTION.key(ROUTINES_SYNC_COLLECTION.decode(entry.value)), key);
     counts[routines] = routineRows.upserts.size;
+    for (const [collection, rows] of Object.entries(counts)) assert.ok(rows > 0, `${collection} has no row to check.`);
     await owner.close();
     return counts;
   });

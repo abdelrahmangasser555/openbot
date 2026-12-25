@@ -579,11 +579,9 @@ async function hostChangeArrives<Value>(
     const value = read.synced(manager, serverId);
     return value !== null && arrived(value) ? value : null;
   });
-  const callsAfterChange = httpCallCount(port, read.method, read.path) - callsBefore;
   const viaIpc = await readThroughSync(read, manager, serverId);
   const httpListCalls = httpCallCount(port, read.method, read.path) - callsBefore;
   assert.equal(httpListCalls, 0, `The ${read.name} change or the next read made an HTTP list call.`);
-  assert.equal(callsAfterChange, 0);
   assert.deepStrictEqual(viaIpc, changed);
   assert.deepStrictEqual(
     changed,

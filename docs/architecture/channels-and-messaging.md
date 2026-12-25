@@ -566,7 +566,7 @@ name, and no task. It starts no task and no member answers it; the members read 
 history. The released channel codecs already accept that author kind, so a joined client and a phone
 decode the note. The step id gives the operation id, so a step that a restart resumes posts no second
 note. A missing or an archived channel fails the step. Only this computer offers the target, and over
-the Team API only an owner or admin can add or change one (`adminNodes` in `route-workflows.ts`).
+the Team API only an owner or admin can add or change one (`workflowChangeNeedsAdmin` in `workflow-access.ts`).
 
 A member can also change its channel when a person asks: `channel_add_member`,
 `channel_remove_member`, `channel_set_instructions`, and `channel_list_routines`,
@@ -841,7 +841,7 @@ refused erases nothing, and no thread can be made while the channel is deleted.
   characters a token). Attachments and images are not in this estimate. When the last usage and that
   text are over 80% of the window, the session compacts first.
 - A channel with no lead summarizes with the model of the member that gets the packet.
-- A change to `supersededAt` only does not reset the summary or the contexts. A text edit resets them
+- A change to `superseded` only does not reset the summary or the contexts. A text edit resets them
   (#3761).
 - When a change or a deletion resets the summary, `ChannelStore.#summaryBefore` takes the newest stored
   summary that ends before the changed message, so one edit does not summarize the whole channel again

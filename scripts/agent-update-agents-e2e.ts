@@ -79,6 +79,7 @@ try {
   const hooks = {
     listAgents: () => store.list(),
     listModels: () => models,
+    hiddenModels: () => undefined,
     agentModels: () => models,
     providerAccounts: () => undefined,
     providerStatuses: () => [],

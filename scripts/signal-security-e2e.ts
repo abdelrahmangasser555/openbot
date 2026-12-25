@@ -5,7 +5,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
-import { createHostGrantKeyPair } from "@openbot/contracts/host-grant";
+import {
+  createHostGrantKeyPair,
+  createStoredHostGrantKeyPair,
+  importHostGrantPrivateKey,
+} from "@openbot/contracts/host-grant";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { decodeSignalServerMessage } from "@openbot/contracts/signal-protocol/decode";
 import { DISCORD_ROUTE_AUDIENCE } from "@openbot/contracts/signal-protocol/discord-route";
@@ -18,11 +22,7 @@ import {
   GITHUB_SIGNATURE_HEADER,
 } from "@openbot/contracts/signal-protocol/github-route";
 import { GOOGLE_OAUTH_TOKEN_PATH } from "@openbot/contracts/signal-protocol/google-oauth";
-import {
-  createIngressQueueKeyPair,
-  importIngressQueuePrivateKey,
-  openQueuedDelivery,
-} from "@openbot/contracts/signal-protocol/ingress-queue";
+import { openQueuedDelivery } from "@openbot/contracts/signal-protocol/ingress-queue";
 import {
   SIGNAL_TEAM_RELAY_CAPABILITY,
   SIGNAL_TEAM_RELAY_FRAME_LIMIT,
@@ -623,7 +623,7 @@ async function watchKeys(): Promise<WatchKeys> {
 function watchTicket(
   hostId: string,
   keys: WatchKeys,
-  overrides: Partial<Pick<WatchTicketClaims, "authEpoch" | "watchSessionId" | "membershipId">> = {},
+  overrides: Partial<Pick<WatchTicketClaims, "authEpoch" | "membershipId">> = {},
   audience: string = WATCH_TICKET_AUDIENCE,
   issuedAt?: number,
 ) {
@@ -1663,7 +1663,7 @@ try {
   });
 
   await check("A Telegram link that lands while its host connects again reaches the next socket", async () => {
-    const queueKey = await createIngressQueueKeyPair();
+    const queueKey = await createStoredHostGrantKeyPair();
     const staleRoute = await sign({ hid: LINK_HOST_ID, chats: [] }, TELEGRAM_ROUTE_AUDIENCE);
     const hello = async () =>
       JSON.stringify({
@@ -1687,7 +1687,7 @@ try {
       await second.next((frame) => frame.includes('"type":"queued-delivery"'), "kept link on the next socket"),
     );
     const opened = await openQueuedDelivery(
-      await importIngressQueuePrivateKey(queueKey.privateKey),
+      await importHostGrantPrivateKey(queueKey.privateKey),
       LINK_HOST_ID,
       kept.sealed,
     );
@@ -2424,7 +2424,9 @@ try {
     expect(bad.status === 401, `bad signature: ${bad.status}`);
     expect(missing.status === 401, `missing signature: ${missing.status}`);
     expect(other.status === 401, `other secret: ${other.status}`);
-    const delivered = [...githubFirst.frames, ...githubSecond.frames].filter((frame) => frame.includes("github-bad"));
+    const delivered = [...githubFirst.frames, ...githubSecond.frames].filter((frame) =>
+      ['"github-bad"', '"github-missing"', '"github-other"'].some((id) => frame.includes(id)),
+    );
     expect(delivered.length === 0, "A refused GitHub event reached a host.");
     return "bad 401, missing 401, other secret 401, nothing delivered";
   });
@@ -3179,7 +3181,7 @@ try {
     return `429 after ${attempts} more requests`;
   });
 
-  await check("No frame and no log line holds a watch ticket, proof or sealed value", async () => {
+  await check("No log line holds a watch ticket, proof or sealed value", async () => {
     const logs = serviceOutput.join("\n");
     const leaked = watchSecrets.filter((secret) => logs.includes(secret));
     expect(watchSecrets.length >= 5, "No watch secret was captured.");

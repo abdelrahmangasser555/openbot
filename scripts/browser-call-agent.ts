@@ -968,7 +968,6 @@ export async function testTranscript(
             (await fetch(address + TEAM_API_ROUTES.compatibility, { headers })).json(),
           );
           assert(support.capabilities.includes(AGENT_MEET_CAPABILITY));
-          assert(!support.capabilities.some((capability: string) => capability === "agent-meet-work-v1"));
           assert(support.capabilities.includes(AGENT_MEET_RECOVERY_CAPABILITY));
           assert(support.capabilities.includes(AGENT_MEET_MODEL_CAPABILITY));
           const modelRequest = (body: unknown, role: "member" | "admin" = "admin", enabled = true) => {

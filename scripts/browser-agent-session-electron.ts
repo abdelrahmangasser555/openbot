@@ -80,7 +80,7 @@ async function main(): Promise<void> {
     await app.whenReady();
     phase("electron-ready");
 
-    browser = new BrowserHost(newWindow(), join(fixtureRoot, "downloads"), statePath, hostOptions);
+    browser = new BrowserHost(hiddenFixtureWindow(), join(fixtureRoot, "downloads"), statePath, hostOptions);
     const first = browser;
     const a = await runCauseEffect(first.open(page("a"), "thread-a", "agent-a"));
     const b = await runCauseEffect(first.open(page("b"), "thread-b", "agent-b"));
@@ -151,7 +151,7 @@ async function main(): Promise<void> {
     );
     await writeFile(statePath, `${JSON.stringify(saved, null, 2)}\n`);
 
-    browser = new BrowserHost(newWindow(), join(fixtureRoot, "downloads"), statePath, hostOptions);
+    browser = new BrowserHost(hiddenFixtureWindow(), join(fixtureRoot, "downloads"), statePath, hostOptions);
     const second = browser;
     await runCauseEffect(second.restore());
     const restoredIds = second.listTabs().map((tab) => tab.id);
@@ -234,10 +234,6 @@ async function main(): Promise<void> {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     app.exit(Number(process.exitCode ?? 0));
   }
-}
-
-function newWindow(): BrowserWindow {
-  return hiddenFixtureWindow();
 }
 
 function values(who: string): StoredValues {

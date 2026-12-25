@@ -381,17 +381,16 @@ try {
   });
 
   if (also) {
-    const alsoId = also;
     await step("side thread asks two agents", async (details) => {
       const word = `M7${run}`;
-      const alsoInfo = await bridge.agent(alsoId);
+      const alsoInfo = await bridge.agent(also);
       const fromEither = (m: ConversationMessage) =>
-        (m.senderAgentId === to || m.senderAgentId === alsoId) && m.text.includes("18");
+        (m.senderAgentId === to || m.senderAgentId === also) && m.text.includes("18");
       const answersBefore = count(await bridge.main(from), fromEither);
       const side = await bridge.startTask(
         from,
         [
-          `Use openbot.send_message once, with recipientAgentIds ["${to}", "${alsoId}"] (${toAgentInfo.name} and ${alsoInfo.name}) and expectsReply true, to send:`,
+          `Use openbot.send_message once, with recipientAgentIds ["${to}", "${also}"] (${toAgentInfo.name} and ${alsoInfo.name}) and expectsReply true, to send:`,
           `"${word}: What is 9+9? Answer with only the number."`,
           "Then end your turn and reply with the single word SENT. Do not wait for the answers.",
         ].join("\n"),
@@ -403,7 +402,7 @@ try {
         () => bridge.side(from, side.id),
         (s) =>
           has(s, (m) => fromEither(m) && m.senderAgentId === to) &&
-          has(s, (m) => fromEither(m) && m.senderAgentId === alsoId),
+          has(s, (m) => fromEither(m) && m.senderAgentId === also),
         TURN_MS,
       );
       details.answersInSide = thread.messages.filter(fromEither).length;
@@ -525,7 +524,6 @@ try {
         (entry) => entry?.state === "idle",
         TURN_MS,
       );
-      details.finalState = "idle";
       assert.equal(lane, "side", "The background subagent's answer went to the own chat.");
     });
   } else stepNumber += 2;
@@ -603,7 +601,6 @@ try {
       (s) => idle(s) && count(s, answer) > answersBefore,
       TURN_MS,
     );
-    details.answerLane = "main";
     details.threadHasAnswer = has(await bridge.side(from, side.id), answer);
     assert.equal(details.threadHasAnswer, false, "The archived side thread also shows the answer.");
   });

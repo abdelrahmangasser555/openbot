@@ -99,12 +99,8 @@ async function roundTrip(name: string, mode: string, launchProcess: ProcessLaunc
     unregisteredAfterExit: !providerProcessIds().has(meta.pid),
     tempInsideRoot: meta.temp?.startsWith(root) === true,
     tempExistedWhileRunning: meta.tempExists,
-    stderrReceived: diagnostics.includes("fake agent ready"),
     ending: ending?.ending ?? null,
-    agentAliveAfterStop: processAlive(meta.pid),
     grandchildPid: meta.grandchildPid,
-    grandchildAliveAfterStop: processAlive(meta.grandchildPid),
-    tempEntriesAfterStop: folderEntries(root).length,
     exitReports: exits,
     startBlockingMs,
   };
@@ -117,7 +113,7 @@ async function stopBeforeSpawn(launchProcess: ProcessLaunch) {
   await Effect.runPromise(connection.stop(Effect.void));
   const ending = ended ? await Effect.runPromise(Deferred.await(ended)) : null;
   await waitFor(() => folderEntries(root).length === 0, "stop-before-spawn temp cleanup");
-  return { ending: ending?.ending ?? null, tempEntriesAfterStop: folderEntries(root).length, exitReports: exits };
+  return { ending: ending?.ending ?? null, exitReports: exits };
 }
 
 async function missingProgram(launchProcess: ProcessLaunch) {
@@ -127,7 +123,7 @@ async function missingProgram(launchProcess: ProcessLaunch) {
   const ended = connection.ended;
   const ending = ended ? await Effect.runPromise(Deferred.await(ended)) : null;
   await waitFor(() => folderEntries(root).length === 0, "missing-program temp cleanup");
-  return { ending: ending?.ending ?? null, tempEntriesAfterError: folderEntries(root).length, exitReports: exits };
+  return { ending: ending?.ending ?? null, exitReports: exits };
 }
 
 async function signIn(launchProcess: ProcessLaunch) {
@@ -157,8 +153,6 @@ async function signIn(launchProcess: ProcessLaunch) {
     signedIn: exit._tag === "Success",
     failure: exit._tag === "Failure" ? String(exit.cause) : null,
     agentPid: pid,
-    agentAliveAfterEnd: processAlive(pid),
-    tempEntriesAfterEnd: folderEntries(root).length,
   };
 }
 

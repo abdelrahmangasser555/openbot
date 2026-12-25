@@ -10,7 +10,6 @@ import {
   fillWorkflowFileExport,
   fillWorkflowFileText,
   matchWorkflowFileReferences,
-  serializeWorkflowFile,
   WORKFLOW_FILE_FORMAT,
   WORKFLOW_FILE_VERSION,
   WORKFLOW_FORMAT,
@@ -280,7 +279,7 @@ try {
   assert.ok(decoded.ok, JSON.stringify(decoded));
   check(
     "the written file decodes",
-    JSON.stringify(decoded.file) === JSON.stringify(file) && serializeWorkflowFile(file) === text,
+    JSON.stringify(decoded.file) === JSON.stringify(file) && `${JSON.stringify(file, null, 2)}\n` === text,
   );
 
   const matches = matchWorkflowFileReferences(decoded.file, {
@@ -358,7 +357,8 @@ try {
   const tellAgain = againFile.file.graph.nodes.find((candidate) => candidate.id === "tell");
   check(
     "export after import gives the same file, apart from the link that is still to make",
-    serializeWorkflowFile({ ...againFile.file, links: file.links }) === text && tellAgain?.fields.connectionId === "",
+    `${JSON.stringify({ ...againFile.file, links: file.links }, null, 2)}\n` === text &&
+      tellAgain?.fields.connectionId === "",
   );
 
   const secretGraph: WorkflowGraph = {

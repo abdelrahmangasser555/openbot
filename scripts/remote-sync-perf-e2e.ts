@@ -90,6 +90,8 @@ interface Report {
   routes: Record<string, RouteRow[]>;
 }
 
+type ReportSummary = Pick<Report, "label" | "commit" | "metrics">;
+
 interface RouteRow {
   route: string;
   count: number;
@@ -172,7 +174,7 @@ function measure(run: Run): RunMetrics {
   };
 }
 
-function routeTable(client: Client, sample: readonly Run[]): RouteRow[] {
+function routeTable(sample: readonly Run[]): RouteRow[] {
   const rows = new Map<string, { durations: number[]; gate: number; bytes: number[] }>();
   for (const run of sample) {
     const { gate, background } = split(run);
@@ -185,7 +187,6 @@ function routeTable(client: Client, sample: readonly Run[]): RouteRow[] {
       rows.set(routeKey(record), row);
     }
   }
-  assert.ok(sample.length > 0, `${client}: no runs.`);
   return [...rows.entries()]
     .map(([route, row]) => ({
       route,
@@ -465,13 +466,6 @@ function readSyncFile(path: string): SyncFile {
   return { records, open: started - records.length, process: processLine };
 }
 
-function processStart(pid: number): number {
-  const text = execFileSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" }).trim();
-  const at = Date.parse(text);
-  assert.ok(Number.isFinite(at), `ps gave no start time for ${pid}.`);
-  return at;
-}
-
 function testClientInstances(): DevInstanceRecord[] {
   return readDevInstanceRecords().filter(
     (record) => record.service === "test-client" && resolve(record.projectRoot) === ROOT,
@@ -600,7 +594,8 @@ async function desktopRuns(): Promise<Run[]> {
     });
     if (navigation === "navigate") {
       const cold = await settle(page, "the desktop client settles", readState, settled);
-      const origin = cold.file.process?.startedAt ?? processStart(instance.pid);
+      assert.ok(cold.file.process, `${syncPath} has no process line.`);
+      const origin = cold.file.process.startedAt;
       const { phases: connectPhases, begin } = connectPhasesAfter(userData, origin);
       result.push({
         client: "desktop-cold",
@@ -670,7 +665,7 @@ function medianRun(sample: readonly Run[]): Run | undefined {
   return sorted[Math.floor((sorted.length - 1) / 2)];
 }
 
-function parseReport(path: string): Report {
+function parseReport(path: string): ReportSummary {
   const parsed = JSON.parse(readFileSync(path, "utf8"));
   assert.ok(isDynamicRecord(parsed) && isDynamicRecord(parsed.metrics), `${path} is not a perf:remote report.`);
   const metrics: Record<string, Spread> = {};
@@ -680,20 +675,12 @@ function parseReport(path: string): Report {
   }
   return {
     label: String(parsed.label ?? path),
-    createdAt: String(parsed.createdAt ?? ""),
     commit: String(parsed.commit ?? ""),
-    runs: isNumber(parsed.runs) ? parsed.runs : 0,
-    latencyMs: isNumber(parsed.latencyMs) ? parsed.latencyMs : 0,
-    desktopRoundTripMs: [],
-    failures: {},
-    candidates: {},
-    transports: {},
     metrics,
-    routes: {},
   };
 }
 
-function comparison(before: Report, after: Report): string {
+function comparison(before: ReportSummary, after: ReportSummary): string {
   const lines = [
     `Before: ${before.label} (${before.commit}). After: ${after.label} (${after.commit}).`,
     "",
@@ -773,7 +760,7 @@ const report: Report = {
     ]),
   ),
   metrics: summarize(all),
-  routes: Object.fromEntries([...byClient].map(([client, sample]) => [client, routeTable(client, sample)])),
+  routes: Object.fromEntries([...byClient].map(([client, sample]) => [client, routeTable(sample)])),
 };
 mkdirSync(OUT, { recursive: true });
 writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

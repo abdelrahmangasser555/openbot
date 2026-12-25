@@ -241,7 +241,6 @@ if (process.argv[2] === "-p" || process.argv[2] === "usage") {
         sessionId: "s-" + message.id,
         models: { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" },
       } });
-    if (message.method === "session/prompt") log({ event: "prompt" });
     write({ id: message.id, result: {} });
   };
   let buffer = "";
@@ -270,7 +269,7 @@ interface FakeEnvironment {
 
 interface LogEntry {
   pid: number;
-  event: "usage" | "start" | "prompt";
+  event: "usage" | "start";
   argv?: string[];
   home?: string;
   cwd?: string;

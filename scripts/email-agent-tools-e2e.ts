@@ -746,7 +746,7 @@ await mkdir(OUT, { recursive: true });
 let failure: unknown = null;
 let orderId = "";
 try {
-  await step("the eight email tools are in the OpenBot tool catalog", () => {
+  await step("the email tools are in the OpenBot tool catalog", () => {
     const names = OPENBOT_TOOL_DEFINITIONS.map((tool) => tool.name).filter((name) => EMAIL_TOOL_NAMES.has(name));
     assert.deepEqual(names, [
       "email_mailboxes",

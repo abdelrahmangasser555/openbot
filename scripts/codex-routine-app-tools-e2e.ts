@@ -347,7 +347,7 @@ interface ToolCheck {
 }
 
 interface Report {
-  codex: string | null;
+  codex: string;
   signIn?: string | null;
   staleListPublished?: ToolCheck;
   routineWithoutRefresh?: ToolCheck;
@@ -360,7 +360,7 @@ interface Report {
   error?: string;
 }
 
-const report: Report = { codex: cli.version ?? null };
+const report: Report = { codex: cli.version };
 
 async function signIn() {
   await runCauseEffect(
@@ -378,12 +378,12 @@ async function signIn() {
   return getString(getRecord(account, "account"), "type");
 }
 
-async function startThread(routine: boolean): Promise<string> {
-  const config = routine ? { ...CODEX_FEATURES_CONFIG, mcp_optional_startup_grace_ms: 0 } : CODEX_FEATURES_CONFIG;
+async function startThread(): Promise<string> {
+  const config = { ...CODEX_FEATURES_CONFIG, mcp_optional_startup_grace_ms: 0 };
   const started = await runCauseEffect(
     client.request(
       "thread/start",
-      { cwd: HOME, model: MODEL, config, ...(routine ? { ephemeral: false, persistSession: false } : {}) },
+      { cwd: HOME, model: MODEL, config, ephemeral: false, persistSession: false },
       decodeRecordResponse,
     ),
   );
@@ -413,22 +413,22 @@ try {
   report.signIn = await signIn();
   assert.equal(report.signIn, "chatgpt", "the fake ChatGPT sign-in did not load");
 
-  const kept = await startThread(true);
+  const kept = await startThread();
   report.staleListPublished = await listTools(kept, "first run");
 
   state.outlook = true;
   state.slowStartMs = SLOW_START_MS;
   state.heldStarts = 1;
-  report.routineWithoutRefresh = await listTools(await startThread(true), "routine without refresh");
+  report.routineWithoutRefresh = await listTools(await startThread(), "routine without refresh");
 
-  const routine = await startThread(true);
+  const routine = await startThread();
   const refreshStartedAt = Date.now();
   await runCauseEffect(client.refreshAppTools(routine));
   const refreshMs = Date.now() - refreshStartedAt;
   report.routineWithRefresh = { ...(await listTools(routine, "routine with refresh")), refreshMs };
 
   state.slowStartMs = 0;
-  const next = await startThread(true);
+  const next = await startThread();
   await runCauseEffect(client.refreshAppTools(next));
   report.nextRoutineWithRefresh = await listTools(next, "next routine with refresh");
 
@@ -441,7 +441,7 @@ try {
   const shortWait = await runCauseEffect(
     client.request(
       "app/installed",
-      { threadId: await startThread(true), forceRefresh: true },
+      { threadId: await startThread(), forceRefresh: true },
       decodeRecordResponse,
       SHORT_WAIT_MS,
     ),

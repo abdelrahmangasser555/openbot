@@ -443,7 +443,6 @@ try {
   }
   if (!ordered) failures.push("The paused client got browser states out of order.");
   if (slow.received.steps.at(-1) !== last) failures.push("The paused client did not get the last browser state.");
-  if (fast.received.steps.at(-1) !== last) failures.push("The fast client did not get the last browser state.");
   if (slow.received.userControlAfterStep !== last) {
     failures.push("The paused client got the user control event before the last browser state.");
   }

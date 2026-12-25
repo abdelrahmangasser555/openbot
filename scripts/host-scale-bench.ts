@@ -74,7 +74,6 @@ interface Sizes {
 }
 
 interface SeedMeta {
-  scale: Scale;
   seed: number;
   createdAt: string;
   seedCommit: string;
@@ -82,7 +81,6 @@ interface SeedMeta {
   agentIds: string[];
   bigAgentIds: string[];
   accountIds: string[];
-  taskIds: Record<string, string[]>;
   members: { username: string; password: string }[];
   memberIds: string[];
   routines: number;
@@ -112,7 +110,6 @@ interface OpenTurn {
   client: FakeCodexClient;
   threadId: string;
   turnId: string;
-  startedAt: number;
 }
 
 interface ClientEvents {
@@ -327,7 +324,7 @@ class FakeHub {
     this.#turns += 1;
     const turnId = `ext-turn-${this.#turns}`;
     const key = `${threadId}/${turnId}`;
-    this.open.set(key, { key, client, threadId, turnId, startedAt: performance.now() });
+    this.open.set(key, { key, client, threadId, turnId });
     setImmediate(() => {
       client.emit("notification", { method: "turn/started", params: { threadId, turn: { id: turnId } } });
       this.started += 1;
@@ -816,7 +813,6 @@ async function buildSeed(): Promise<void> {
   }
   database.close();
   const meta: SeedMeta = {
-    scale: options.scale,
     seed: SEED,
     createdAt: new Date().toISOString(),
     seedCommit: gitCommit(),
@@ -824,7 +820,6 @@ async function buildSeed(): Promise<void> {
     agentIds,
     bigAgentIds,
     accountIds,
-    taskIds,
     members,
     memberIds,
     routines,

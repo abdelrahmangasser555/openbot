@@ -11,7 +11,6 @@ const REPLY = '[data-chat-search-message="reading-history-reply"]';
 interface StoryCase {
   id: string;
   anchor?: string;
-  composer?: string;
 }
 
 const STORIES: StoryCase[] = [
@@ -19,16 +18,14 @@ const STORIES: StoryCase[] = [
   { id: "conversation-conversation--streaming-while-reading-long-history", anchor: REPLY },
   {
     id: "conversation-conversation--reply-burst-while-reading-history",
-    composer: AGENT_COMPOSER,
   },
   {
     id: "conversation-conversation--reply-burst-while-reading-long-history",
-    composer: AGENT_COMPOSER,
   },
   { id: "conversation-channel--streaming-while-reading-history", anchor: REPLY },
   { id: "conversation-channel--streaming-while-reading-long-history", anchor: REPLY },
-  { id: "conversation-channel--reply-burst-while-reading-history", composer: AGENT_COMPOSER },
-  { id: "conversation-channel--reply-burst-while-reading-long-history", composer: AGENT_COMPOSER },
+  { id: "conversation-channel--reply-burst-while-reading-history" },
+  { id: "conversation-channel--reply-burst-while-reading-long-history" },
 ];
 const LIVE_CALL_STORIES = [
   "conversation-conversation--gpt-live-voice-call",
@@ -351,7 +348,7 @@ async function checkStory(page: Page, story: StoryCase, result: StoryResult): Pr
   );
   assertHolds(story.id, "a scroll up with the arrow key", result.arrowKeyScrollUp);
 
-  if (!story.composer) return;
+  if (story.anchor) return;
   const firstCount = await newMessageCount(page);
   await waitForGrowth(page, story);
   result.newMessageCounts = [firstCount, await newMessageCount(page)];
@@ -364,7 +361,7 @@ async function checkStory(page: Page, story: StoryCase, result: StoryResult): Pr
   result.followsAfterJump = await assertFollows(page, story, "new content after the jump to the latest message");
 
   await longScrollUp(page);
-  await page.locator(story.composer).click();
+  await page.locator(AGENT_COMPOSER).click();
   await page.keyboard.type("Thanks, keep going.");
   await page.keyboard.press("Enter");
   result.followsAfterSend = await assertFollows(page, story, "new content after a send");

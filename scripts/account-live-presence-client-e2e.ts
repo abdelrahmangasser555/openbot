@@ -90,7 +90,7 @@ const { createRemoteConnectionRecovery } = await import("@openbot/team-client/re
 
 const steps: { name: string; passed: boolean; detail?: unknown; error?: string }[] = [];
 const requests = new Map<string, number>();
-const liveUpgrades: { path: string; caps: string | null; authorization: string | null }[] = [];
+const liveUpgrades: { caps: string | null; authorization: string | null }[] = [];
 const upgradeTimes: number[] = [];
 
 function upgradeDelay(index: number): number {
@@ -104,12 +104,12 @@ let liveSocket: ServerWebSocket<undefined> | null = null;
 let firstOpenAt = 0;
 
 const realSetTimeout = globalThis.setTimeout;
-const slowTimers: { at: number; delay: number }[] = [];
+const slowTimers: number[] = [];
 Reflect.set(
   globalThis,
   "setTimeout",
   Object.assign((handler: (...args: unknown[]) => void, delay?: number, ...rest: unknown[]) => {
-    if ((delay ?? 0) >= SLOW_RETRY_MIN_MS) slowTimers.push({ at: Date.now(), delay: delay ?? 0 });
+    if ((delay ?? 0) >= SLOW_RETRY_MIN_MS) slowTimers.push(delay ?? 0);
     return realSetTimeout(handler, delay, ...rest);
   }, realSetTimeout),
 );
@@ -129,7 +129,6 @@ const server = Bun.serve({
     if (url.pathname === ACCOUNT_LIVE_PATH) {
       upgradeTimes.push(Date.now());
       liveUpgrades.push({
-        path: url.pathname,
         caps: url.searchParams.get(ACCOUNT_LIVE_CAPS_PARAM),
         authorization: request.headers.get("authorization"),
       });
@@ -461,10 +460,9 @@ try {
   await step("the desktop account live socket asks for presence", async () => {
     const upgrade = liveUpgrades.at(-1);
     assert.ok(upgrade, "No account live upgrade arrived.");
-    assert.equal(upgrade.path, ACCOUNT_LIVE_PATH);
     assert.equal(upgrade.caps, ACCOUNT_LIVE_PRESENCE_CAP, "The presence cap is missing.");
     assert.equal(upgrade.authorization, `Bearer ${LIVE_BEARER}`);
-    return { path: upgrade.path, caps: upgrade.caps };
+    return { caps: upgrade.caps };
   });
 
   const hostListBefore = requestCount(HOST_LIST);
@@ -480,7 +478,7 @@ try {
     const detail = {
       summary: summary(),
       offlineAfterMs,
-      slowRetryTimers: slowTimers.slice(slowBefore).map((timer) => timer.delay),
+      slowRetryTimers: slowTimers.slice(slowBefore),
       attemptsInQuietWindow: attemptsSince(quietFrom),
       quietWindowMs: QUIET_WINDOW_MS,
     };

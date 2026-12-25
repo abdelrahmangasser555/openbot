@@ -275,9 +275,8 @@ export function reportableScreenshotPath(out: string, workspace: string): string
   return reportable;
 }
 
-export async function screenshotTo(page: Page, outPath: string, logger: Logger = dummyLogger): Promise<string> {
+export async function screenshotTo(page: Page, outPath: string, logger: Logger = dummyLogger): Promise<void> {
   await mkdir(dirname(outPath), { recursive: true });
   await page.screenshot({ path: outPath });
   logger.info("screenshot saved", outPath);
-  return outPath;
 }

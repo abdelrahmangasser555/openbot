@@ -444,14 +444,12 @@ try {
 
   delete process.env.FAKE_PROVIDER_AUTH;
   storedKey = "fresh";
-  const inheritedKey = process.env.OPENCODE_API_KEY;
   process.env.OPENCODE_API_KEY = "old-env";
   await rm(log, { force: true });
   try {
     await startThread(open(cli), { cwd: workspace });
   } finally {
-    if (inheritedKey === undefined) delete process.env.OPENCODE_API_KEY;
-    else process.env.OPENCODE_API_KEY = inheritedKey;
+    delete process.env.OPENCODE_API_KEY;
   }
   const inheritedSpawn = (await readJsonl<LogEntry>(log)).find((entry) => entry.event === "spawn");
   assert.equal(inheritedSpawn?.envKey, "", "With a saved key, an inherited OPENCODE_API_KEY is cleared (#15988).");

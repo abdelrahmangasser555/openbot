@@ -842,7 +842,6 @@ async function main(): Promise<void> {
     );
     recordCases("crashed-tab-reloads-on-next-call");
 
-    await crashing.contents.executeJavaScript("delete window.fixtureFinish");
     const crashStarted = Date.now();
     const crashScript = runScript({
       tabId: crashing.tab.id,

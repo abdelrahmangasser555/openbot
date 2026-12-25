@@ -170,7 +170,7 @@ async function scriptsCase(
     hostBundleId: "run.openbot.foreground-input-e2e",
     platform: process.platform,
     drawsCursor: false,
-    actionTap: new CuaDriverActionTap(Date.now, undefined, null, true),
+    actionTap: new CuaDriverActionTap(Date.now, null, true),
     foregroundInput: true,
   });
   const client = new Client({ name: "foreground-input-e2e", version: "1.0.0" });
@@ -276,7 +276,7 @@ async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const work = await mkdtemp(join(tmpdir(), "openbot-foreground-e2e-"));
   const children: ChildProcess[] = [];
-  const tap = new CuaDriverActionTap(Date.now, undefined, null, true);
+  const tap = new CuaDriverActionTap(Date.now, null, true);
   const report: Report = {
     display: "",
     driver: DRIVER,

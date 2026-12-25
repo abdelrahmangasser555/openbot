@@ -451,7 +451,6 @@ try {
     assert.equal(card.draft.account.name, SECOND.name);
     assert.ok(requests.includes(`GET /gmail/v1/users/me/drafts/${DRAFT}`), "the first account was not asked");
     assert.equal(card.spec.type, "confirm");
-    if (card.spec.type !== "confirm") return;
     const fields = Object.fromEntries(
       (card.spec.fields ?? []).map((field) => [field.label, "value" in field ? field.value : ""]),
     );
@@ -538,10 +537,7 @@ try {
   await step("an HTML body shows as text without markup or link targets", async () => {
     const htmlCard = await showDraft(HTML_DRAFT);
     assert.equal(htmlCard.draft.body, "Hello Sam & team");
-    assert.ok(
-      !htmlCard.spec.type || !JSON.stringify(htmlCard.spec).includes("evil.example"),
-      "the link target is shown",
-    );
+    assert.ok(!JSON.stringify(htmlCard.spec).includes("evil.example"), "the link target is shown");
     await press(htmlCard.id, htmlCard.spec, "cancel");
     return htmlCard.draft.body;
   });

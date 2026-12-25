@@ -66,6 +66,7 @@ const OWNER = { username: "owner-user", password: "owner-password-123" };
 const MEMBER = { username: "member-user", password: "member-password-123" };
 const STEP_DEADLINE_MS = 60_000;
 const WAIT_DEADLINE_MS = 10_000;
+const ACCOUNT_CHECK_WAIT_MS = 1_000;
 const SECOND_ACCOUNT = "a0000000000000002";
 const THIRD_ACCOUNT = "a0000000000000003";
 
@@ -585,7 +586,13 @@ try {
     const answers = listeningAnswers.slice(answersBefore);
     assert.ok(answers.length > 0, "The watcher did not ask whether a client listens.");
     assert.equal(answers.includes(true), false, "The host found a listener without an admin client that declares it.");
-    return { answers, checks: accountChecks - checksBefore };
+    await new Promise((done) => setTimeout(done, ACCOUNT_CHECK_WAIT_MS));
+    assert.equal(
+      accountChecks,
+      checksBefore,
+      "The host checked the accounts without an admin client that declares it.",
+    );
+    return { answers };
   });
 
   const current = await openEvents("admin-current", ownerToken, [PROVIDER_ACCOUNTS_EVENTS_CAPABILITY]);

@@ -334,6 +334,7 @@ try {
     },
     sharedRoot: join(root, "shared"),
     userDataPath: root,
+    uploadDirectory: join(root, "uploads"),
     appVersion: "e2e",
     timezone: () => "UTC",
   });

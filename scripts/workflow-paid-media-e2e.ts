@@ -163,7 +163,6 @@ async function open() {
       sendHandoff: () => Effect.fail({ cause: new Error("No agent step runs in this test.") }),
       stopDelivery: () => Effect.void,
       generateText: () => Effect.fail({ message: "No text step runs in this test." }),
-      chooseTextModel: () => Effect.fail({ message: "No text step runs in this test." }),
       mediaCatalog: () => Effect.succeed({ models: [creditWorkflowModel(MODEL)] }),
       generateMedia: (request) =>
         request.provider === "openbot"

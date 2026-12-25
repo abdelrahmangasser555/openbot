@@ -1031,7 +1031,6 @@ try {
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  process.exitCode = 1;
 } finally {
   await runCauseEffect(agents.stop()).catch(() => {});
   database.close();

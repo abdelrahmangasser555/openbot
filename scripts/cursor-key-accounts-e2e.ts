@@ -222,8 +222,6 @@ try {
     keyInAccountList: accountFile.includes(GOOD_KEY),
     entry: Object.keys(JSON.parse(credentialFile).credentials),
   };
-  assert.ok(!credentialFile.includes(GOOD_KEY), "the credential file holds the key encrypted");
-  assert.ok(!accountFile.includes(GOOD_KEY), "the account list holds no key");
   assert.deepEqual(report.storage, {
     keyInCredentialFile: false,
     keyInAccountList: false,

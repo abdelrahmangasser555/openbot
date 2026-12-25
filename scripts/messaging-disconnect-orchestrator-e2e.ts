@@ -67,7 +67,6 @@ const ingress: MessagingIngress = {
 function memoryCredentials(): MessagingCredentials {
   const values = new Map<string, Record<string, string>>();
   return {
-    keys: () => [...values.keys()],
     status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
     get: (connectionId) => values.get(connectionId) ?? null,
     set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
@@ -298,7 +297,7 @@ try {
       telegram: await Promise.all([1, 2].map(() => runCauseEffect(messaging.addTelegramOrchestrator({})))),
       whatsapp: await Promise.all([
         runCauseEffect(messaging.addWhatsAppOrchestrator({})),
-        runCauseEffect(messaging.addOrchestrator("whatsapp", { workspaceId: "number-race" })),
+        runCauseEffect(messaging.addWhatsAppOrchestrator({})),
       ]),
     };
     const added = agents

@@ -325,7 +325,9 @@ async function controlMain(port: number, label: string, relaunch: string | null,
       await new Promise((done) => setTimeout(done, 1_000));
       info = await channel.call("info");
     }
-    startupSamples.push({ bootToListMs: info.bootToListMs, ...(isDynamicRecord(info.startup) ? info.startup : {}) });
+    if (!isDynamicRecord(info.startup) || info.startup.done !== true)
+      throw new Error("The startup window did not end.");
+    startupSamples.push({ bootToListMs: info.bootToListMs, ...info.startup });
     logger.info(`Startup ${index + 1}: ${JSON.stringify(startupSamples.at(-1))}`);
   }
   await channel.waitListed(0);

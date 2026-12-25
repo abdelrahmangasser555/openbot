@@ -750,10 +750,9 @@ try {
   });
 
   await step("peers: other agents and the agent limit do not count the builder", async () => {
-    const shown = server?.hiddenAgentIds(TEAM_PROTOCOL_V10, new Set(CURRENT), "member-user") ?? new Set();
     const count = agentStore.agentCount();
     assert.equal(count, 1, `The agent count is ${count}.`);
-    return { memberHidden: [...shown], agentCount: count };
+    return { agentCount: count };
   });
 
   await step("provider off: a listed agent on ChatGPT blocks the turn-off; the hidden builder does not", async () => {

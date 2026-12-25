@@ -801,7 +801,6 @@ function violations(variant: Variant, uses: ToolUse[]): string[] {
   const found = new Set<string>();
   for (const use of uses) {
     if (use.family === "web") found.add(use.name);
-    else if (use.family === "bash" && variant.id === "D") continue;
     else if (use.family === "bash" || use.family === "other") continue;
     else if (!variant.families.includes(use.family)) found.add(use.name);
     else if (
@@ -838,12 +837,20 @@ async function resetProfile(): Promise<void> {
 
 async function waitFor<T>(what: string, timeoutMs: number, probe: () => Promise<T | null>, everyMs = 250): Promise<T> {
   const deadline = Date.now() + timeoutMs;
+  let lastError: unknown;
   for (;;) {
     try {
       const value = await probe();
       if (value !== null) return value;
-    } catch {}
-    if (Date.now() > deadline) throw new Error(`Timed out after ${timeoutMs} ms waiting for ${what}.`);
+      lastError = undefined;
+    } catch (error) {
+      lastError = error;
+    }
+    if (Date.now() > deadline)
+      throw new Error(
+        `Timed out after ${timeoutMs} ms waiting for ${what}.${lastError === undefined ? "" : ` Last error: ${String(lastError)}`}`,
+        { cause: lastError },
+      );
     await wait(everyMs);
   }
 }

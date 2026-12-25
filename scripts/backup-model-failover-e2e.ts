@@ -727,7 +727,6 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
           undefined,
           undefined,
           undefined,
-          undefined,
           () => accountEnvironment,
         )
       : new ClaudeAgentClient(cli);
@@ -3421,7 +3420,6 @@ try {
         assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
         return agentOf(agentId).provider;
       };
-      const ownModel = () => ownCodex();
       try {
         used(40);
         const agent = await createCodex("Low usage", { ...automaticBackups, switchAtPercentLeft: 10 });
@@ -3446,7 +3444,7 @@ try {
         const left = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
         assert.deepEqual(left, [
           sourceText("status.agent.modelSwitchedForLowUsage", {
-            previous: ownModel(),
+            previous: ownCodex(),
             percent: 10,
             model: `Claude · ${modelName(PRIMARY)}`,
           }),
@@ -3486,7 +3484,7 @@ try {
         );
         failing([]);
         const reserve = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
-        assert.deepEqual(reserve, [sourceText("status.agent.modelReturnedWithoutBackup", { model: ownModel() })]);
+        assert.deepEqual(reserve, [sourceText("status.agent.modelReturnedWithoutBackup", { model: ownCodex() })]);
 
         moveClock(11 * 60_000);
         await restart();
@@ -3513,7 +3511,7 @@ try {
         await readAgain(agent.id, 0, "early-end");
         assert.equal(await work(agent.id, "early-back"), "codex", "The agent goes back when usage is available.");
         const back = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
-        assert.equal(back.at(-1), sourceText("status.agent.modelReturnedWhenListed", { model: ownModel() }));
+        assert.equal(back.at(-1), sourceText("status.agent.modelReturnedWhenListed", { model: ownCodex() }));
         await readAgain(agent.id, "92+85", "early-two-windows");
         assert.equal(await work(agent.id, "early-short-low"), "claude", "The low short window moves the agent.");
         await readAgain(agent.id, "0+85", "early-short-reset");

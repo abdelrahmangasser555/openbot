@@ -92,8 +92,8 @@ function freePort(): Promise<number> {
   });
 }
 
-function hmac(secret: string | Buffer, text: string, encoding: "base64url" | "base64" = "base64url") {
-  return createHmac("sha256", secret).update(text).digest(encoding);
+function hmac(secret: string, text: string) {
+  return createHmac("sha256", secret).update(text).digest("base64url");
 }
 
 function readBody(request: IncomingMessage): Promise<string> {
@@ -341,7 +341,6 @@ interface Delivery {
 
 interface IngressHost {
   socket: WebSocket;
-  frames: string[];
   deliveries: Delivery[];
   ready: Promise<void>;
   closed: Promise<{ code: number; reason: string }>;
@@ -354,7 +353,6 @@ function standardSignature(deliveryId: string, timestamp: string, body: string |
 
 function openIngressHost(url: string, hello: string): IngressHost {
   const socket = new WebSocket(url);
-  const frames: string[] = [];
   const deliveries: Delivery[] = [];
   let markReady: () => void = () => {};
   const ready = new Promise<void>((resolveReady) => {
@@ -366,7 +364,6 @@ function openIngressHost(url: string, hello: string): IngressHost {
   socket.addEventListener("open", () => socket.send(hello));
   socket.addEventListener("message", (event) => {
     const text = String(event.data);
-    frames.push(text);
     const frame = JSON.parse(text);
     if (frame.type === "ready") markReady();
     if (frame.type !== "webhook-delivery") return;
@@ -388,7 +385,7 @@ function openIngressHost(url: string, hello: string): IngressHost {
       }),
     );
   });
-  return { socket, frames, deliveries, ready, closed };
+  return { socket, deliveries, ready, closed };
 }
 
 async function refusal(host: IngressHost) {

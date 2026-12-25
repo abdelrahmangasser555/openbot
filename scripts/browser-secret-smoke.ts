@@ -1218,8 +1218,7 @@ export async function runSecretHandoffScenario(
         `<!doctype html><body style="margin:0">
         <div style="height:1500px"></div>
         <label>Password<input id="password" type="password"></label>
-        <div style="height:1500px"></div>
-        <button id="save" onclick="document.title = 'Saved'">Save</button></body>`,
+        <div style="height:1500px"></div></body>`,
         { headers: { "Content-Type": "text/html" } },
       );
     if (url.pathname === "/hidden-password")
@@ -2231,7 +2230,7 @@ export async function runSecretHandoffScenario(
         await lostContents.executeJavaScript("document.querySelector('#password').id = 'rendered-again'", true);
         const loadsBefore = lostPageLoads;
         const title = () => browser.listTabs().find((tab) => tab.id === lostTab.id)?.title;
-        let protectedAfterFill = false;
+        let protectedAfterFill: boolean | "none" = "none";
         let recovery: { cleared: boolean; agentSnapshotAtOnce: boolean } | undefined;
         if (ending !== "during-fill") {
           await runCauseEffect(handoff.submit("fixture-password-118204", true)).catch(() => undefined);
@@ -2260,7 +2259,6 @@ export async function runSecretHandoffScenario(
           const fill = runCauseEffect(handoff.submit("fixture-password-118204", true)).catch(() => undefined);
           browser.endTakeover(lostTab.id);
           await fill;
-          protectedAfterFill = true;
         }
         const deadline = Date.now() + 15_000;
         while (title() === "Secure authentication" && Date.now() < deadline)
@@ -2287,9 +2285,11 @@ export async function runSecretHandoffScenario(
         );
         const recoveryPassed =
           ending === "during-fill" ||
-          (recovery?.agentSnapshotAtOnce === true && recovery.cleared === (ending === "after-fill"));
+          (protectedAfterFill === true &&
+            recovery?.agentSnapshotAtOnce === true &&
+            recovery.cleared === (ending === "after-fill"));
         lostResults[ending] = {
-          passed: protectedAfterFill && released && snapshotWorks && closed === true && recoveryPassed,
+          passed: released && snapshotWorks && closed === true && recoveryPassed,
           protectedAfterFill,
           recoveryCleared: recovery === undefined ? "none" : recovery.cleared,
           agentSnapshotAtOnce: recovery?.agentSnapshotAtOnce ?? "none",

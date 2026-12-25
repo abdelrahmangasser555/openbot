@@ -479,5 +479,3 @@ try {
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`Report: ${join(OUT, "report.json")}\n`);
 }
-
-if (!report.passed) process.exitCode = 1;

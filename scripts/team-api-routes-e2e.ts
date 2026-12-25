@@ -106,6 +106,7 @@ import {
   isWhatsAppEveryMessageList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
+  decodeMediaApprovalRead,
   decodeMessagingStatusSettings,
   isWhatsAppWorkingMessageList,
   type LibraryFolderAction,
@@ -668,7 +669,6 @@ import {
 } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import {
   decodeCreditsHoldResponse,
-  decodeMediaApprovalReadResponse,
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_CODECS,
   MEDIA_APPROVAL_CHOICE_ROUTES,
@@ -3703,7 +3703,6 @@ function setProtonPass(change: Partial<PasswordManagerStatus>): PasswordManagerS
 const protonPassDriver: PasswordManagerDriver = {
   id: "protonpass",
   prefix: "proton:",
-  brand: "Proton Pass",
   signInHosts: ["account.proton.me"],
   vault: {
     connected: () => protonPassStatus.state === "connected",
@@ -3757,9 +3756,7 @@ let whatsappLinkError: WhatsAppLinkState["error"] = null;
 const WHATSAPP_AGENT_GOOD_TOKEN = "EAAG-agent-token-0123456789";
 const whatsappAgentConnections = new Map<string, { workspaceId: string; agentId: string }>();
 const whatsappMessaging: TeamApiConnectors["messaging"] = {
-  slackOverview: unused("slackOverview"),
-  discordOverview: unused("discordOverview"),
-  telegramOverview: unused("telegramOverview"),
+  overview: unused("overview"),
   connectSlackWorkspace: unused("connectSlackWorkspace"),
   connectDiscordGuild: unused("connectDiscordGuild"),
   connectTelegramChat: (place, opensPage) =>
@@ -5538,25 +5535,9 @@ try {
           return providerStatus();
         }),
     },
-    sidebarPins: {
-      snapshot: (memberId, hiddenIds) => sidebarPinStore.snapshot(memberId, hiddenIds),
-      set: (memberId, items, hiddenIds, folderItems) => sidebarPinStore.set(memberId, items, hiddenIds, folderItems),
-      seed: (memberId, items, hiddenIds, folderItems) => sidebarPinStore.seed(memberId, items, hiddenIds, folderItems),
-      subscribe: (listener) => sidebarPinStore.subscribe(listener),
-    },
-    agentNotificationLevels: {
-      snapshot: (memberId, hiddenIds) => agentLevels.snapshot(memberId, hiddenIds),
-      set: (memberId, input) => agentLevels.set(memberId, input),
-      setServer: (memberId, level) => agentLevels.setServer(memberId, level),
-      subscribe: (listener) => agentLevels.subscribe(listener),
-    },
-    notificationRules: {
-      rules: (memberId) => notificationRules.rules(memberId),
-      setDefaults: (memberId, defaults) => notificationRules.setDefaults(memberId, defaults),
-      setException: (memberId, exception) => notificationRules.setException(memberId, exception),
-      removeException: (memberId, input) => notificationRules.removeException(memberId, input),
-      subscribe: (listener) => notificationRules.subscribe(listener),
-    },
+    sidebarPins: sidebarPinStore,
+    agentNotificationLevels: agentLevels,
+    notificationRules,
     routineRunPlaces: fakeRoutineRunPlaces,
     events: fakeEvents,
     localReaderId: () => hostReaderId,
@@ -7481,12 +7462,6 @@ try {
         invalidOrder.every((reply) => reply.status === 400),
       [summary(tagOrder), summary(folderOrder), summary(afterOrder), invalidOrder.map(summary)],
     );
-    check(
-      "the email overview has a sync status for each account",
-      Array.isArray(field(afterCreate.body, "sync")) &&
-        list(field(afterCreate.body, "sync")).length === list(field(afterCreate.body, "accounts")).length,
-      summary(afterCreate),
-    );
     const workSignature = await Effect.runPromise(
       twoMailboxService.saveSignature({ id: null, name: "E2E work", text: "Work" }),
     );
@@ -8905,11 +8880,11 @@ try {
         isDeepStrictEqual(pooled.body, { pools: [{ provider: "antigravity", ...expected }] }),
       [summary(on), summary(pooled)],
     );
-    const decoded = { providers: [], agents: [], pools: decodeHostProviderAccountPools(pooled.body) };
+    const decodedPools = decodeHostProviderAccountPools(pooled.body);
     check(
       "the client decodes the pool",
-      isDeepStrictEqual(decoded.pools, [{ provider: "antigravity", pool: expected }]),
-      decoded,
+      isDeepStrictEqual(decodedPools, [{ provider: "antigravity", pool: expected }]),
+      decodedPools,
     );
     const offAgain = await call("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, {
       token: adaToken,
@@ -13406,7 +13381,7 @@ try {
       "without the capability a delete gets 400, a member gets 403, an empty list is refused, and nothing is deleted",
       errorIs(noCapability, 400, sourceText("error.team.skillsUnsupported")) &&
         errorIs(member, 403, sourceText("error.team.adminRequired")) &&
-        empty.status >= 400 &&
+        empty.status === 409 &&
         callsOf("deleteLibrarySkills").length === deletesBefore,
       { noCapability: summary(noCapability), member: summary(member), empty: summary(empty) },
     );
@@ -14166,10 +14141,10 @@ try {
   }
 
   {
-    const withSkillProblems = teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES);
+    const currentHeaders = teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES);
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
       protocol: TEAM_PROTOCOL_V10,
-      headers: withSkillProblems,
+      headers: currentHeaders,
     });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
@@ -14190,7 +14165,7 @@ try {
     const withProblems = await call("GET", path, {
       token: bobToken,
       protocol: TEAM_PROTOCOL_V10,
-      headers: withSkillProblems,
+      headers: currentHeaders,
     });
     const named = (reply: Reply) =>
       decodeInstalledSkills(reply.body)
@@ -14267,7 +14242,6 @@ try {
         origin: "local" as const,
       },
     ];
-    const withLongLists = teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES);
     const withoutLongLists = teamCapabilityHeaders(
       TEAM_PROTOCOL_V10,
       TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== SKILL_LONG_LISTS_CAPABILITY),
@@ -14285,9 +14259,9 @@ try {
         bytes: Buffer.byteLength(JSON.stringify(reply.body)),
       };
     };
-    const menu = await listed("GET", path, withLongLists);
+    const menu = await listed("GET", path, currentHeaders);
     const olderMenu = await listed("GET", path, withoutLongLists);
-    const admin = await listed("POST", SKILLS_ADMIN_ROUTES.list, withLongLists);
+    const admin = await listed("POST", SKILLS_ADMIN_ROUTES.list, currentHeaders);
     const olderAdmin = await listed("POST", SKILLS_ADMIN_ROUTES.list, withoutLongLists);
     for (const name of names) rmSync(join(adaSkills, name), { recursive: true, force: true });
     longInstalledList = [];
@@ -18497,7 +18471,7 @@ try {
       ...v10,
       json: { agentId: "agent-ada", requestId: 9 },
     });
-    const memberOffer = decodeMediaApprovalReadResponse(memberRead.body).media;
+    const memberOffer = decodeMediaApprovalRead(memberRead.body).media;
     check(
       "a member reads the media offer with the agent's choice and the model list, only an admin can set the default, and a request that is not a media approval reads as null",
       memberRead.status === 200 &&
@@ -18509,7 +18483,7 @@ try {
         isDeepStrictEqual(other.body, { media: null, hold: null }),
       [summary(memberRead), summary(adminRead), summary(other)],
     );
-    const wireOffer = decodeMediaApprovalReadResponse(
+    const wireOffer = decodeMediaApprovalRead(
       MEDIA_APPROVAL_CHOICE_CODECS.get(route.read)?.response(200, memberRead.body) ?? {},
     ).media;
     check(
@@ -18552,7 +18526,7 @@ try {
     const holdRead = { agentId: "agent-ada", requestId: 10 };
     const memberHoldRead = await call("POST", route.read, { token: bobToken, ...v10, json: holdRead });
     const adminHoldRead = await call("POST", route.read, { token: adaToken, ...v10, json: holdRead });
-    const memberHold = decodeMediaApprovalReadResponse(memberHoldRead.body).hold;
+    const memberHold = decodeMediaApprovalRead(memberHoldRead.body).hold;
     check(
       "a credits hold reads with its cost and counts, and only an admin reads that the hold can turn agent credits on",
       memberHoldRead.status === 200 &&
@@ -18561,7 +18535,7 @@ try {
         memberHold.images === 2 &&
         memberHold.videos === 1 &&
         memberHold.canEnable === false &&
-        decodeMediaApprovalReadResponse(adminHoldRead.body).hold?.canEnable === true &&
+        decodeMediaApprovalRead(adminHoldRead.body).hold?.canEnable === true &&
         MEDIA_APPROVAL_CHOICE_CODECS.get(route.read)?.response(200, adminHoldRead.body) !== undefined,
       [summary(memberHoldRead), summary(adminHoldRead)],
     );
@@ -18626,10 +18600,10 @@ try {
     check(
       "the host advertises credits-hold-own-v1, only the owner with it reads the own credits of a hold and pays from them, a member gets 403, and the host refuses the own route without the capability and the own action on the old route (400)",
       list(field(newest.body, "capabilities")).includes(CREDITS_HOLD_OWN_CAPABILITY) &&
-        decodeMediaApprovalReadResponse(ownerRead.body).hold?.own === 300 &&
+        decodeMediaApprovalRead(ownerRead.body).hold?.own === 300 &&
         CREDITS_HOLD_OWN_CODECS.get(CREDITS_HOLD_OWN_ROUTES.use)?.response(200, ownUse.body) !== undefined &&
-        decodeMediaApprovalReadResponse(ownerOlderRead.body).hold?.own === undefined &&
-        decodeMediaApprovalReadResponse(memberOwnRead.body).hold?.own === undefined &&
+        decodeMediaApprovalRead(ownerOlderRead.body).hold?.own === undefined &&
+        decodeMediaApprovalRead(memberOwnRead.body).hold?.own === undefined &&
         ownUse.status === 200 &&
         decodeCreditsHoldResponse(ownUse.body) === null &&
         isDeepStrictEqual(ownCall?.[0], { ...holdRead, action: "own" }) &&
@@ -19311,7 +19285,6 @@ try {
       "a role that grants a hidden agent brings its messages back for that member, and two members with different access read the same channel in turn and each get only their own count and preview",
       unreadByRole === 1 &&
         field(previewByRole, "text") === "mixed-hidden-later" &&
-        twoMembers.length === 4 &&
         twoMembers.every((channel, index) =>
           index % 2 === 0
             ? channel?.unreadCount === 0 && channel.lastMessage?.text === "mixed-member-ask"
@@ -23865,8 +23838,7 @@ try {
       "full copy: the apply that replaces the server preferences needs instance-transfer-full-copy-v1 and an owner or admin",
       errorIs(applyWithout, 400, sourceText("error.team.instanceTransferUnsupported")) &&
         errorIs(applyMember, 403, sourceText("error.team.adminRequired")) &&
-        applyClosed.status >= 400 &&
-        applyClosed.status !== 403,
+        errorIs(applyClosed, 409, sourceText("error.import.exportClosed")),
       [summary(applyWithout), summary(applyMember), summary(applyClosed)],
     );
 
@@ -25315,7 +25287,10 @@ try {
         visibleIds.length > 0 &&
         visibleIds.includes("agent-ada") &&
         isDeepStrictEqual(field(all.body, "omitted"), []) &&
-        list(firstAttachment).every((attachment) => field(attachment, "previewUrl") === null) &&
+        isDeepStrictEqual(
+          list(firstAttachment).map((attachment) => field(attachment, "previewUrl")),
+          [null],
+        ) &&
         list(field(all.body, "queues")).some(
           (queue) => field(queue, "agentId") === "agent-oc" && field(queue, "welcome") === true,
         ),

@@ -31,31 +31,20 @@ const installedManifestSchema = z.object({
   executable: z.string(),
 });
 
-export async function installClaudeRuntime(
-  input: {
-    sourceRoot?: string;
-    outputRoot?: string;
-    target?: ClaudeRuntimeTarget;
-    fetchImpl?: typeof fetch;
-    lock?: AgentRuntimeLock;
-  } = {},
-): Promise<"installed" | "current"> {
-  const sourceRoot = input.sourceRoot ?? process.cwd();
-  const outputRoot = input.outputRoot ?? resolve(sourceRoot, "build/claude");
-  const target = input.target ?? claudeRuntimeTarget();
-  const fetchImpl = input.fetchImpl ?? fetch;
-  const lock = input.lock ?? (await loadAgentRuntimeLock(sourceRoot));
+async function installClaudeRuntime(target: ClaudeRuntimeTarget): Promise<void> {
+  const outputRoot = resolve("build/claude");
+  const lock = await loadAgentRuntimeLock(process.cwd());
   const artifact = lock.claude.artifacts[target];
   const targetRoot = claudeRuntimePath(outputRoot, target);
 
   if (await isCurrentInstallation(() => verifyClaudeRuntime(targetRoot, target, lock))) {
     await writeMetadata(outputRoot, targetRoot, lock);
     logger.info(`Using verified bundled Claude Code ${lock.claude.version} for ${target}.`);
-    return "current";
+    return;
   }
 
   const url = `${lock.claude.registry}/${artifact.package}/-/${artifact.asset}`;
-  const archiveBytes = await download(fetchImpl, url, "Claude runtime");
+  const archiveBytes = await download(fetch, url, "Claude runtime");
   if (sha256(archiveBytes) !== artifact.assetSha256) {
     throw new Error(`The ${target} Claude runtime archive checksum is invalid.`);
   }
@@ -80,13 +69,9 @@ export async function installClaudeRuntime(
 
   await writeMetadata(outputRoot, targetRoot, lock);
   logger.info(`Installed bundled Claude Code ${lock.claude.version} for ${target}.`);
-  return "installed";
 }
 
-export function claudeRuntimeTarget(
-  platform: string = process.platform,
-  architecture: string = process.arch,
-): ClaudeRuntimeTarget {
+function claudeRuntimeTarget(platform: string, architecture: string): ClaudeRuntimeTarget {
   const target = `${platform}-${architecture}`;
   if (
     target === "darwin-arm64" ||
@@ -138,7 +123,7 @@ export async function verifyClaudeRuntime(
   }
 }
 
-export function validateClaudeArchive(archive: string, executable: string): string[] {
+function validateClaudeArchive(archive: string, executable: string): void {
   const names = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
   const details = execFileSync("tar", ["-tvzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
   if (details.some((line) => !["-", "d"].includes(line.trimStart().charAt(0)))) {
@@ -148,7 +133,6 @@ export function validateClaudeArchive(archive: string, executable: string): stri
   for (const required of [`package/${executable}`, "package/package.json", "package/LICENSE.md"]) {
     if (!names.includes(required)) throw new Error(`The Claude runtime archive is missing ${required}.`);
   }
-  return names;
 }
 
 async function stageClaudeRuntime(
@@ -203,7 +187,5 @@ async function writeMetadata(outputRoot: string, targetRoot: string, lock: Agent
 }
 
 if (import.meta.main) {
-  await installClaudeRuntime({
-    target: claudeRuntimeTarget(process.argv[2] ?? process.platform, process.argv[3] ?? process.arch),
-  });
+  await installClaudeRuntime(claudeRuntimeTarget(process.argv[2] ?? process.platform, process.argv[3] ?? process.arch));
 }

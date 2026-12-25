@@ -865,7 +865,6 @@ try {
   await control({ holdTurns: false, turnMs: 100 });
 
   await runCase("j: a start that no turn holds after an interrupt frees the queue", async (details) => {
-    const mailbox = second.mailbox;
     await control({ holdTurns: true, turnMs: 0 });
     const target = await agentWithRunningTurn(second, "Unstarted after stop");
     const stuckId = await queueSecond(second, target.agentId);

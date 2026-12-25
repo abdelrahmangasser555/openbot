@@ -6,7 +6,6 @@ import {
   type OpenBotDesktopApi,
   VOICE_MODELS,
   type VoiceLanguage,
-  type VoiceServerSettings,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { translateFor } from "@openbot/i18n";
@@ -377,7 +376,6 @@ const session = await connectToDevApp(instance.remoteDebuggingPort, logger, {
 });
 const page = session.page;
 page.setDefaultTimeout(15_000);
-let saved: VoiceServerSettings | null = null;
 let serverReplaced = false;
 let readRepliesBefore: boolean | null = null;
 try {
@@ -388,7 +386,7 @@ try {
 
   await openVoiceTab(page);
   await setUpServer(page);
-  saved = await waitFor(
+  const saved = await waitFor(
     () => server(page),
     (value) => value !== null,
   );
@@ -723,7 +721,6 @@ try {
     (value) => value === null,
   );
   check("Remove deletes the server", removed === null, removed);
-  saved = removed;
   await page.getByRole("tabpanel").screenshot({ path: resolve(OUT, "voice-tab-removed.png") });
   await closeSettings(page);
   await checkServerWithoutVoiceList(page);

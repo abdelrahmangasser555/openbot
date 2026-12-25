@@ -234,12 +234,10 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function turnTexts(): string[] {
   if (!existsSync(processLog)) return [];
-  return completeLines(readFileSync(processLog, "utf8"))
-    .filter(Boolean)
-    .map((line) => {
-      const entry = JSON.parse(line);
-      return isDynamicRecord(entry) && typeof entry.text === "string" ? entry.text : "";
-    });
+  return completeLines(readFileSync(processLog, "utf8")).map((line) => {
+    const entry = JSON.parse(line);
+    return isDynamicRecord(entry) && typeof entry.text === "string" ? entry.text : "";
+  });
 }
 
 interface Report {

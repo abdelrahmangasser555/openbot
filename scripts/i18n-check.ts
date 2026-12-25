@@ -54,7 +54,6 @@ const RELEASED_SOURCE_KEYS = new Set([
   "error.connector.onePasswordRateLimited",
   "error.voice.prepareRequired",
   "error.skill.disableModified",
-  "error.skill.draftExpired",
   "error.skill.publishLocalFirst",
   "error.skill.publishGithub",
   "error.provider.codeLoginRefused",
@@ -65,7 +64,6 @@ const logger = createOpenBotLogger("i18n-check");
 const failures: string[] = [];
 const OBJECT_START = "export const messages = {";
 const LEADING_KEY = /^(?:\s|\/\/[^\n]*)*"([^"\\]+)"\s*:/;
-const KEY_TEXT = /^[\w.-]+$/;
 const KEY_LITERAL = /(["'`])([\w.-]+)(?=\1)/g;
 
 function files(directory: string, match: RegExp): string[] {
@@ -339,15 +337,9 @@ const codeTexts = CODE_ROOTS.flatMap((root) => files(resolve(ROOT, root), CODE_E
   .filter((path) => !path.startsWith(MESSAGES))
   .map((path) => readFileSync(path, "utf8"));
 const literals = new Set(codeTexts.flatMap((text) => Array.from(text.matchAll(KEY_LITERAL), (match) => match[2])));
-let joinedCode: string | undefined;
-function usedInCode(key: string): boolean {
-  if (KEY_TEXT.test(key)) return literals.has(key);
-  joinedCode ??= codeTexts.join("\n");
-  return joinedCode.includes(`"${key}"`) || joinedCode.includes(`'${key}'`) || joinedCode.includes(`\`${key}\``);
-}
 for (const [key, name] of owner) {
   if (RELEASED_SOURCE_KEYS.has(key)) continue;
-  if (!usedInCode(key)) {
+  if (!literals.has(key)) {
     failures.push(`en/${name}.ts: ${key} is not used. Remove it, or name it as a literal where it renders.`);
   }
 }

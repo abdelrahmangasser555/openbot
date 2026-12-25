@@ -13,12 +13,10 @@ import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { isRecord } from "../src/backend/protocol";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-slash-command-e2e");
-const CLAUDE =
-  process.env.OPENBOT_E2E_CLAUDE_PATH ??
-  resolve(
-    import.meta.dirname,
-    `../node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude`,
-  );
+const CLAUDE = resolve(
+  import.meta.dirname,
+  `../node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude`,
+);
 const MODEL = "claude-sonnet-5-5";
 const ALICE = { id: "member-alice", name: "Alice" };
 const SENDER = 'This message is from "Alice" (member member-alice).';

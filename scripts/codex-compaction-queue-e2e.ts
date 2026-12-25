@@ -365,10 +365,9 @@ try {
     const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Second message." }));
     const deliveryId = receipt.deliveries[0]?.id;
     assert.ok(deliveryId, `${entry.name}: no delivery`);
-    const compactionTurn = await waitFor("the compaction to start", () =>
+    await waitFor("the compaction to start", () =>
       protocol().find((line) => line.method === "thread/compact/start" && line.threadId === threadId),
     );
-    assert.ok(compactionTurn);
     const statusWhileCompacting = mailbox.getDelivery(deliveryId)?.delivery.status ?? "missing";
     if ("editMemory" in entry) {
       const next = await waitFor(

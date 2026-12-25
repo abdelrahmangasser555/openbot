@@ -9,7 +9,7 @@ import { Effect, Fiber } from "effect";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
-import { testMcpServer } from "../src/backend/mcp-probe";
+import { inspectMcpServer } from "../src/backend/mcp-probe";
 import { McpHostSignIns } from "../src/main/mcp-host-sign-ins";
 import { SignInRelayClient, type SignInRelayRemote } from "../src/main/sign-in-relay-client";
 import { SignInRelayHost } from "../src/main/sign-in-relay-host";
@@ -287,7 +287,7 @@ function fakeBrowser() {
   };
 }
 
-function newOAuth(server: FakeServer, browser: ReturnType<typeof fakeBrowser>, redirectUrl: string) {
+function newOAuth(browser: ReturnType<typeof fakeBrowser>, redirectUrl: string) {
   const records = new Map<string, McpOAuthRecord>();
   const oauth = new McpOAuth({
     storage: {
@@ -299,7 +299,7 @@ function newOAuth(server: FakeServer, browser: ReturnType<typeof fakeBrowser>, r
     redirectUrl,
     signInTimeoutMs: 20_000,
   });
-  return { oauth, records, url: server.url };
+  return { oauth, records };
 }
 
 async function finalState(server: FakeServer, setup: ReturnType<typeof newOAuth>) {
@@ -323,12 +323,12 @@ function check(entry: CaseResult, condition: boolean, text: string): void {
 async function localCase(name: string, finish: 0 | 1 | "cancel"): Promise<CaseResult> {
   const server = await fakeServer();
   const browser = fakeBrowser();
-  const setup = newOAuth(server, browser, "http://127.0.0.1:28417/mcp-auth");
+  const setup = newOAuth(browser, "http://127.0.0.1:28417/mcp-auth");
   const authority = {
     accessToken: (url: string) => setup.oauth.accessToken(url),
     signIn: (url: string) => setup.oauth.signIn(url),
   };
-  const press = () => Effect.runFork(testMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
+  const press = () => Effect.runFork(inspectMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
   try {
     const first = press();
     await browser.opened(1, first);
@@ -360,12 +360,12 @@ async function localCase(name: string, finish: 0 | 1 | "cancel"): Promise<CaseRe
 async function settledWhileRegistering(name: string): Promise<CaseResult> {
   const server = await fakeServer();
   const browser = fakeBrowser();
-  const setup = newOAuth(server, browser, "http://127.0.0.1:28417/mcp-auth");
+  const setup = newOAuth(browser, "http://127.0.0.1:28417/mcp-auth");
   const authority = {
     accessToken: (url: string) => setup.oauth.accessToken(url),
     signIn: (url: string) => setup.oauth.signIn(url),
   };
-  const press = () => Effect.runFork(testMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
+  const press = () => Effect.runFork(inspectMcpServer(httpConfig(server.url), 20_000, undefined, authority, "here"));
   try {
     const first = press();
     await browser.opened(1, first);
@@ -412,12 +412,12 @@ async function joinedCase(name: string, action: JoinedAction): Promise<CaseResul
   const server = await fakeServer();
   const browser = fakeBrowser();
   const hostPort = await freePort();
-  const setup = newOAuth(server, browser, `http://127.0.0.1:${hostPort}/mcp-auth`);
+  const setup = newOAuth(browser, `http://127.0.0.1:${hostPort}/mcp-auth`);
   const unused = () => Effect.die(new Error("This case does not use it."));
   const signIns = new McpHostSignIns({
     service: {
       signInMcpServer: (input, open, deepLinkRedirectUrl) =>
-        testMcpServer(
+        inspectMcpServer(
           input.config,
           20_000,
           undefined,

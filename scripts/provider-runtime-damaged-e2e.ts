@@ -162,10 +162,7 @@ class Store {
         this.program(),
         true,
         this.prefersInstalled,
-      ).pipe(
-        Effect.mapError((cause) => ({ cause })),
-        Effect.result,
-      ),
+      ).pipe(Effect.result),
     );
     const cli = Result.isSuccess(found) ? found.success.cli : null;
     this.manager.setSystemVersion("codex", cli?.source === "system" ? cli.version : null);

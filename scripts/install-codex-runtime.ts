@@ -34,31 +34,20 @@ const packageManifestSchema = z.object({
   pathDir: z.literal("codex-path"),
 });
 
-export async function installCodexRuntime(
-  input: {
-    sourceRoot?: string;
-    outputRoot?: string;
-    target?: CodexRuntimeTarget;
-    fetchImpl?: typeof fetch;
-    lock?: AgentRuntimeLock;
-  } = {},
-): Promise<"installed" | "current"> {
-  const sourceRoot = input.sourceRoot ?? process.cwd();
-  const outputRoot = input.outputRoot ?? resolve(sourceRoot, "build/codex");
-  const target = input.target ?? codexRuntimeTarget();
-  const fetchImpl = input.fetchImpl ?? fetch;
-  const lock = input.lock ?? (await loadAgentRuntimeLock(sourceRoot));
+async function installCodexRuntime(target: CodexRuntimeTarget): Promise<void> {
+  const outputRoot = resolve("build/codex");
+  const lock = await loadAgentRuntimeLock(process.cwd());
   const artifact = lock.codex.artifacts[target];
   const targetRoot = codexRuntimePath(outputRoot, target);
 
   if (await isCurrentInstallation(() => verifyCodexRuntime(targetRoot, target, lock))) {
-    await writeMetadata(outputRoot, lock, fetchImpl);
+    await writeMetadata(outputRoot, lock);
     logger.info(`Using verified bundled Codex ${lock.codex.version} for ${target}.`);
-    return "current";
+    return;
   }
 
   const archiveBytes = await download(
-    fetchImpl,
+    fetch,
     `${lock.codex.repository}/releases/download/${encodeURIComponent(lock.codex.tag)}/${artifact.asset}`,
     "Codex runtime",
   );
@@ -82,9 +71,8 @@ export async function installCodexRuntime(
     await rm(temporaryRoot, { recursive: true, force: true });
   }
 
-  await writeMetadata(outputRoot, lock, fetchImpl);
+  await writeMetadata(outputRoot, lock);
   logger.info(`Installed bundled Codex ${lock.codex.version} for ${target}.`);
-  return "installed";
 }
 
 const CODEX_MANIFEST_TARGETS = {
@@ -95,10 +83,7 @@ const CODEX_MANIFEST_TARGETS = {
   "win32-x64": "x86_64-pc-windows-msvc",
 } as const satisfies Record<CodexRuntimeTarget, string>;
 
-export function codexRuntimeTarget(
-  platform: string = process.platform,
-  architecture: string = process.arch,
-): CodexRuntimeTarget {
+function codexRuntimeTarget(platform: string, architecture: string): CodexRuntimeTarget {
   const target = `${platform}-${architecture}`;
   if (
     target === "darwin-arm64" ||
@@ -143,7 +128,7 @@ export async function verifyCodexRuntime(
   await readFile(join(root, "codex-path", target === "win32-x64" ? "rg.exe" : "rg"));
 }
 
-export function validateCodexArchive(archive: string): string[] {
+function validateCodexArchive(archive: string): void {
   const names = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
   const details = execFileSync("tar", ["-tvzf", archive], { encoding: "utf8" }).split(/\r?\n/u).filter(Boolean);
   if (details.some((line) => !["-", "d"].includes(line.trimStart().charAt(0)))) {
@@ -153,7 +138,6 @@ export function validateCodexArchive(archive: string): string[] {
   if (!names.includes("codex-package.json") || !names.some((name) => /^bin\/codex(?:\.exe)?$/u.test(name))) {
     throw new Error("The Codex runtime archive is incomplete.");
   }
-  return names;
 }
 
 function validateArchivePath(name: string): void {
@@ -163,7 +147,7 @@ function validateArchivePath(name: string): void {
   }
 }
 
-async function writeMetadata(root: string, lock: AgentRuntimeLock, fetchImpl: typeof fetch): Promise<void> {
+async function writeMetadata(root: string, lock: AgentRuntimeLock): Promise<void> {
   const licenseRoot = join(root, "licenses");
   const licensePath = join(licenseRoot, "Codex-Apache-2.0.txt");
   await mkdir(licenseRoot, { recursive: true });
@@ -173,7 +157,7 @@ async function writeMetadata(root: string, lock: AgentRuntimeLock, fetchImpl: ty
   } catch {}
   if (currentLicense !== lock.codex.licenseSha256) {
     const bytes = await download(
-      fetchImpl,
+      fetch,
       `${lock.codex.repository}/raw/${encodeURIComponent(lock.codex.tag)}/LICENSE`,
       "Codex license",
     );
@@ -184,7 +168,5 @@ async function writeMetadata(root: string, lock: AgentRuntimeLock, fetchImpl: ty
 }
 
 if (import.meta.main) {
-  await installCodexRuntime({
-    target: codexRuntimeTarget(process.argv[2] ?? process.platform, process.argv[3] ?? process.arch),
-  });
+  await installCodexRuntime(codexRuntimeTarget(process.argv[2] ?? process.platform, process.argv[3] ?? process.arch));
 }

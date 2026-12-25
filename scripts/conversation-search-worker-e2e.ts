@@ -117,7 +117,7 @@ function writeMessages(
 
 function runCreate(
   database: SearchOptions["database"],
-  workerPath: string | null,
+  workerPath: string,
   options: Omit<SearchOptions, "database" | "workerPath"> = {},
 ) {
   return Effect.runPromise(createConversationSearch({ database, workerPath, ...options }));

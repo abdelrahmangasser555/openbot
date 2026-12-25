@@ -9,7 +9,6 @@ import { AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY } from "@openbot/contracts/tea
 import { TEAM_CURRENT_CAPABILITIES } from "@openbot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V9_CAPABILITIES } from "@openbot/contracts/team-protocol/v9";
 import { Effect } from "effect";
-import { messages as sidebarText } from "../packages/i18n/src/messages/en/sidebar";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { serverSupportsCapability } from "../src/renderer/src/features/servers/server-capabilities";
 
@@ -166,11 +165,6 @@ try {
   pass(
     "the local server gets the new dialog text",
     serverSupportsCapability(server("local", null), AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY),
-  );
-  pass(
-    "the released dialog text still says provider history is not deleted",
-    sidebarText["sidebar.delete.agentDescription"].includes("is not deleted") &&
-      !sidebarText["sidebar.delete.agentDescriptionWithProviderHistory"].includes("is not deleted"),
   );
   await runCauseEffect(agents.initialize());
   const doomed = await profile("Doomed");

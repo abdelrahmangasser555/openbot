@@ -372,8 +372,7 @@ const stopLog = teeLogLines(["codex-app-server"], (line) => logLines.push(line))
 async function runTurn(agentId: string, text: string): Promise<TurnReport> {
   const firstTurn = requests("turn/start").length;
   const firstWarning = warnings.length;
-  const receipt = await runCauseEffect(agents.sendMessage({ agentId, text }));
-  assert.ok(receipt);
+  await runCauseEffect(agents.sendMessage({ agentId, text }));
   await waitFor(`the message "${text}" to end`, () => {
     const deliveries = agents.listQueue(agentId).deliveries;
     return deliveries.length > 0 && deliveries.every((item) => item.status === "completed" || item.status === "failed");

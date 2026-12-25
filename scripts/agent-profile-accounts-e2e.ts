@@ -1204,7 +1204,6 @@ try {
         .join(",") === `${MODEL}@default,${OTHER_MODEL}@${second.id}`,
     keptOutgoing.text,
   );
-  const queuedEffort = storedAgent(busy.id).pendingRuntime?.reasoningEffort;
   const modelWhileQueued = await callTool(
     "change the model while an account change waits",
     coordinator.id,
@@ -1216,19 +1215,12 @@ try {
     },
   );
   const mergedQueue = storedAgent(busy.id).pendingRuntime;
-  const mergedModel = agents
-    .listModels()
-    .find((option) => option.provider === "codex" && option.id === EXTRA_MODELS[0]);
-  const expectedEffort =
-    queuedEffort && mergedModel?.supportedReasoningEfforts.includes(queuedEffort)
-      ? queuedEffort
-      : mergedModel?.defaultReasoningEffort;
   pass(
     "A model change while an account change waits joins the waiting change and keeps its account",
     modelWhileQueued.success &&
       mergedQueue?.providerAccountId === second.id &&
       mergedQueue.model === EXTRA_MODELS[0] &&
-      mergedQueue.reasoningEffort === expectedEffort &&
+      mergedQueue.reasoningEffort === "medium" &&
       storedAgent(busy.id).model === MODEL &&
       storedAgent(busy.id).providerAccountId === undefined,
     `${modelWhileQueued.text} ${JSON.stringify(mergedQueue)}`,

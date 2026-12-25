@@ -58,8 +58,8 @@ function textOf(message: WAMessage): string {
   return message.message?.conversation ?? message.message?.extendedTextMessage?.text ?? "";
 }
 
+const storeId = "live";
 try {
-  const storeId = "live";
   const key = newStoreKey();
   const handle = runtime.open(storeId, key, true);
   handle.session.start();
@@ -121,11 +121,9 @@ try {
   }
   report.passed = true;
 } finally {
-  for (const storeId of ["live"]) {
-    const open = runtime.get(storeId);
-    if (open) await Effect.runPromise(open.session.stop());
-    runtime.delete(storeId);
-  }
+  const open = runtime.get(storeId);
+  if (open) await Effect.runPromise(open.session.stop());
+  runtime.delete(storeId);
   await rm(root, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

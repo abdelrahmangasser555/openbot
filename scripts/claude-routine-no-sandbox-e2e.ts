@@ -223,13 +223,7 @@ const app: McpServerConfig = {
   url: "http://127.0.0.1:9/mcp",
   headers: [],
 };
-const appClient = new ClaudeAgentClient(
-  { executable: otherClaude, version: VERSION },
-  undefined,
-  undefined,
-  30_000,
-  () => [app],
-);
+const appClient = new ClaudeAgentClient({ executable: otherClaude, version: VERSION }, undefined, 30_000, () => [app]);
 const appExit = new Promise<string>((done) => appClient.once("exit", (error) => done(error.message)));
 appClient.start();
 const appStartFailure = await startThread(appClient, false)

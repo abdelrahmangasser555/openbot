@@ -177,8 +177,6 @@ interface WebhookToolBody {
   }[];
   routines?: { id: string; instruction?: string; instructionLength?: number }[];
   omittedInstructions?: string;
-  eventType?: string | null;
-  filters?: { pointer: string; value: string }[];
   routineId?: string;
   url?: string | null;
   urlPending?: string;
@@ -951,9 +949,8 @@ try {
     );
     return { status, deliveryId };
   };
-  const senderRoutineId = result.routineId;
   const setSenderTrigger = (label: string, eventType: string, filters: { pointer: string; value: string }[]) =>
-    callTool(label, agent.id, { __tool: "update_webhook_routine", routineId: senderRoutineId, eventType, filters });
+    callTool(label, agent.id, { __tool: "update_webhook_routine", routineId: webhookRoutineId, eventType, filters });
   const senderStatuses: Record<string, number> = {};
   await setSenderTrigger("tally trigger", "FORM_RESPONSE", [{ pointer: "/data/formName", value: "Signup" }]);
   const tallyEventId = `tally-${randomUUID()}`;

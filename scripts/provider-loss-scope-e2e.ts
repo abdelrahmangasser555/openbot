@@ -13,7 +13,6 @@ const root = await mkdtemp(join(tmpdir(), "openbot-provider-loss-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const logPath = join(root, "protocol.jsonl");
-const controlPath = join(root, "control.json");
 const exitedPath = join(root, "exited");
 const fakeCodex = join(root, "codex");
 
@@ -21,7 +20,6 @@ process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 process.env.OPENBOT_FAKE_CODEX_LOG = logPath;
-process.env.OPENBOT_FAKE_CODEX_CONTROL = controlPath;
 process.env.OPENBOT_FAKE_CODEX_EXITED = exitedPath;
 mkdirSync(home, { recursive: true });
 
@@ -38,7 +36,6 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify(entry) + "\\n");
-const control = () => JSON.parse(fs.readFileSync(process.env.OPENBOT_FAKE_CODEX_CONTROL, "utf8"));
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -67,7 +64,6 @@ const answer = (message) => {
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       if (compacting.has(params.threadId)) {
-        log({ refused: params.threadId });
         return write({ id: message.id, error: { code: -32603, message: "failed to submit turn input: ActiveTurnNotSteerable { turn_kind: Compact }" } });
       }
       const turnId = "turn-" + (++turns);
@@ -82,36 +78,32 @@ const answer = (message) => {
       return;
     }
     case "thread/compact/start": {
-      const { compactionMs, ignoreInterrupt, exitDuringCompaction } = control();
       const turnId = "compact-turn-" + (++turns);
       const item = { type: "contextCompaction", id: "compact-item-" + turnId };
       write({ id: message.id, result: {} });
-      if (exitDuringCompaction && !fs.existsSync(process.env.OPENBOT_FAKE_CODEX_EXITED)) {
-        write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-        write({ method: "item/started", params: { threadId: params.threadId, turnId, item } });
+      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
+      write({ method: "item/started", params: { threadId: params.threadId, turnId, item } });
+      if (!fs.existsSync(process.env.OPENBOT_FAKE_CODEX_EXITED)) {
         fs.writeFileSync(process.env.OPENBOT_FAKE_CODEX_EXITED, String(process.pid));
         process.stdout.write("", () => process.exit(1));
         return;
       }
-      write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      write({ method: "item/started", params: { threadId: params.threadId, turnId, item } });
       const finish = (status) => {
         if (compacting.get(params.threadId)?.turnId !== turnId) return;
         compacting.delete(params.threadId);
         clearTimeout(timer);
-        log({ compactionEnded: turnId, threadId: params.threadId, status });
         if (status === "completed") write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
         write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status } } });
       };
-      const timer = setTimeout(() => finish("completed"), compactionMs);
-      compacting.set(params.threadId, { turnId, finish, ignoreInterrupt });
+      const timer = setTimeout(() => finish("completed"), 0);
+      compacting.set(params.threadId, { turnId, finish });
       return;
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
       const compaction = compacting.get(params.threadId);
       if (compaction?.turnId === params.turnId) {
-        if (!compaction.ignoreInterrupt) compaction.finish("interrupted");
+        compaction.finish("interrupted");
         return;
       }
       return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: params.turnId, status: "interrupted" } } });
@@ -199,7 +191,6 @@ async function settle<T>(label: string, read: () => T | null | undefined | false
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
-await writeFile(controlPath, JSON.stringify({ compactionMs: 0, ignoreInterrupt: false, exitDuringCompaction: true }));
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);

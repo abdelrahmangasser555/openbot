@@ -38,9 +38,9 @@ export function devStackRegistryDirectory(): string {
   return join(devInstanceRegistryDirectory(), "stacks");
 }
 
-export function ensureDevStackRegistryDirectory(directory = devStackRegistryDirectory()): void {
+export function ensureDevStackRegistryDirectory(): void {
   ensureOwnerOnlyDirectory(devInstanceRegistryDirectory());
-  ensureOwnerOnlyDirectory(directory);
+  ensureOwnerOnlyDirectory(devStackRegistryDirectory());
 }
 
 function stackPath(directory: string, record: Pick<DevStackRecord, "supervisorPid">): string {
@@ -105,19 +105,14 @@ export function parseDevStackRecord(raw: unknown): DevStackRecord | null {
   };
 }
 
-export function writeDevStackRecord(record: DevStackRecord, directory = devStackRegistryDirectory()): void {
-  ensureDevStackRegistryDirectory(directory);
-  writeRegistryFile(stackPath(directory, record), `${JSON.stringify(record, null, 2)}\n`);
+export function writeDevStackRecord(record: DevStackRecord): void {
+  ensureDevStackRegistryDirectory();
+  writeRegistryFile(stackPath(devStackRegistryDirectory(), record), `${JSON.stringify(record, null, 2)}\n`);
 }
 
-export function removeDevStackRecord(
-  record: Pick<DevStackRecord, "supervisorPid">,
-  directory = devStackRegistryDirectory(),
-): void {
-  rmSync(stackPath(directory, record), { force: true });
+export function removeDevStackRecord(record: Pick<DevStackRecord, "supervisorPid">): void {
+  rmSync(stackPath(devStackRegistryDirectory(), record), { force: true });
 }
-
-export type RecordedProcessLiveness = (entry: { pid: number; startedAt: number }) => boolean;
 
 export function holdsDevStackResources(entry: { pid: number; startedAt: number }): boolean {
   return isLiveRecordedProcess(entry) || outlivedProcessGroup(entry.pid);
@@ -127,18 +122,12 @@ function supervisor(record: DevStackRecord): { pid: number; startedAt: number } 
   return { pid: record.supervisorPid, startedAt: record.startedAt };
 }
 
-export function isDevStackLive(
-  record: DevStackRecord,
-  isLive: RecordedProcessLiveness = holdsDevStackResources,
-): boolean {
-  return isLive(supervisor(record)) || record.processes.some((entry) => isLive(entry));
+export function isDevStackLive(record: DevStackRecord): boolean {
+  return holdsDevStackResources(supervisor(record)) || record.processes.some(holdsDevStackResources);
 }
 
-export function isOrphanedDevStack(
-  record: DevStackRecord,
-  isLive: RecordedProcessLiveness = holdsDevStackResources,
-): boolean {
-  return !isLive(supervisor(record)) && record.processes.some((entry) => isLive(entry));
+export function isOrphanedDevStack(record: DevStackRecord): boolean {
+  return !holdsDevStackResources(supervisor(record)) && record.processes.some(holdsDevStackResources);
 }
 
 export function readDevStackRecords(
@@ -162,8 +151,8 @@ export function readDevStackRecords(
   return records.sort((left, right) => left.startedAt - right.startedAt);
 }
 
-export function readAllDevStackRecords(directory = devStackRegistryDirectory()): DevStackRecord[] {
-  return readDevStackRecords(directory, () => true);
+export function readAllDevStackRecords(): DevStackRecord[] {
+  return readDevStackRecords(undefined, () => true);
 }
 
 export function heldDevStackPorts(records: DevStackRecord[]): Set<number> {

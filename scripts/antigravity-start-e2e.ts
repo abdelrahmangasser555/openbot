@@ -551,7 +551,6 @@ try {
   report.disposeDuringKeyChange.processStopped = true;
 
   process.env.FAKE_AGY_UNPACK_MS = "0";
-  delete process.env.FAKE_AGY_HOLD;
   await rm(log, { force: true });
   let refreshStopping = false;
   const refreshing = runtime(

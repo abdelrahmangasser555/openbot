@@ -240,7 +240,6 @@ interface TurnReport {
 const report: {
   model: string;
   turns: TurnReport[];
-  oldFirstResumedTurn?: UsageTokens;
   passed: boolean;
   error?: string;
 } = { model: USAGE_MODEL, turns: [], passed: false };
@@ -279,9 +278,7 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 
 function spawns(): { pid: number; resume: string | null; sessionId: string }[] {
   try {
-    return completeLines(readFileSync(spawnLog, "utf8"))
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
+    return completeLines(readFileSync(spawnLog, "utf8")).map((line) => JSON.parse(line));
   } catch {
     return [];
   }
@@ -466,13 +463,6 @@ try {
   const resumed = spawns().slice(before);
   assert.equal(resumed.length, 1, "The idle release ends the process, and the next turn starts one.");
   assert.ok(resumed[0]?.resume, "The next process resumes the saved session.");
-  const saved = JSON.parse(readFileSync(join(sessionsDir, `${resumed[0]?.resume}.json`), "utf8"));
-  report.oldFirstResumedTurn = {
-    uncachedInput: saved.inputTokens,
-    cachedInput: saved.cacheReadInputTokens,
-    cacheCreation: saved.cacheCreationInputTokens,
-    output: saved.outputTokens,
-  };
   await runTurn(agent.id, "second turn after the resume", [6000]);
   await runTurn(agent.id, "turn after the totals drop in a running process", [6500], { reset: true });
   await runTurn(agent.id, "second model reports first after the drop, above its saved total", [6550], { side: 9000 });

@@ -12,7 +12,6 @@ import {
   COPILOT_ACP_FLAVOR,
   CURSOR_ACP_FLAVOR,
   customAgentFlavor,
-  DEFAULT_ACP_FLAVOR,
   KIMI_CLI_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
@@ -621,7 +620,7 @@ try {
   assert.ok(shell, "The shell call has a tool item.");
   assert.equal(openBotTool(shell), null, "A shell command is not read as an OpenBot tool.");
 
-  const otherUnconfined = await run("other-flavor-unconfined", false, DEFAULT_ACP_FLAVOR);
+  const otherUnconfined = await run("other-flavor-unconfined", false, {});
   report.otherUnconfined = otherUnconfined;
   assert.equal(otherUnconfined.status, "completed", "The unconfined turn of another flavor completes.");
   assert.equal(
@@ -630,7 +629,7 @@ try {
     "Another flavor without Workspace only keeps a card for each request.",
   );
 
-  const otherFlavor = await run("other-flavor", true, DEFAULT_ACP_FLAVOR);
+  const otherFlavor = await run("other-flavor", true, {});
   report.otherFlavor = otherFlavor;
   assert.equal(otherFlavor.status, "completed", "The turn of another confined flavor completes.");
   for (const call of ALL_CALLS) {
@@ -698,7 +697,7 @@ try {
   for (const call of CURSOR_OTHER_CALLS)
     assert.equal(cursor.outcomes[call.toolCallId], "reject", `${call.toolCallId} keeps its card.`);
 
-  const cursorOtherFlavor = await run("cursor-other-flavor", true, DEFAULT_ACP_FLAVOR, CURSOR_BRIDGE_CALLS);
+  const cursorOtherFlavor = await run("cursor-other-flavor", true, {}, CURSOR_BRIDGE_CALLS);
   report.cursorOtherFlavor = cursorOtherFlavor;
   assert.equal(
     cursorOtherFlavor.status,
@@ -759,7 +758,7 @@ try {
     "Without Workspace only, each Cursor web request keeps its card.",
   );
 
-  const cursorWebOtherFlavor = await run("cursor-web-other-flavor", true, DEFAULT_ACP_FLAVOR, CURSOR_WEB_CALLS);
+  const cursorWebOtherFlavor = await run("cursor-web-other-flavor", true, {}, CURSOR_WEB_CALLS);
   report.cursorWebOtherFlavor = cursorWebOtherFlavor;
   assert.deepEqual(
     cursorWebOtherFlavor.cards,
@@ -827,7 +826,7 @@ try {
     "Without Workspace only, each Copilot path request goes to the approval policy.",
   );
   assert.deepEqual(
-    await copilotRun("copilot-other-flavor", DEFAULT_ACP_FLAVOR),
+    await copilotRun("copilot-other-flavor", {}),
     [],
     "Another agent that sends the same request keeps its card.",
   );

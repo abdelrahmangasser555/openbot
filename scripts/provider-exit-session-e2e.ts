@@ -14,16 +14,13 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const logPath = join(root, "protocol.jsonl");
 const fakeCodex = join(root, "codex");
-const fakeOpenCode = join(root, "opencode");
 const fakeDriver = join(root, "cua-driver");
 const driverRoot = await mkdtemp("/tmp/openbot-cua-");
-const PROVIDER = process.env.PROBE_PROVIDER === "opencode" ? "opencode" : "codex";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 process.env.OPENBOT_FAKE_CODEX_LOG = logPath;
-process.env.OPENBOT_OPENCODE_PATH = fakeOpenCode;
 mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
@@ -97,44 +94,6 @@ process.stdin.on("data", (chunk) => {
 });
 `;
 
-const FAKE_OPENCODE = `#!/usr/bin/env node
-const fs = require("node:fs");
-const NL = String.fromCharCode(10);
-if (process.argv.includes("--version")) { process.stdout.write("1.19.3" + NL); process.exit(0); }
-const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify({ pid: process.pid, ...entry }) + NL);
-log({ start: true, argv: process.argv.slice(2) });
-const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODEL = "opencode/big-pickle";
-const setup = (sessionId) => ({ sessionId, models: { availableModels: [{ modelId: MODEL, name: "Big Pickle" }], currentModelId: MODEL } });
-function handle(message) {
-  const params = message.params ?? {};
-  log({ method: message.method ?? null, threadId: params.sessionId ?? null });
-  if (message.id === undefined) return;
-  if (message.method === "initialize")
-    return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { list: {}, resume: {} } } } });
-  if (message.method === "session/new") return write({ id: message.id, result: setup("ses-" + process.pid) });
-  if (message.method === "session/resume" || message.method === "session/load") return write({ id: message.id, result: setup(params.sessionId) });
-  if (message.method === "session/list") return write({ id: message.id, result: { sessions: [] } });
-  if (message.method === "session/prompt") {
-    write({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done." } } } });
-    return write({ id: message.id, result: { stopReason: "end_turn" } });
-  }
-  write({ id: message.id, result: {} });
-}
-let buffer = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let index;
-  while ((index = buffer.indexOf(NL)) >= 0) {
-    const line = buffer.slice(0, index);
-    buffer = buffer.slice(index + 1);
-    if (line.trim()) handle(JSON.parse(line));
-  }
-});
-setInterval(() => {}, 1000);
-`;
-
 const FAKE_DRIVER = `#!/usr/bin/env node
 const net = require("node:net");
 const socket = process.argv[process.argv.indexOf("--socket") + 1];
@@ -163,9 +122,9 @@ interface Report {
 }
 
 const report: Report = { passed: false };
-const TURN_METHOD = PROVIDER === "codex" ? "turn/start" : "session/prompt";
-const START_METHOD = PROVIDER === "codex" ? "thread/start" : "session/new";
-const RESUME_METHODS = PROVIDER === "codex" ? ["thread/resume"] : ["session/resume", "session/load"];
+const TURN_METHOD = "turn/start";
+const START_METHOD = "thread/start";
+const RESUME_METHOD = "thread/resume";
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -210,7 +169,6 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
-await writeFile(fakeOpenCode, FAKE_OPENCODE, { mode: 0o755 });
 await writeFile(fakeDriver, FAKE_DRIVER, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
@@ -219,8 +177,8 @@ const agents = new AgentService({
   store,
   mailbox,
   browser,
-  preferredProvider: PROVIDER,
-  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== PROVIDER),
+  preferredProvider: "codex",
+  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
 });
 
 function driverRuntime(name: string) {
@@ -314,7 +272,7 @@ try {
   const lines = protocol().filter((line) => line.pid === restarted.pid);
   report.secondTurn = {
     pid: restarted.pid,
-    resumed: lines.find((line) => RESUME_METHODS.includes(line.method ?? ""))?.threadId ?? null,
+    resumed: lines.find((line) => line.method === RESUME_METHOD)?.threadId ?? null,
     started: lines.some((line) => line.method === START_METHOD),
     turnThread: turn.threadId ?? null,
   };
@@ -354,7 +312,7 @@ try {
   report.passed =
     report.sessionAfterExit?.state === "active" &&
     report.secondTurn.resumed === firstThread &&
-    (PROVIDER !== "codex" || !report.secondTurn.started) &&
+    !report.secondTurn.started &&
     report.secondTurn.turnThread === firstThread &&
     report.driverExitAtQuit.announcements === 0 &&
     report.driverExitAtQuit.sessionState === "active" &&

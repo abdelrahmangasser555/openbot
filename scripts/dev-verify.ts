@@ -137,22 +137,6 @@ function workspaceTestCommandArgs(files: string[], suggestedTests: string[]): st
   return commands;
 }
 
-export function verificationCommands(
-  files: string[],
-  surfaces: VerificationSurface[],
-  setupReady: boolean,
-  isolatedApp: boolean,
-  projectRoot = process.cwd(),
-): Omit<VerificationCommandPlan, "runnableCommandArgs"> {
-  const plan = createVerificationCommandPlan(files, surfaces, setupReady, isolatedApp, projectRoot);
-  return {
-    commands: plan.commands,
-    runnableCommands: plan.runnableCommands,
-    qaCommands: plan.qaCommands,
-    suggestedTests: plan.suggestedTests,
-  };
-}
-
 function createVerificationCommandPlan(
   files: string[],
   surfaces: VerificationSurface[],
@@ -303,10 +287,6 @@ async function createDevVerificationState(
     qaCommands: plan.qaCommands,
   };
   return { report, runnableCommandArgs: plan.runnableCommandArgs, setupReady };
-}
-
-export async function createDevVerificationReport(projectRoot = process.cwd()): Promise<DevVerificationReport> {
-  return (await createDevVerificationState(projectRoot)).report;
 }
 
 function runBun(projectRoot: string, args: string[]): void {

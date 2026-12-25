@@ -130,7 +130,6 @@ process.stdin.on("data", (chunk) => {
 interface CaseReport {
   name: string;
   details: unknown;
-  passed: boolean;
 }
 
 const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
@@ -212,7 +211,7 @@ try {
   await runCauseEffect(agents.getUsage());
   const before = await runCauseEffect(agents.providerUsageResets("codex"));
   assert.deepEqual(before, [{ provider: "codex", accountId: DEFAULT_PROVIDER_ACCOUNT_ID, available: 2 }]);
-  report.cases.push({ name: "credits are read", details: before, passed: true });
+  report.cases.push({ name: "credits are read", details: before });
 
   const agent = await runCauseEffect(
     agents.createAgent({
@@ -228,7 +227,7 @@ try {
   );
   const waiting = agents.listQueue(agent.id).deliveries.map((delivery) => delivery.status);
   assert.ok(waiting.includes("queued"), `The refused message waits in the queue: ${waiting.join(", ")}`);
-  report.cases.push({ name: "the plan limit holds the agent", details: { held, waiting }, passed: true });
+  report.cases.push({ name: "the plan limit holds the agent", details: { held, waiting } });
 
   const outcome = await runCauseEffect(agents.resetProviderUsage("codex", DEFAULT_PROVIDER_ACCOUNT_ID));
   assert.equal(outcome, "reset");
@@ -250,7 +249,6 @@ try {
   report.cases.push({
     name: "a reset spends one credit and runs the held message",
     details: { outcome, resets, after, primary },
-    passed: true,
   });
 
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "A transient refusal." }));
@@ -274,7 +272,6 @@ try {
   report.cases.push({
     name: "nothing to reset spends no credit and ends a hold that is out of date",
     details: { nothing, left },
-    passed: true,
   });
 
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Another transient refusal." }));
@@ -290,7 +287,7 @@ try {
     agents.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
   );
   assert.equal(consumed().length, 2, "A credential change spends no reset credit.");
-  report.cases.push({ name: "a credential change ends a hold", details: null, passed: true });
+  report.cases.push({ name: "a credential change ends a hold", details: null });
 
   const notices: number[] = [];
   const onEvent = (event: AgentEvent) => {
@@ -333,7 +330,6 @@ try {
   report.cases.push({
     name: "a message from the user tries one turn before the reset",
     details: { spentHold, stillHeld, notices },
-    passed: true,
   });
 
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Exhaust the plan again." }));
@@ -358,7 +354,6 @@ try {
   report.cases.push({
     name: "an agent that a usage limit holds can be deleted",
     details: { heldForDelete },
-    passed: true,
   });
 
   await waitFor("the spent plan to hold GPT-6 Luna", () =>
@@ -405,7 +400,6 @@ try {
   report.cases.push({
     name: "an agent set to switch without asking tries the held model before its backup",
     details: { tried, returned },
-    passed: true,
   });
 
   const refused = await runCauseEffect(agents.resetProviderUsage("claude", DEFAULT_PROVIDER_ACCOUNT_ID)).then(
@@ -414,7 +408,7 @@ try {
   );
   assert.ok(refused?.includes("cannot reset usage limits"), `Another provider is refused: ${refused}`);
   assert.equal(consumed().length, 2, "A refused reset sends nothing to Codex.");
-  report.cases.push({ name: "another provider is refused", details: { refused }, passed: true });
+  report.cases.push({ name: "another provider is refused", details: { refused } });
 
   const blind = spawnSync(process.execPath, [join(import.meta.dirname, "usage-limit-blind-recheck-e2e.ts")], {
     encoding: "utf8",
@@ -426,7 +420,6 @@ try {
     details: JSON.parse(
       readFileSync(resolve(import.meta.dirname, "../.openbot-build/usage-limit-blind-recheck-e2e/report.json"), "utf8"),
     ).cases,
-    passed: true,
   });
   report.passed = true;
 } catch (error) {

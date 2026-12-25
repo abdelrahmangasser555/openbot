@@ -9,11 +9,12 @@ import {
   parseNearWalletCreateInput,
   parseNearWalletStatus,
 } from "@openbot/contracts/ipc";
+import { NEAR_WALLET_SIGNING_PAGE_PATH } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
 import { NearWalletService } from "../src/main/near-wallet-service";
-import { NEAR_SIGNING_PATH, NearOwnerSigning, type NearSigningResult } from "../src/main/near-wallet-signing";
+import { NearOwnerSigning, type NearSigningResult } from "../src/main/near-wallet-signing";
 import { type NearOwner, NearWalletStore } from "../src/main/near-wallet-store";
 import {
   FakeAgentApi,
@@ -97,7 +98,7 @@ class PasskeyPage {
   }
 
   readonly openExternal = async (url: string): Promise<void> => {
-    const prefix = `${PAGE_ORIGIN}${NEAR_SIGNING_PATH}#`;
+    const prefix = `${PAGE_ORIGIN}${NEAR_WALLET_SIGNING_PAGE_PATH}#`;
     assert.ok(url.startsWith(prefix), `the signing page URL starts with ${prefix}`);
     const fragment = fragmentSchema.parse(JSON.parse(Buffer.from(url.slice(prefix.length), "base64url").toString()));
     const visit: Visit = { fragment, status: null };

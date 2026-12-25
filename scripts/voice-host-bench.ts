@@ -3,6 +3,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, cpus, tmpdir, totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { isLocalVoiceModelId, type LocalVoiceModelId } from "@openbot/contracts/ipc";
+import {
+  LOMASUB_OPEN_MODEL_DIRECTORY,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
+  PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_DIRECTORY,
+  SUPERTONIC_MODEL_DIRECTORY,
+  WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
+} from "@openbot/contracts/speech-models";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { SpeechPreferenceStore } from "../src/main/speech-preference-store";
@@ -11,21 +21,13 @@ import { openScribeSocket } from "../src/main/voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
-  LOMASUB_OPEN_MODEL_DIRECTORY,
-  PARAKEET_ULTRA_MODEL_DIRECTORY,
-  PARAKEET_UNIFIED_MODEL_DIRECTORY,
-  QWEN3_ASR_MODEL_DIRECTORY,
-  SENSE_VOICE_MODEL_DIRECTORY,
   SPEECH_SESSION_CONFIG,
-  SUPERTONIC_MODEL_DIRECTORY,
   TRANSCRIPTION_SESSION_CONFIGS,
   transcriptionHostThreads,
   VOICE_RUNTIME_ADDON,
   VOICE_SESSION_CONFIGS,
   VOICE_SPEECH_DETECTOR,
   type VoiceSessionConfig,
-  WHISPER_TURBO_MODEL_DIRECTORY,
-  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "../src/main/voice-model-service";
 import { VoicePreferenceStore } from "../src/main/voice-preference-store";
 import type {

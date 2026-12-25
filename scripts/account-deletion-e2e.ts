@@ -5,11 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
-import {
-  ACCOUNT_DELETION_DELAY_DAYS,
-  type AccountDeletionStatus,
-  parseAccountDeletionStatus,
-} from "@openbot/contracts/account-deletion";
+import { ACCOUNT_DELETION_DELAY_DAYS, parseAccountDeletionStatus } from "@openbot/contracts/account-deletion";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { CentralAuthManager } from "../src/main/central-auth-manager";
@@ -65,7 +61,7 @@ function recordOf(value: unknown): DynamicRecord {
 
 function tickResult(value: unknown): TickResult | null {
   const record = recordOf(value);
-  const { deleted, stopped, continued = 0, failed } = record;
+  const { deleted, stopped, continued, failed } = record;
   return isNumber(deleted) && isNumber(stopped) && isNumber(continued) && isNumber(failed)
     ? { deleted, stopped, continued, failed }
     : null;
@@ -627,7 +623,7 @@ try {
       .all(userId);
     check("the billing records of the deleted account stay", billing.length === 1, billing);
 
-    const payerStatus: AccountDeletionStatus | null = await deletionOverHttp(payer.token, "GET");
+    const payerStatus = await deletionOverHttp(payer.token, "GET");
     check(
       "the job cancels the deletion of an account that started to pay",
       payerStatus?.scheduledAt === null && payerStatus.blockers.paidPlans === 1,

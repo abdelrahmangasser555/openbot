@@ -513,10 +513,10 @@ async function openIssue(service: ServiceId, reason: string): Promise<number> {
   return issue.number;
 }
 
-async function recoverIssue(service: ServiceId, number: number): Promise<"close-issue"> {
-  if (number === 0 || DRY_RUN) return "close-issue";
+async function recoverIssue(service: ServiceId, number: number): Promise<void> {
+  if (number === 0 || DRY_RUN) return;
   const issue = await github("GET", `/repos/${REPOSITORY}/issues/${number}`, decodeIssue);
-  if (issue.state === "closed") return "close-issue";
+  if (issue.state === "closed") return;
   await github("PATCH", `/repos/${REPOSITORY}/issues/${number}`, decodeNumber, {
     state: "closed",
     state_reason: "completed",
@@ -524,7 +524,6 @@ async function recoverIssue(service: ServiceId, number: number): Promise<"close-
   await github("POST", `/repos/${REPOSITORY}/issues/${number}/comments`, decodeId, {
     body: `Resolved: ${serviceName(service)} passed the last ${RUNS_TO_RECOVER} checks.`,
   });
-  return "close-issue";
 }
 
 const xml = (text: string) =>
@@ -588,7 +587,8 @@ async function runChecks() {
         issue = await openIssue(id, reason);
         actions.push({ type: "open-issue", service: id, reason, issue });
       } else if (next.healthyRuns >= RUNS_TO_RECOVER && issue !== null) {
-        actions.push({ type: await recoverIssue(id, issue), service: id, issue });
+        await recoverIssue(id, issue);
+        actions.push({ type: "close-issue", service: id, issue });
         issue = null;
       }
     } catch (error) {

@@ -324,7 +324,11 @@ try {
   const beforeRefused = kimiLog().length;
   const refused = await send(carried, "A message while Kimi Code lists the session but cannot open it.");
   const refusedEntries = kimiLog().slice(beforeRefused);
-  check("6. a listed session that Kimi Code cannot open does not complete", refused.status !== "completed", refused);
+  check(
+    "6. a listed session that Kimi Code cannot open does not complete",
+    refused.status !== null && refused.status !== "completed",
+    refused,
+  );
   check(
     "6. OpenBot confirmed with session/list",
     refusedEntries.some((entry) => entry.method === "session/list"),

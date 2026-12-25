@@ -4,7 +4,6 @@ import type { SessionUpdate } from "@agentclientprotocol/sdk";
 export interface AcpParams {
   sessionId?: string;
   cwd?: string;
-  additionalDirectories?: string[];
   mcpServers?: { name: string; type?: string; url?: string; headers?: { name: string; value: string }[] }[];
   prompt?: { type: string; text?: string }[];
   configId?: string;
@@ -12,14 +11,9 @@ export interface AcpParams {
   type?: string;
   modelId?: string;
   text?: string;
-  interjectionId?: string;
   yolo_mode?: boolean;
   auto_mode?: boolean;
-  content?: { type: string; text?: string; mimeType?: string }[];
-  clientCapabilities?: {
-    _meta?: { "opencode/child-session-updates"?: boolean };
-    session?: { promptSuggestions?: unknown };
-  };
+  content?: { type: string; text?: string }[];
 }
 
 export interface AcpRequest {

@@ -15,6 +15,7 @@ import {
   routineRunConversationEventItemType,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat-messages";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -170,7 +171,12 @@ const createScheduler = () =>
       syncMailboxMessages: () => {},
       listAgents: () => store.list(),
       excludedAgents: () => new Set(),
-      isRunning: () => false,
+      redactMcp: redactText,
+      awaitsRecovery: () => false,
+      continuedRunEnded: () => {},
+      hasOwnModel: () => false,
+      waitsForBackup: () => false,
+      endNoticeShown: () => Effect.void,
       usageLimited: () => false,
       routineThread: tasks.routineThread.bind(tasks),
       archiveFinishedRoutine: tasks.archiveFinishedRoutine.bind(tasks),
@@ -694,9 +700,8 @@ try {
     };
     const wakeOf = (waitId: string) =>
       waits.list(owner.id).waits.find((wait) => wait.id === waitId)?.wakeDeliveryId ?? "";
-    const names = (deliveryId: string) => mailbox.getDelivery(deliveryId)?.delivery.sender;
     const routineOf = (deliveryId: string) => {
-      const sender = names(deliveryId);
+      const sender = mailbox.getDelivery(deliveryId)?.delivery.sender;
       return sender?.kind === "routine" ? sender.routineId : null;
     };
 
@@ -771,7 +776,7 @@ try {
       author: "user",
       source: "routine",
       text: `Do ${id}.`,
-      status: status === "failed" ? "failed" : "completed",
+      status,
       createdAt: new Date(Date.UTC(2026, 0, 5, 9, 0, second)).toISOString(),
       itemType: "routine",
       delivery: { id, status, position: null },

@@ -171,7 +171,6 @@ function fakeDriver(platform: MessagingPlatform, log: DriverLog): MessagingDrive
 function memoryCredentials(): MessagingCredentials {
   const values = new Map<string, Record<string, string>>();
   return {
-    keys: () => [...values.keys()],
     status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
     get: (connectionId) => values.get(connectionId) ?? null,
     set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
@@ -236,7 +235,7 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
 }
 
 function connection(messaging: MessagingService, platform: "slack" | "discord"): MessagingConnection {
-  const overview = platform === "slack" ? messaging.slackOverview() : messaging.discordOverview();
+  const overview = messaging.overview(platform);
   const found = overview.connections.find(
     (candidate) => candidate.workspaceId === (platform === "slack" ? SLACK : DISCORD),
   );
@@ -248,7 +247,6 @@ function slackEvent(): IngressDelivery {
   return {
     platform: "slack",
     kind: "events",
-    retryNum: null,
     body: new TextEncoder().encode(JSON.stringify({ type: "event_callback", team_id: SLACK })),
   };
 }

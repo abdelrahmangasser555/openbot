@@ -14,6 +14,7 @@ import type {
   UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
@@ -114,7 +115,12 @@ async function openFixture(root: string): Promise<Fixture> {
         syncMailboxMessages: () => {},
         listAgents: () => store.list(),
         excludedAgents: () => new Set(),
-        isRunning: () => false,
+        redactMcp: redactText,
+        awaitsRecovery: () => false,
+        continuedRunEnded: () => {},
+        hasOwnModel: () => false,
+        waitsForBackup: () => false,
+        archiveFinishedRoutine: () => {},
         usageLimited: () => usageLimited,
         routineThread: (agentId, routineId, routineName) => {
           onRoutineThread?.();
@@ -294,7 +300,6 @@ async function pass(now: Date): Promise<void> {
 
 try {
   let followUpId = "";
-  let doneId = "";
 
   await step("A follow-up with an end time runs until the end time", async () => {
     setSystemTime(at("10:01"));
@@ -435,7 +440,7 @@ try {
     const refused = await agentTool(COMPLETE_ROUTINE_TOOL, { routineId: noEnd.id });
     assert.equal(refused.success, false);
     assert.equal(routine(noEnd.id).active, true);
-    doneId = create("Reply watch", at("13:30").toISOString()).id;
+    const doneId = create("Reply watch", at("13:30").toISOString()).id;
     const first = await agentTool(COMPLETE_ROUTINE_TOOL, { routineId: doneId });
     const second = await agentTool(COMPLETE_ROUTINE_TOOL, { routineId: doneId });
     assert.equal(first.success, true);

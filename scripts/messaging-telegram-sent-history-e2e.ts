@@ -91,7 +91,7 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-const sent: { method: TelegramCallMethod; text: string }[] = [];
+const sent: string[] = [];
 let nextMessageId = 900;
 let refuseNextPost = false;
 const UPGRADED_CHAT = "-4567890";
@@ -159,7 +159,7 @@ const ingress: MessagingIngress = {
           new MessagingAdapterError({ cause: new TelegramCallError(400, "Bad Request: chat not found", null) }),
         );
       }
-      sent.push({ method, text: "text" in params ? (params.text ?? "") : "" });
+      sent.push("text" in params ? (params.text ?? "") : "");
       nextMessageId += 1;
       return Effect.succeed({ messageId: nextMessageId });
     },
@@ -176,7 +176,6 @@ const ingress: MessagingIngress = {
 
 const values = new Map<string, Record<string, string>>();
 const credentials: MessagingCredentials = {
-  keys: () => [...values.keys()],
   status: (connectionId) => (values.has(connectionId) ? "saved" : "missing"),
   get: (connectionId) => values.get(connectionId) ?? null,
   set: (connectionId, value) => Effect.sync(() => void values.set(connectionId, value)),
@@ -274,7 +273,7 @@ async function linkGroup(threads: MessagingThreads, chatId: string): Promise<str
 async function stopped(messaging: MessagingService, chatId: string): Promise<void> {
   const deadline = Date.now() + 5_000;
   const state = () =>
-    messaging.telegramOverview().connections.find((connection) => connection.workspaceId === chatId)?.state;
+    messaging.overview("telegram").connections.find((connection) => connection.workspaceId === chatId)?.state;
   while (state() !== "removed") {
     assert.ok(Date.now() < deadline, `The old chat ${chatId} still shows ${state()}.`);
     await new Promise((wake) => setImmediate(wake));
@@ -291,7 +290,7 @@ async function statusPostHtml(text: string): Promise<string> {
     { connectionId: "telegram-status-post-e2e", rateLimited: () => {} },
   );
   await runCauseEffect(adapter.post({ platformChannelId: CHAT, replyThreadId: null }, { text }));
-  return sent.at(-1)?.text ?? "";
+  return sent.at(-1) ?? "";
 }
 
 try {
@@ -481,7 +480,7 @@ try {
         const before = sent.length;
         const posted = await call(threads, "messaging_post", { connection, place: CHAT, text });
         assert.ok(posted.success, JSON.stringify(posted.result));
-        const parts = sent.slice(before).map((message) => message.text);
+        const parts = sent.slice(before);
         assert.ok(parts.length > 1, "The long post is one message.");
         const arrived = parts.join("\n");
         assert.deepEqual(
@@ -576,7 +575,7 @@ try {
       });
       assert.match(String(other.result.error), /telegram_400/u);
       const states = messaging
-        .telegramOverview()
+        .overview("telegram")
         .connections.filter((connection) => [CHAT, NEW_CHAT_WITH_ID].includes(connection.workspaceId))
         .map((connection) => connection.state);
       assert.deepEqual(states, ["connected", "connected"]);

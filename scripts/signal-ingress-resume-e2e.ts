@@ -52,7 +52,6 @@ const check = (name: string, passed: boolean, detail?: unknown) =>
 
 const ShimStats = Schema.Struct({
   requests: Schema.Array(Schema.String),
-  d1: Schema.Struct({ roundTrips: Schema.Number, statements: Schema.Number, batches: Schema.Number }),
 });
 const decodeStats = Schema.decodeUnknownSync(Schema.fromJsonString(ShimStats));
 const SeededRoutes = Schema.Struct({

@@ -235,8 +235,8 @@ interface Report {
     next: ServedEffort;
     back: ServedEffort;
   };
-  timeout?: { thread: string; released: boolean; next: ResumedTurn };
-  backgroundTerminal?: { thread: string; checksWhileHeld: number; releasedWhileHeld: boolean; releasedAfter: boolean };
+  timeout?: { thread: string; next: ResumedTurn };
+  backgroundTerminal?: { thread: string; checksWhileHeld: number; releasedWhileHeld: boolean };
   race?: { thread: string; turnResumed: boolean; releasedAfterTurnEnd: boolean };
   voice?: { resumedWhileSpeaking: boolean; turnsBeforeHangup: number; reusedAfterHangup: boolean };
   transcribedVoice?: { resumes: number; turnsWhilePreparing: number; next: ResumedTurn };
@@ -244,10 +244,8 @@ interface Report {
   limit?: {
     older: string;
     newer: string;
-    olderReleasedAtOnce: boolean;
     newerKept: boolean;
     olderNext: ResumedTurn;
-    newerReleasedAfterOlderTurn: boolean;
   };
   sharedRules?: {
     unchangedKept: boolean;
@@ -266,13 +264,10 @@ interface Report {
     archivedWhileAgentWorks: boolean;
     keptWithTerminal: boolean;
     savedWithTerminal: boolean;
-    archivedAfterTerminal: boolean;
     keptWithSubagent: boolean;
-    archivedAfterSubagent: boolean;
     savedAfterCodexExit: boolean;
     restored: { sameSession: boolean; unarchived: boolean; archivedAgain: boolean };
     restoredAfterRefusedArchive: { sameSession: boolean; archivedAgain: boolean };
-    archivedAfterCodexStart: boolean;
     restoredBeforeCodexStartKept: boolean;
     continuedInOtherAppKept: boolean;
     openThreadKept: boolean;
@@ -459,7 +454,7 @@ async function moveToFixedEffort(): Promise<NonNullable<Report["fixedEffort"]>> 
 async function changeSharedRules(): Promise<NonNullable<Report["sharedRules"]>> {
   const save = (rules: string, enabled = true) => {
     sharedInstructions = { enabled, aboutUser: "", rules };
-    app.agents.sharedInstructionsChanged();
+    app.agents.agentPromptChanged();
   };
   save("SHARED-RULE-OLD");
   const { agentId, thread } = await createAgent(app, "Rules");
@@ -693,13 +688,10 @@ async function archiveThreads(): Promise<NonNullable<Report["archivedThreads"]>>
     archivedWhileAgentWorks,
     keptWithTerminal,
     savedWithTerminal,
-    archivedAfterTerminal: true,
     keptWithSubagent,
-    archivedAfterSubagent: true,
     savedAfterCodexExit,
     restored,
     restoredAfterRefusedArchive,
-    archivedAfterCodexStart: true,
     restoredBeforeCodexStartKept: archives(kept.thread) === 0,
     continuedInOtherAppKept: archives(continued.thread) === 0,
     openThreadKept: archives(open.thread) === 0 && count("thread/unsubscribe", open.thread) > 0,
@@ -826,7 +818,6 @@ try {
   await waitFor("the idle release of the first session", () => requested("thread/unsubscribe", timeout.thread) >= 0);
   report.timeout = {
     thread: timeout.thread,
-    released: true,
     next: await nextTurn(app, timeout.agentId, timeout.thread),
   };
 
@@ -837,7 +828,7 @@ try {
   const checksWhileHeld = count("thread/backgroundTerminals/list", terminal.thread);
   control({});
   await waitFor("the release after the terminal ended", () => requested("thread/unsubscribe", terminal.thread) >= 0);
-  report.backgroundTerminal = { thread: terminal.thread, checksWhileHeld, releasedWhileHeld, releasedAfter: true };
+  report.backgroundTerminal = { thread: terminal.thread, checksWhileHeld, releasedWhileHeld };
 
   const raceFrom = protocol().length;
   control({ holdList: true });
@@ -896,10 +887,8 @@ try {
   report.limit = {
     older: older.thread,
     newer: newer.thread,
-    olderReleasedAtOnce: true,
     newerKept,
     olderNext,
-    newerReleasedAfterOlderTurn: true,
   };
 
   const voiceFrom = protocol().length;
@@ -932,7 +921,7 @@ try {
     };
   };
   report.transcribedVoice = await prepareAndSpeak();
-  app.agents.responseStyleChanged();
+  app.agents.agentPromptChanged();
   report.refreshedVoice = await prepareAndSpeak();
 
   report.fixedEffort = await moveToFixedEffort();
@@ -1002,16 +991,13 @@ try {
     report.archivedThreads.archivedWhileAgentWorks &&
     report.archivedThreads.keptWithTerminal &&
     report.archivedThreads.savedWithTerminal &&
-    report.archivedThreads.archivedAfterTerminal &&
     report.archivedThreads.keptWithSubagent &&
-    report.archivedThreads.archivedAfterSubagent &&
     report.archivedThreads.savedAfterCodexExit &&
     report.archivedThreads.restored.sameSession &&
     report.archivedThreads.restored.unarchived &&
     !report.archivedThreads.restored.archivedAgain &&
     report.archivedThreads.restoredAfterRefusedArchive.sameSession &&
     !report.archivedThreads.restoredAfterRefusedArchive.archivedAgain &&
-    report.archivedThreads.archivedAfterCodexStart &&
     report.archivedThreads.restoredBeforeCodexStartKept &&
     report.archivedThreads.continuedInOtherAppKept &&
     report.archivedThreads.openThreadKept &&

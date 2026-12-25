@@ -335,13 +335,12 @@ async function run(api: string) {
     String(decline.status),
   );
 
-  const nextPath = `/v2/remote/hosts/${server.id}/owner-transfer`;
   const back = transferSchema.parse(
     await (
-      await recipient.request(nextPath, { method: "POST", body: JSON.stringify({ email: stranger.email }) })
+      await recipient.request(transferPath, { method: "POST", body: JSON.stringify({ email: stranger.email }) })
     ).json(),
   );
-  const cancelled = await recipient.request(nextPath, { method: "DELETE" });
+  const cancelled = await recipient.request(transferPath, { method: "DELETE" });
   const afterCancel = await stranger.request(`/v2/remote/owner-transfers/${back.transferId}/accept`, {
     method: "POST",
   });
@@ -352,7 +351,7 @@ async function run(api: string) {
   );
   const declinedTransfer = transferSchema.parse(
     await (
-      await recipient.request(nextPath, { method: "POST", body: JSON.stringify({ email: stranger.email }) })
+      await recipient.request(transferPath, { method: "POST", body: JSON.stringify({ email: stranger.email }) })
     ).json(),
   );
   const declined = await stranger.request(`/v2/remote/owner-transfers/${declinedTransfer.transferId}/decline`, {

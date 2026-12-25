@@ -46,24 +46,7 @@ type PluginSourceServer =
   | { name: string; transport: "http"; url: string }
   | { name: string; transport: "stdio"; command: string; args: string[] };
 
-interface PluginSourceFile {
-  slug: string;
-  name: string;
-  tagline: string;
-  description: string;
-  category: string;
-  creatorName: string;
-  iconUrl: null;
-  version: string;
-  prompts: { id: string; text: string }[];
-  apps: { id: string; name: string; description: string; iconUrl: null; server: PluginSourceServer }[];
-  skills: [];
-  websiteUrl: string;
-  privacyPolicyUrl: null;
-  termsUrl: null;
-}
-
-function pluginSource(slug: string, server: PluginSourceServer): PluginSourceFile {
+function pluginSource(slug: string, server: PluginSourceServer) {
   return {
     slug,
     name: `E2E ${slug}`,
@@ -351,7 +334,6 @@ async function main(): Promise<void> {
       let prepared = 0;
       await Effect.runPromise(
         prepareToolRuntimeForTest(stdioConfig(), {
-          startToolRuntimes: () => undefined,
           ensureToolRuntimesReady: () =>
             Effect.sync(() => {
               prepared += 1;

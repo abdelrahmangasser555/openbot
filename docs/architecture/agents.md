@@ -1464,7 +1464,7 @@ each agent call with `error.crm.off`, and the payment source sync does not run. 
 tools stay in the tool list, so the prompt does not change with the switch. The instance transfer
 does not move the switch.
 
-- `src/backend/crm/` owns the tables of migration 63 (`crm-schema.ts`). The same SQL makes the
+- `src/backend/crm/` owns the tables of migration 63. The same SQL makes the
   tables of a new database. The three built-in statuses (`lead`, `customer`, `former`) have no label,
   so the client shows the catalog name; they cannot be renamed or deleted. A customer `number` and a
   payment `number` (the invoice number) are not given again after a delete, because an agent can
@@ -1677,7 +1677,7 @@ protocol 9 only). Host route `routeAgentColors` (`src/main/team-api/route-agent-
   that did not change. A peer that declares the capability on the event socket gets the list at once.
 
 The main process of a joined desktop keeps the last list of each server
-(`RemoteServerEventRefresh`). It puts the colours into each `agents-changed` list and each agent
+(`RemoteEventRefresh`). It puts the colours into each `agents-changed` list and each agent
 result, so the renderer does not get `agent-colors-changed`. A save with a colour or `null` calls the
 set route first. With a colour, the released `PATCH` then leaves out `avatarHue`, because a hue on
 that route removes the colour. With `null`, the hue stays on the `PATCH`. A server without the
@@ -1706,7 +1706,7 @@ desktop and the web client use the optional `chat-colors-v1` capability
   agents that it cannot see, and only when its list changed.
 
 The main process of a joined desktop keeps the last list of each server
-(`RemoteServerEventRefresh`). It puts the agent colours into each agent list and agent result, and
+(`RemoteEventRefresh`). It puts the agent colours into each agent list and agent result, and
 the member colours into each presence snapshot and members list. The renderer does not get
 `chat-colors-changed`. A save with `chatColor` calls the set route before the released `PATCH`. A
 server without the capability refuses a change of only the chat colour with
@@ -1897,7 +1897,7 @@ with `listTaskReads` (`agent:tasks:reads` over IPC, or the `reads` route for a j
 a dot on the tab and the menu row of an idle thread with unread agent messages. The number on the
 agent's sidebar row counts only the agent's chat. When only its open side threads have unread agent
 messages, the row shows the same badge with no number (`unread` with count 0 from
-`computeSidebarAgentStates`; the phone does the same with `useAgentListUnreadThreads`). Earlier the
+`computeSidebarAgentStates`; the phone does the same with `useAgentListUnreadThreadCount`). Earlier the
 number added the thread messages, so a routine that runs often raised a number that opening the chat
 did not clear (#5973). A closed folder counts only the agents' chats. The Dynamic Island keeps the
 chat-only count: it shows and opens a message of the agent's chat, and a side thread's messages are

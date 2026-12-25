@@ -42,9 +42,7 @@ function authStatusStarts(): number {
   } catch {
     return 0;
   }
-  return completeLines(text)
-    .filter(Boolean)
-    .filter((line) => JSON.parse(line).args[0] === "auth").length;
+  return completeLines(text).filter((line) => JSON.parse(line).args[0] === "auth").length;
 }
 
 async function runCase(

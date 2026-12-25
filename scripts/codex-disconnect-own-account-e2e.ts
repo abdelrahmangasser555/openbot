@@ -275,12 +275,12 @@ try {
 
   const startsBeforeRestart = ownStarts();
   await runCauseEffect(agents.restartProvider("codex"));
-  await waitFor("the restart to start a candidate and then the shared client again", () =>
-    ownStarts() >= startsBeforeRestart + 2 &&
-    codexRow()?.state === "available" &&
-    accountRow(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "signed-out"
-      ? true
-      : null,
+  await waitFor(
+    "the restart to start a candidate and then the shared client again",
+    () =>
+      ownStarts() >= startsBeforeRestart + 2 &&
+      codexRow()?.state === "available" &&
+      accountRow(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "signed-out",
   );
   pass(
     "A provider restart while the own account is signed out keeps Codex available and the added account connected",
@@ -297,8 +297,9 @@ try {
   );
 
   writeFileSync(ownSignIn, JSON.stringify({ tokens: { refresh_token: "rt-2" } }));
-  await waitFor("the own account to connect after a terminal sign-in", () =>
-    accountRow(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "connected" ? true : null,
+  await waitFor(
+    "the own account to connect after a terminal sign-in",
+    () => accountRow(DEFAULT_PROVIDER_ACCOUNT_ID)?.state === "connected",
   );
   pass(
     "A terminal sign-in connects the own account again and keeps the added account",

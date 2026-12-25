@@ -353,9 +353,7 @@ try {
   check("the pointer keeps the history of the changes", ((await readPointer(store, scope))?.history.length ?? 0) === 6);
 
   const stored = JSON.parse((await store.read(updateKey(third.update.id))) ?? "{}");
-  stored.manifest = stored.manifest
-    .replace(third.update.id, third.update.id)
-    .replace("after the rollback", "changed text");
+  stored.manifest = stored.manifest.replace("after the rollback", "changed text");
   await store.write(updateKey(third.update.id), JSON.stringify(stored), "application/json");
   const changed = await signedPart(await request("/manifest", phone()), "manifest");
   check("a manifest that is changed in the bucket has no valid signature", changed !== null && changed.valid === false);

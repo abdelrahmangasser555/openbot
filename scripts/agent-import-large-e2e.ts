@@ -12,7 +12,7 @@ import { strFromU8, strToU8, zipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
 import { type AgentImportAgents, AgentImportService } from "../src/main/agent-import-service";
 import { LocalSkillLibrary } from "../src/main/local-skill-library";
-import { normalizedFiles, SKILL_FRONTMATTER } from "../src/main/skill-package";
+import { readSkillArchive, SKILL_FRONTMATTER } from "../src/main/skill-package";
 
 const run = Effect.runPromise;
 const root = await mkdtemp(join(tmpdir(), "openbot-import-large-"));
@@ -547,7 +547,9 @@ with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
     savedFrontmatter: [],
   };
   for (const { id, version } of colonSaved) {
-    const saved = strFromU8(normalizedFiles(await run(library.bundle(id, version)))["SKILL.md"] ?? new Uint8Array());
+    const saved = strFromU8(
+      readSkillArchive(await run(library.bundle(id, version))).files["SKILL.md"] ?? new Uint8Array(),
+    );
     const frontmatter = SKILL_FRONTMATTER.exec(saved)?.[1] ?? "";
     assert.doesNotThrow(() => parseYaml(frontmatter), "The saved frontmatter is valid YAML.");
     report.unquotedColon.savedFrontmatter.push(frontmatter);

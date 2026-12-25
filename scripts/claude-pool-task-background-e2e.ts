@@ -182,7 +182,6 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
           undefined,
           undefined,
           undefined,
-          undefined,
           () => accountEnvironment,
         )
       : new ClaudeAgentClient(cli);
@@ -701,14 +700,12 @@ try {
     entries().some((entry) => entry.pid === started.pid && entry.event === "background-ended"),
   );
   await waitFor("the task to settle", () => idle(worker));
-  await waitFor("Claude's turn for the background result to end", () =>
-    (() => {
-      const conversation = agents.readTask(worker, task.id);
-      return (
-        conversation.activeTurnId === null && JSON.stringify(conversation.messages).includes("Background work done.")
-      );
-    })(),
-  );
+  await waitFor("Claude's turn for the background result to end", () => {
+    const conversation = agents.readTask(worker, task.id);
+    return (
+      conversation.activeTurnId === null && JSON.stringify(conversation.messages).includes("Background work done.")
+    );
+  });
   await waitForAsync("Claude to read the background result", async () => {
     for (const client of claudeClients)
       if (await runCauseEffect(client.holdsBackgroundWork(session.externalSessionId))) return false;

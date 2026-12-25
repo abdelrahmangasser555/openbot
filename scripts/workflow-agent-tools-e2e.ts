@@ -543,14 +543,14 @@ try {
     workflowId,
     ops: [{ op: "update", node: ids.news, fields: { provider: "grok", model: "grok-4.7" } }],
   });
+  const newsAfterModel = (await runCauseEffect(workflows.get(workflowId))).graph.nodes.find(
+    (node) => node.id === ids.news,
+  );
   const clearedModel = await call("clear-model", "edit_workflow", {
     workflowId,
     ops: [{ op: "update", node: ids.news, fields: { provider: null, model: "", effort: null } }],
   });
   check("an empty or null model on an agent step is accepted as a clear", clearedModel.ok, clearedModel.value);
-  const newsAfterModel = (await runCauseEffect(workflows.get(workflowId))).graph.nodes.find(
-    (node) => node.id === ids.news,
-  );
   check(
     "a model on an agent step is refused, with the llm step as the way, and is not saved",
     !badModel.ok &&

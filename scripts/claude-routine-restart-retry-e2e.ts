@@ -414,8 +414,6 @@ async function readStatuses(name: string, steps: readonly StepKind[]): Promise<R
       uuid: entry.uuid,
       session_id: sessionId,
       message: entry.message,
-      parent_tool_use_id: null,
-      parent_agent_id: null,
       timestamp: entry.timestamp,
       ...("error" in entry ? { error: String(entry.error), is_api_error_message: true } : {}),
     })),

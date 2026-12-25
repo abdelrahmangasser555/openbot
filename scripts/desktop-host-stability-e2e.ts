@@ -248,6 +248,7 @@ try {
         },
         () => false,
         () => false,
+        () => ({ cursor: false, contextMenu: false, viewport: null }),
       );
       const failure = await runTeamEffect(
         view.open(

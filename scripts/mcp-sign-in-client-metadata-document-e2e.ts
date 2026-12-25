@@ -24,7 +24,7 @@ import {
   type McpOAuthStorage,
   mcpOAuthRecordSchema,
 } from "../src/backend/mcp-oauth-provider";
-import { testMcpServer } from "../src/backend/mcp-probe";
+import { inspectMcpServer } from "../src/backend/mcp-probe";
 import { McpServerStore } from "../src/backend/mcp-server-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
@@ -48,7 +48,6 @@ interface FakeServer {
   tokenClientIds: (string | null)[];
   tokenRequestsWithSecret: boolean[];
   registrations: number;
-  toolLists: number;
   offersSignIn: boolean;
   offline: boolean;
   refusal: 401 | 403 | null;
@@ -63,7 +62,6 @@ interface Case {
   tokenClientIds: (string | null)[];
   tokenRequestsWithSecret: boolean[];
   registrations: number;
-  toolLists: number;
   storedClient: { clientId: string; redirectUris: string[] } | null;
   signedIn: boolean;
   afterRestart: { toolCount: number; error: string | null } | null;
@@ -118,7 +116,6 @@ async function fakeServer(
     tokenClientIds: [],
     tokenRequestsWithSecret: [],
     registrations: 0,
-    toolLists: 0,
     offersSignIn: true,
     offline: false,
     refusal: publicTools ? null : 401,
@@ -212,7 +209,6 @@ async function fakeServer(
           },
         });
       if (message.method === "tools/list") {
-        state.toolLists++;
         return json(response, 200, {
           jsonrpc: "2.0",
           id: message.id,
@@ -290,7 +286,7 @@ function probe(
     accessToken: (resource: string) => oauth.accessToken(resource),
     signIn: (resource: string) => oauth.signIn(resource),
   };
-  return runCauseEffect(testMcpServer({ ...httpConfig(url), headers }, 10_000, undefined, authority, "here"));
+  return runCauseEffect(inspectMcpServer({ ...httpConfig(url), headers }, 10_000, undefined, authority, "here"));
 }
 
 async function runCase(
@@ -328,7 +324,6 @@ async function runCase(
       tokenClientIds: [...server.tokenClientIds],
       tokenRequestsWithSecret: [...server.tokenRequestsWithSecret],
       registrations: server.registrations,
-      toolLists: server.toolLists,
       storedClient: client ? { clientId: client.client_id, redirectUris: client.redirect_uris } : null,
       signedIn: restarted.signedIn(server.url),
       afterRestart,

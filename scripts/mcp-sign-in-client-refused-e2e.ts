@@ -21,7 +21,7 @@ import {
   type McpOAuthRecord,
   mcpOAuthAccountKey,
 } from "../src/backend/mcp-oauth-provider";
-import { inspectMcpServer, testMcpServer } from "../src/backend/mcp-probe";
+import { inspectMcpServer } from "../src/backend/mcp-probe";
 import { startMcpOAuthRedirectServer } from "../src/main/mcp-oauth-redirect-server";
 
 const out = resolve(import.meta.dirname, "../.openbot-build/mcp-sign-in-client-refused-e2e");
@@ -40,7 +40,6 @@ interface FakeServer {
   registrations: (string | null)[];
   registrationScopes: (string | null)[];
   tokenRequestsWithSecret: boolean[];
-  toolLists: boolean[];
   pagesOpened: string[];
   redirects: string[];
   close: () => Promise<void>;
@@ -54,7 +53,6 @@ interface Case {
   registrationScopes: (string | null)[];
   pageScopes: (string | null)[];
   tokenRequestsWithSecret: boolean[];
-  toolLists: boolean[];
   pagesOpened: number;
   redirects: string[];
   storedClient: boolean;
@@ -146,7 +144,6 @@ export async function fakeServer(
     registrations: [],
     registrationScopes: [],
     tokenRequestsWithSecret: [],
-    toolLists: [],
     pagesOpened: [],
     redirects: [],
   };
@@ -279,7 +276,6 @@ export async function fakeServer(
         });
       if (message.method === "tools/list") {
         while (anonymousCall && state.pagesOpened.length === 0) await new Promise((done) => setImmediate(done));
-        state.toolLists.push(true);
         return json(response, 200, {
           jsonrpc: "2.0",
           id: message.id,
@@ -437,7 +433,9 @@ async function runCase(
     };
     const results: Case["attempts"] = [];
     for (attempt = 0; attempt < attempts; attempt++)
-      results.push(await runCauseEffect(testMcpServer(httpConfig(server.url), 10_000, undefined, authority, "here")));
+      results.push(
+        await runCauseEffect(inspectMcpServer(httpConfig(server.url), 10_000, undefined, authority, "here")),
+      );
     const silent = { accessToken: (url: string) => oauth.accessToken(url), signIn: () => null };
     const silentTest = accountRefused
       ? await runCauseEffect(inspectMcpServer(httpConfig(server.url), 10_000, undefined, silent, "here"))
@@ -450,7 +448,6 @@ async function runCase(
       registrationScopes: [...server.registrationScopes],
       pageScopes: server.pagesOpened.map((page) => new URL(page).searchParams.get("scope")),
       tokenRequestsWithSecret: [...server.tokenRequestsWithSecret],
-      toolLists: [...server.toolLists],
       pagesOpened: server.pagesOpened.length,
       redirects: [...server.redirects],
       storedClient: records.get(server.url)?.client !== undefined,
@@ -626,7 +623,6 @@ async function newRelicCase(
         registrationScopes: [],
         pageScopes: pages.map((page) => new URL(page).searchParams.get("scope")),
         tokenRequestsWithSecret: [],
-        toolLists: [],
         pagesOpened: pages.length,
         redirects,
         storedClient: records.get(key)?.client !== undefined,
@@ -924,7 +920,6 @@ async function heyGenCase(
       registrationScopes: [],
       pageScopes: pages.map((page) => new URL(page).searchParams.get("scope")),
       tokenRequestsWithSecret: [],
-      toolLists: [],
       pagesOpened: pages.length,
       redirects: steps,
       storedClient: records.get(key)?.client !== undefined,
@@ -1278,22 +1273,20 @@ async function main(): Promise<void> {
     check(unfinished, unfinished.signedIn, "no token is stored after the sign-in");
     report.cases.push(unfinished);
 
-    const signedInBefore = "http://127.0.0.1:28417/mcp-auth";
     const lost = await runCase("lost-sign-in-keeps-its-address", ["none"], 1, {
       storedClient: "e2e-lost-client",
-      storedClientRedirects: [signedInBefore],
+      storedClientRedirects: [loopback],
       storedClientLost: true,
     });
     check(lost, lost.attempts[0]?.error === null, `the sign-in failed: ${lost.attempts[0]?.error}`);
     check(
       lost,
-      lost.redirects.join() === [`page ${signedInBefore}`, `token ${signedInBefore}`].join(),
+      lost.redirects.join() === [`page ${loopback}`, `token ${loopback}`].join(),
       `the addresses were ${lost.redirects.join()}`,
     );
     check(lost, lost.signedIn, "no token is stored after the sign-in");
     report.cases.push(lost);
 
-    const ownListener = "http://127.0.0.1:28417/mcp-auth";
     const openedElsewhere = await runCase("opened-elsewhere-keeps-mcp-auth", ["none"], 1, {
       storedClient: "e2e-unfinished-callback-client",
       storedClientRedirects: [callback],
@@ -1306,26 +1299,24 @@ async function main(): Promise<void> {
     );
     check(
       openedElsewhere,
-      openedElsewhere.redirects.join() ===
-        [`register ${ownListener}`, `page ${ownListener}`, `token ${ownListener}`].join(),
+      openedElsewhere.redirects.join() === [`register ${loopback}`, `page ${loopback}`, `token ${loopback}`].join(),
       `the addresses were ${openedElsewhere.redirects.join()}`,
     );
     check(openedElsewhere, openedElsewhere.signedIn, "no token is stored after the sign-in");
     report.cases.push(openedElsewhere);
 
-    const newRelicCallback = "http://127.0.0.1:28417/callback";
-    const newRelicSignIn = [`register ${newRelicCallback}`, `page ${newRelicCallback}`, `token ${newRelicCallback}`];
+    const newRelicSignIn = [`register ${callback}`, `page ${callback}`, `token ${callback}`];
     const newRelicCases = [
       { entry: await newRelicCase("new-relic-opened-elsewhere-registers-callback", {}), expected: newRelicSignIn },
       {
         entry: await newRelicCase("new-relic-opened-elsewhere-replaces-unfinished-mcp-auth-client", {
-          storedClientRedirects: [ownListener],
+          storedClientRedirects: [loopback],
         }),
         expected: newRelicSignIn,
       },
       {
         entry: await newRelicCase("new-relic-opened-elsewhere-keeps-callback-client", {
-          storedClientRedirects: [newRelicCallback],
+          storedClientRedirects: [callback],
         }),
         expected: newRelicSignIn.slice(1),
       },
@@ -1333,7 +1324,7 @@ async function main(): Promise<void> {
         entry: await newRelicCase("new-relic-address-with-other-issuer-keeps-mcp-auth", {
           issuer: "https://login.example.com",
         }),
-        expected: [`register ${ownListener}`, `page ${ownListener}`, `token ${ownListener}`],
+        expected: [`register ${loopback}`, `page ${loopback}`, `token ${loopback}`],
       },
     ];
     const newRelicLocalhost = "http://localhost:28417/callback";
@@ -1369,13 +1360,13 @@ async function main(): Promise<void> {
           offeredRedirect: "openbot://mcp-auth",
         }),
         expected: [
-          `register ${newRelicCallback}`,
-          `page ${newRelicCallback}`,
+          `register ${callback}`,
+          `page ${callback}`,
           `register ${newRelicLocalhost}`,
           `page ${newRelicLocalhost}`,
-          `register ${newRelicCallback}`,
-          `page ${newRelicCallback}`,
-          `token ${newRelicCallback}`,
+          `register ${callback}`,
+          `page ${callback}`,
+          `token ${callback}`,
         ],
       },
     );
@@ -1403,7 +1394,7 @@ async function main(): Promise<void> {
     const tries = (...addresses: string[]) =>
       addresses.flatMap((address) => [`register ${address}`, `page ${address}`]).concat(`token ${addresses.at(-1)}`);
     const spacemail = { mcpUrl: "https://mcp.spacemail.com/mcp", issuer: "https://id.service.spaceship.com" };
-    const spacemailTries = tries(newRelicCallback, newRelicLocalhost, newRelicCallback);
+    const spacemailTries = tries(callback, newRelicLocalhost, callback);
     const spacemailCases = [
       {
         entry: await newRelicCase("spacemail-tries-after-a-cancelled-one-never-use-the-link", {
@@ -1427,14 +1418,14 @@ async function main(): Promise<void> {
           ...spacemail,
           offeredRedirect: MCP_SIGN_IN_RETURN_URLS.web,
         }),
-        expected: tries(newRelicCallback),
+        expected: tries(callback),
       },
       {
         entry: await newRelicCase("spacemail-phone-skips-hosted-return", {
           ...spacemail,
           offeredRedirect: MCP_SIGN_IN_RETURN_URLS.app,
         }),
-        expected: tries(newRelicCallback),
+        expected: tries(callback),
       },
     ];
     for (const { entry, expected } of spacemailCases) {
@@ -1452,7 +1443,7 @@ async function main(): Promise<void> {
           offeredRedirect: link,
           openedHere: true,
         }),
-        expected: tries(newRelicCallback, link),
+        expected: tries(callback, link),
         scope: "openid profile offline_access",
       },
       {
@@ -1461,7 +1452,7 @@ async function main(): Promise<void> {
           attempts: 2,
           offeredRedirect: link,
         }),
-        expected: tries(ownListener, link),
+        expected: tries(loopback, link),
         scope: "openid profile offline_access",
       },
       {
@@ -1471,7 +1462,7 @@ async function main(): Promise<void> {
           offeredRedirect: link,
           openedHere: true,
         }),
-        expected: tries(newRelicCallback, link, newRelicCallback),
+        expected: tries(callback, link, callback),
         scope: "openid profile offline_access",
       },
       {
@@ -1480,7 +1471,7 @@ async function main(): Promise<void> {
           attempts: 2,
           openedHere: true,
         }),
-        expected: tries(newRelicCallback, newRelicLocalhost),
+        expected: tries(callback, newRelicLocalhost),
         scope: "openid profile offline_access",
       },
       {
@@ -1500,7 +1491,7 @@ async function main(): Promise<void> {
           offeredRedirect: link,
           openedHere: true,
         }),
-        expected: tries(newRelicCallback, newRelicLocalhost),
+        expected: tries(callback, newRelicLocalhost),
         scope: null,
       },
     ];
@@ -1521,7 +1512,6 @@ async function main(): Promise<void> {
       { app: "etoro", mcpUrl: "https://mcp.public-api.etoro.com/mcp", issuer: "https://www.etoro.com" },
       { app: "gojiberry", mcpUrl: "https://mcp.gojiberry.ai", issuer: "https://mcp.gojiberry.ai" },
     ];
-    const ownLocalhost = "http://localhost:28417/mcp-auth";
     const refusedHosted = `register ${MCP_SIGN_IN_RETURN_URLS.web}`;
     const laterTries = (address: string, count: number) => [
       `register ${address}`,
@@ -1538,7 +1528,7 @@ async function main(): Promise<void> {
         },
         {
           entry: await newRelicCase(`${blockedApp}-opened-elsewhere-first-try-uses-localhost`, options),
-          expected: tries(ownLocalhost),
+          expected: tries(localhost),
         },
         {
           entry: await newRelicCase(`${blockedApp}-web-client-with-refused-hosted-return-uses-localhost`, {
@@ -1546,7 +1536,7 @@ async function main(): Promise<void> {
             offeredRedirect: MCP_SIGN_IN_RETURN_URLS.web,
             hostedRefused: true,
           }),
-          expected: [refusedHosted, ...tries(ownLocalhost)],
+          expected: [refusedHosted, ...tries(localhost)],
         },
         {
           entry: await newRelicCase(`${blockedApp}-tries-after-a-cancelled-one-stay-on-localhost`, {
@@ -1563,7 +1553,7 @@ async function main(): Promise<void> {
             attempts: 3,
             offeredRedirect: link,
           }),
-          expected: laterTries(ownLocalhost, 3),
+          expected: laterTries(localhost, 3),
         },
       );
     }
@@ -1583,29 +1573,29 @@ async function main(): Promise<void> {
           offeredRedirect: MCP_SIGN_IN_RETURN_URLS.web,
           hostedRefused: true,
         }),
-        expected: [refusedHosted, ...tries(ownLocalhost).slice(0, 2), refusedHosted, ...tries(ownLocalhost)],
+        expected: [refusedHosted, ...tries(localhost).slice(0, 2), refusedHosted, ...tries(localhost)],
       },
       {
         entry: await newRelicCase("typeform-unfinished-client-registers-localhost", {
           ...typeform,
           openedHere: true,
-          storedClientRedirects: [newRelicCallback],
+          storedClientRedirects: [callback],
         }),
         expected: tries(newRelicLocalhost),
       },
       {
         entry: await newRelicCase("typeform-unfinished-client-opened-elsewhere-registers-localhost", {
           ...typeform,
-          storedClientRedirects: [ownListener],
+          storedClientRedirects: [loopback],
         }),
-        expected: tries(ownLocalhost),
+        expected: tries(localhost),
       },
       {
         entry: await newRelicCase("typeform-lost-sign-in-on-loopback-ip-registers-localhost", {
           ...typeform,
           openedHere: true,
           pageBlocksLoopbackIp: true,
-          storedClientRedirects: [newRelicCallback],
+          storedClientRedirects: [callback],
           storedClientLost: true,
         }),
         expected: tries(newRelicLocalhost),
@@ -1614,10 +1604,10 @@ async function main(): Promise<void> {
         entry: await newRelicCase("typeform-lost-sign-in-opened-elsewhere-registers-localhost", {
           ...typeform,
           pageBlocksLoopbackIp: true,
-          storedClientRedirects: [ownListener],
+          storedClientRedirects: [loopback],
           storedClientLost: true,
         }),
-        expected: tries(ownLocalhost),
+        expected: tries(localhost),
       },
       {
         entry: await newRelicCase("typeform-lost-sign-in-on-localhost-keeps-its-client", {
@@ -1634,7 +1624,7 @@ async function main(): Promise<void> {
           attempts: 2,
           openedHere: true,
           pageBlocksLoopbackIp: true,
-          storedClientRedirects: [newRelicCallback],
+          storedClientRedirects: [callback],
           storedTokens: true,
         }),
         expected: [...tries(newRelicLocalhost).slice(0, 2), ...tries(newRelicLocalhost)],
@@ -1645,7 +1635,7 @@ async function main(): Promise<void> {
           openedHere: true,
           localhostRefused: true,
         }),
-        expected: [`register ${newRelicLocalhost}`, ...tries(newRelicCallback)],
+        expected: [`register ${newRelicLocalhost}`, ...tries(callback)],
       },
       {
         entry: await newRelicCase("typeform-address-with-other-issuer-keeps-loopback-ip", {
@@ -1653,7 +1643,7 @@ async function main(): Promise<void> {
           issuer: "https://login.example.com",
           openedHere: true,
         }),
-        expected: tries(newRelicCallback),
+        expected: tries(callback),
       },
     );
     for (const { entry, expected } of localhostFirstCases) {
@@ -1669,7 +1659,7 @@ async function main(): Promise<void> {
 
     const { web, app } = MCP_SIGN_IN_RETURN_URLS;
     const withDocument = (address: string) => [`page document ${address}`, `token document ${address}`];
-    const withSharedClient = [`register ${ownListener}`, `page shared ${ownListener}`, `token shared ${ownListener}`];
+    const withSharedClient = [`register ${loopback}`, `page shared ${loopback}`, `token shared ${loopback}`];
     const refusedOnPage = [`register ${web}`, `refused-page shared ${web}`];
     const heyGenCases = [
       { name: "heygen-web-client-uses-document", options: { offeredRedirect: web }, expected: withDocument(web) },
@@ -1703,7 +1693,7 @@ async function main(): Promise<void> {
       {
         name: "heygen-saved-sign-in-app-comes-first",
         options: { offeredRedirect: web, stored: "app" },
-        expected: [`page app ${ownListener}`, `token app ${ownListener}`],
+        expected: [`page app ${loopback}`, `token app ${loopback}`],
       },
       {
         name: "heygen-unreachable-document-keeps-registration",
@@ -1753,8 +1743,7 @@ async function main(): Promise<void> {
     );
     check(
       lostElsewhere,
-      lostElsewhere.redirects.join() ===
-        [`register ${ownListener}`, `page ${ownListener}`, `token ${ownListener}`].join(),
+      lostElsewhere.redirects.join() === [`register ${loopback}`, `page ${loopback}`, `token ${loopback}`].join(),
       `the addresses were ${lostElsewhere.redirects.join()}`,
     );
     check(lostElsewhere, lostElsewhere.signedIn, "no token is stored after the sign-in");
@@ -1784,7 +1773,7 @@ async function main(): Promise<void> {
     check(
       namecheapElsewhere,
       namecheapElsewhere.redirects.join() ===
-        [`register ${ownListener}`, `register ${callback}`, `page ${callback}`, `token ${callback}`].join(),
+        [`register ${loopback}`, `register ${callback}`, `page ${callback}`, `token ${callback}`].join(),
       `the addresses were ${namecheapElsewhere.redirects.join()}`,
     );
     check(namecheapElsewhere, namecheapElsewhere.signedIn, "no token is stored after the sign-in");
@@ -1852,9 +1841,8 @@ async function main(): Promise<void> {
     );
     report.cases.push(refusedElsewhere);
 
-    const localhostCallback = "http://localhost:28417/callback";
     for (const { name, relayDeepLink, refused, accepted } of [
-      { name: "opened-here", relayDeepLink: undefined, refused: callback, accepted: localhostCallback },
+      { name: "opened-here", relayDeepLink: undefined, refused: callback, accepted: newRelicLocalhost },
       { name: "opened-elsewhere", relayDeepLink: null, refused: loopback, accepted: localhost },
     ]) {
       const entry = await runCase(`${name}-localhost-after-invalid-request`, ["none"], 1, {
@@ -1878,7 +1866,7 @@ async function main(): Promise<void> {
     check(
       closed,
       closed.redirects.join() ===
-        [callback, localhostCallback, loopback, localhost].map((name) => `register ${name}`).join(),
+        [callback, newRelicLocalhost, loopback, localhost].map((name) => `register ${name}`).join(),
       `the addresses were ${closed.redirects.join()}`,
     );
     check(
@@ -1889,17 +1877,16 @@ async function main(): Promise<void> {
     check(closed, !closed.storedClient && !closed.signedIn, "a refusal saved credentials");
     report.cases.push(closed);
 
-    const deepLink = "openbot://mcp-auth";
     const pages = (entry: Case) =>
       entry.redirects.filter((line) => line.startsWith("page ")).map((line) => line.slice("page ".length));
-    const relayed = await runCase("relay-with-deep-link", ["none"], 3, { relayDeepLink: deepLink });
+    const relayed = await runCase("relay-with-deep-link", ["none"], 3, { relayDeepLink: link });
     check(
       relayed,
-      pages(relayed).join(" ") === [loopback, localhost, deepLink].join(" "),
+      pages(relayed).join(" ") === [loopback, localhost, link].join(" "),
       `the pages returned to ${pages(relayed).join(", ")}`,
     );
-    check(relayed, relayed.redirects.includes(`register ${deepLink}`), "the deep link was not registered");
-    check(relayed, relayed.redirects.at(-1) === `token ${deepLink}`, "the token request did not name the link");
+    check(relayed, relayed.redirects.includes(`register ${link}`), "the deep link was not registered");
+    check(relayed, relayed.redirects.at(-1) === `token ${link}`, "the token request did not name the link");
     check(relayed, relayed.attempts[2]?.error === null, `the third sign-in failed: ${relayed.attempts[2]?.error}`);
     check(relayed, relayed.signedIn, "no token is stored after the sign-in");
     report.cases.push(relayed);
@@ -1911,7 +1898,7 @@ async function main(): Promise<void> {
     );
     check(
       relayedLoopback,
-      !relayedLoopback.redirects.some((line) => line.includes(deepLink)),
+      !relayedLoopback.redirects.some((line) => line.includes(link)),
       "a client without the link got it",
     );
     check(relayedLoopback, relayedLoopback.signedIn, "no token is stored after the sign-in");

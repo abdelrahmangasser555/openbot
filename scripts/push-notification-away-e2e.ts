@@ -358,6 +358,7 @@ async function step(name: string, run: () => Promise<unknown>): Promise<void> {
 }
 
 let passed = false;
+let error: string | undefined;
 try {
   phones.start();
 
@@ -784,8 +785,8 @@ try {
     return { said, iphone, content };
   });
   passed = true;
-} catch {
-  passed = false;
+} catch (cause) {
+  error = cause instanceof Error ? cause.message : String(cause);
 } finally {
   await Effect.runPromise(phones.dispose());
   await Effect.runPromise(liveActivity.dispose());
@@ -803,6 +804,7 @@ try {
         surface: "PushNotificationService + LiveActivityPushService -> injected relay send",
         transport: "injected local send adapter; no account, APNs, FCM, provider, or model",
         steps,
+        error,
         sends: sent.map((request) => ({ platform: request.platform, session: request.push.sessionId })),
         listenersRemaining,
       },

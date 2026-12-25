@@ -103,16 +103,6 @@ export async function uploadMarketplaceCard(api: MarketplaceAdminApi, card: Draw
   }
 }
 
-export async function publishMarketplaceCards(
-  api: MarketplaceAdminApi,
-  kind: MarketplaceCardKind,
-  listingIds: readonly string[],
-): Promise<DrawnCard[]> {
-  const cards = await drawMarketplaceCards(api, kind, listingIds);
-  for (const card of cards) await uploadMarketplaceCard(api, card);
-  return cards;
-}
-
 export async function runCardCommand(
   api: MarketplaceAdminApi,
   kind: MarketplaceCardKind,
