@@ -43,7 +43,6 @@ import {
 } from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import {
   decodeRoutineFailureHolds,
-  ROUTINE_FAILURE_HOLDS_CAPABILITY,
   ROUTINE_FAILURE_HOLDS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
 import {
@@ -68,6 +67,7 @@ import {
   ROUTINES_ONCE_CAPABILITY,
   ROUTINES_ONCE_ROUTES,
 } from "@openbot/contracts/team-protocol/routines-once-v1";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import {
@@ -334,7 +334,7 @@ async function remoteRoutines(remoteServers: RemoteServerManager, serverId: stri
             .pipe(Effect.catch(() => Effect.succeed([]))),
         )
       : Promise.resolve([]),
-    remoteServers.supportsCapability(serverId, ROUTINE_FAILURE_HOLDS_CAPABILITY)
+    remoteServers.supportsCapability(serverId, WORK_RECOVERY_CAPABILITY)
       ? runCauseEffect(
           remoteServers
             .request(serverId, ROUTINE_FAILURE_HOLDS_ROUTES.list, decodeRoutineFailureHolds, {

@@ -24,7 +24,6 @@ import {
 } from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import {
   decodeRoutineFailureHolds,
-  ROUTINE_FAILURE_HOLDS_CAPABILITY,
   ROUTINE_FAILURE_HOLDS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
 import {
@@ -53,6 +52,7 @@ import {
   WEBHOOK_SENDER_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CAPABILITY, WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-tests-v1";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import {
@@ -98,7 +98,7 @@ interface EventsRemoteServers {
       | typeof EVENTS_CAPABILITY
       | typeof ROUTINE_RECOVERY_CAPABILITY
       | typeof ROUTINE_PAUSE_REASONS_CAPABILITY
-      | typeof ROUTINE_FAILURE_HOLDS_CAPABILITY
+      | typeof WORK_RECOVERY_CAPABILITY
       | typeof ROUTINE_END_TIMES_CAPABILITY
       | typeof ROUTINE_RUN_PLACE_CAPABILITY
       | typeof ROUTINES_ONCE_CAPABILITY
@@ -152,7 +152,7 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
         ? input.owner.id
         : null;
     const heldAgentId =
-      input.owner.kind === "agent" && remoteServers.supportsCapability(serverId, ROUTINE_FAILURE_HOLDS_CAPABILITY)
+      input.owner.kind === "agent" && remoteServers.supportsCapability(serverId, WORK_RECOVERY_CAPABILITY)
         ? input.owner.id
         : null;
     if (agentId === null && pausedAgentId === null && endAgentId === null && heldAgentId === null) return routines;

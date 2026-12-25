@@ -48,11 +48,7 @@ import {
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
-import { AGENT_SILENT_TURNS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-silent-turns-v1";
-import {
-  AGENT_SIGN_IN_RETRY_CAPABILITY,
-  AGENT_TURN_RETRY_CAPABILITY,
-} from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import { AGENT_WORKING_LIST_CAPABILITY } from "@openbot/contracts/team-protocol/agent-working-list-v1";
 import { teamProtocolCapabilityLimit } from "@openbot/contracts/team-protocol/capability-limits";
 import { CONTEXT_ESTIMATE_CAPABILITY } from "@openbot/contracts/team-protocol/context-estimate-v1";
@@ -89,6 +85,7 @@ import {
   TEAM_PROTOCOL_V9_CAPABILITY_LIMIT,
 } from "@openbot/contracts/team-protocol/v9";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -1029,12 +1026,12 @@ try {
     return { relayed: relayed.status, malformed: "invalid" };
   });
 
-  await step("agent-silent-turns-v1: a v10 client gets the silent turn of each agent that it can see", async () => {
+  await step("work-recovery-v1: a v10 client gets the silent turn of each agent that it can see", async () => {
     const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
-    assert.ok(capabilities.includes(AGENT_SILENT_TURNS_CAPABILITY), "A v10 client does not ask for it.");
+    assert.ok(capabilities.includes(WORK_RECOVERY_CAPABILITY), "A v10 client does not ask for it.");
     assert.ok(
-      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_SILENT_TURNS_CAPABILITY),
-      "A protocol 9 client asks for agent-silent-turns-v1.",
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(WORK_RECOVERY_CAPABILITY),
+      "A protocol 9 client asks for work-recovery-v1.",
     );
     await setCopyAccess("none");
     try {
@@ -1046,7 +1043,7 @@ try {
       );
       assert.deepEqual(decoded.event.snapshot.silentTurns, [sourceSilentTurn], "Not the visible agent only.");
       const without = await currentRuntimeSnapshot(
-        capabilities.filter((capability) => capability !== AGENT_SILENT_TURNS_CAPABILITY),
+        capabilities.filter((capability) => capability !== WORK_RECOVERY_CAPABILITY),
       );
       assert.ok(!Object.hasOwn(record(without.snapshot, "snapshot"), "silentTurns"), "A client without it got it.");
       return { silentTurns: decoded.event.snapshot.silentTurns, without: "released" };
@@ -1055,7 +1052,7 @@ try {
     }
   });
 
-  await step("agent-silent-turns-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
+  await step("work-recovery-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
     const wire = await currentRuntimeSnapshot(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
     const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { silentTurns: true }));
     assert.ok(relayed.status === "known" && relayed.event.type === "runtime-snapshot");
@@ -1672,11 +1669,11 @@ try {
     },
   );
 
-  await step("agent-sign-in-retry-v1: only a client that asks for it gets the retry of a sign-in failure", async () => {
+  await step("work-recovery-v1: only a client that asks for it gets the retry of a sign-in failure", async () => {
     const busyRetry = { turnId: "turn-source", attempts: 3, models: [] };
     const signInRetry = { ...busyRetry, attempts: 1, cause: "sign-in" } as const;
     const all = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
-    const released = all.filter((capability) => capability !== AGENT_SIGN_IN_RETRY_CAPABILITY);
+    const released = all.filter((capability) => capability !== WORK_RECOVERY_CAPABILITY);
     assert.ok(released.length === all.length - 1 && released.includes(AGENT_TURN_RETRY_CAPABILITY));
     const current = await currentErrorEvent(all, { ...accountError, retry: signInRetry });
     assert.deepEqual(current.retry, signInRetry);

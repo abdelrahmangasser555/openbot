@@ -1,8 +1,6 @@
 import { canAdministerServer, isReleasedRoutineSchedule } from "@openbot/contracts/ipc";
-import {
-  ROUTINE_FAILURE_HOLDS_CAPABILITY,
-  ROUTINE_FAILURE_HOLDS_ROUTES,
-} from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
+import { ROUTINE_FAILURE_HOLDS_ROUTES } from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { OwnedRoutineRecord } from "../../backend/routine-store";
 import type { TeamApiAgents, TeamApiRoutineRunPlaces } from "./dependencies";
@@ -18,7 +16,7 @@ export async function routeRoutineFailureHolds(
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
   if (method !== "POST" || url.pathname !== ROUTINE_FAILURE_HOLDS_ROUTES.list) return "unmatched";
-  if (!records || !capabilities.has(ROUTINE_FAILURE_HOLDS_CAPABILITY))
+  if (!records || !capabilities.has(WORK_RECOVERY_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.routineFailureHoldsUnsupported"));
   const body = await readJson(request);
   requireVisibleBodyAgent(body, hiddenAgentIds);

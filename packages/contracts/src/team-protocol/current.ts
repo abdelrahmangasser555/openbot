@@ -56,7 +56,6 @@ import { AGENT_QUEUE_TASK_CAPABILITY } from "./agent-queue-task-v1";
 import { AGENT_QUIET_START_CAPABILITY } from "./agent-quiet-start-v1";
 import { AGENT_SESSION_SETTINGS_CAPABILITY } from "./agent-session-settings-v1";
 import { AGENT_SETUP_GUIDE_CAPABILITY } from "./agent-setup-guide-v1";
-import { AGENT_SILENT_TURNS_CAPABILITY } from "./agent-silent-turns-v1";
 import { AGENT_SKILL_LIMIT_CAPABILITY } from "./agent-skill-limit-v1";
 import { AGENT_SPEED_CAPABILITY } from "./agent-speed-v1";
 import { AGENT_TASK_CONTINUED_ANSWER_CAPABILITY } from "./agent-task-continued-answer-v1";
@@ -78,7 +77,7 @@ import { AGENT_THREAD_REQUESTS_CAPABILITY } from "./agent-thread-requests-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "./agent-thread-unread-v1";
 import { AGENT_THREADS_ARCHIVE_CAPABILITY } from "./agent-threads-archive-v1";
 import { AGENT_THREADS_CAPABILITY } from "./agent-threads-v1";
-import { AGENT_SIGN_IN_RETRY_CAPABILITY, AGENT_TURN_RETRY_CAPABILITY } from "./agent-turn-retry-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "./agent-turn-retry-v1";
 import { AGENT_UPDATE_CAPABILITY } from "./agent-update-v1";
 import { AGENT_USAGE_LIMIT_CAPABILITY } from "./agent-usage-limit-v1";
 import { AGENT_VOICES_CAPABILITY } from "./agent-voices-v1";
@@ -94,7 +93,7 @@ import { TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY } from "./attachment-dimensions-v
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "./attachment-preview-v1";
 import { ATTACHMENT_RANGES_CAPABILITY } from "./attachment-ranges-v1";
 import { ATTACHMENT_THUMBHASH_CAPABILITY } from "./attachment-thumbhash-v1";
-import { ATTENTION_QUEUE_ASKED_AT_CAPABILITY, ATTENTION_QUEUE_CAPABILITY } from "./attention-queue-v1";
+import { ATTENTION_QUEUE_CAPABILITY } from "./attention-queue-v1";
 import { BACKGROUND_COMPACTION_CAPABILITY } from "./background-compaction-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "./background-processes-v1";
 import { BITWARDEN_CONNECTOR_CAPABILITY } from "./bitwarden-connector-v1";
@@ -343,13 +342,11 @@ import { ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY } from "./routine-calendar-workfl
 import { ROUTINE_CARDS_CAPABILITY } from "./routine-cards-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "./routine-check-scripts-v1";
 import { ROUTINE_END_TIMES_CAPABILITY } from "./routine-end-times-v1";
-import { ROUTINE_FAILURE_HOLDS_CAPABILITY } from "./routine-failure-holds-v1";
 import { ROUTINE_FLOW_STOP_CAPABILITY } from "./routine-flow-stop-v1";
 import { ROUTINE_FLOWS_CAPABILITY } from "./routine-flows-v1";
 import { ROUTINE_LINKED_FAILURES_CAPABILITY } from "./routine-linked-failures-v1";
 import { ROUTINE_MODELS_CAPABILITY } from "./routine-models-v1";
 import { ROUTINE_PAUSE_REASONS_CAPABILITY } from "./routine-pause-reasons-v1";
-import { ROUTINE_PAUSED_EVENT_CAPABILITY } from "./routine-paused-event-v1";
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "./routine-quiet-answers-v1";
 import { ROUTINE_QUIET_RUNS_CAPABILITY } from "./routine-quiet-runs-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "./routine-recovery-v1";
@@ -461,6 +458,7 @@ import { WHATSAPP_READ_ONLY_CAPABILITY } from "./whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "./whatsapp-status-reactions-v1";
 import { WHATSAPP_UNLINK_CAPABILITY } from "./whatsapp-unlink-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "./whatsapp-working-message-v1";
+import { WORK_RECOVERY_CAPABILITY } from "./work-recovery-v1";
 import { WORKFLOW_BUILDER_CAPABILITY } from "./workflow-builder-v1";
 import { WORKFLOW_FOLDERS_CAPABILITY } from "./workflow-folders-v1";
 import { WORKFLOW_PRESENCE_CAPABILITY } from "./workflow-presence-v1";
@@ -552,8 +550,6 @@ export {
   AGENT_QUIET_START_CAPABILITY,
   AGENT_SESSION_SETTINGS_CAPABILITY,
   AGENT_SETUP_GUIDE_CAPABILITY,
-  AGENT_SIGN_IN_RETRY_CAPABILITY,
-  AGENT_SILENT_TURNS_CAPABILITY,
   AGENT_SKILL_LIMIT_CAPABILITY,
   AGENT_SPEED_CAPABILITY,
   AGENT_TASK_CONTINUED_ANSWER_CAPABILITY,
@@ -1359,11 +1355,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [HOST_VOICE_LANGUAGE_CAPABILITY, V10],
   [HOST_UPDATE_STATUS_V2_CAPABILITY, V10],
   [USAGE_REFRESH_CAPABILITY, V10],
-  [ROUTINE_PAUSED_EVENT_CAPABILITY, V10],
-  [ROUTINE_FAILURE_HOLDS_CAPABILITY, V10],
-  [AGENT_SILENT_TURNS_CAPABILITY, V10],
-  [AGENT_SIGN_IN_RETRY_CAPABILITY, V10],
-  [ATTENTION_QUEUE_ASKED_AT_CAPABILITY, V10],
+  [WORK_RECOVERY_CAPABILITY, V10],
   [STORAGE_SHARED_CAPABILITY, V10],
   [WHATSAPP_UNLINK_CAPABILITY, V10],
   [CONTEXT_ESTIMATE_CAPABILITY, V10],

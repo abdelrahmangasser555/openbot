@@ -324,12 +324,7 @@ import {
   ATTACHMENT_RANGES_CAPABILITY,
   attachmentRangePath,
 } from "@openbot/contracts/team-protocol/attachment-ranges-v1";
-import {
-  ATTENTION_QUEUE_ASKED_AT_CAPABILITY,
-  ATTENTION_QUEUE_CAPABILITY,
-  ATTENTION_QUEUE_ROUTES,
-  decodeAttentionQueueResponse,
-} from "@openbot/contracts/team-protocol/attention-queue-v1";
+import { ATTENTION_QUEUE_CAPABILITY, ATTENTION_QUEUE_ROUTES, decodeAttentionQueueResponse } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import {
   BACKGROUND_PROCESS_COMMAND_LIMIT,
   BACKGROUND_PROCESSES_CAPABILITY,
@@ -880,11 +875,7 @@ import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-pause-reasons-v1";
-import {
-  ROUTINE_FAILURE_HOLDS_CAPABILITY,
-  ROUTINE_FAILURE_HOLDS_ROUTES,
-} from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
-import { ROUTINE_PAUSED_EVENT_CAPABILITY } from "@openbot/contracts/team-protocol/routine-paused-event-v1";
+import { ROUTINE_FAILURE_HOLDS_ROUTES } from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-answers-v1";
 import {
   ROUTINE_RESULTS_CAPABILITY,
@@ -1055,6 +1046,7 @@ import {
   SHARED_TABLE_ROWS_ROUTE,
 } from "@openbot/contracts/team-protocol/shared-table-rows-v1";
 import { SHARED_TABLES_CAPABILITY } from "@openbot/contracts/team-protocol/shared-tables-v1";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, replaceSecretValueGroup, teeLogLines } from "@openbot/logging";
 import { AgentTaskConversations } from "@openbot/team-client/agent-task-conversations";
@@ -24900,7 +24892,7 @@ try {
   }
 
   {
-    const capabilities = [AGENT_HIDDEN_CAPABILITY, ROUTINE_FAILURE_HOLDS_CAPABILITY];
+    const capabilities = [AGENT_HIDDEN_CAPABILITY, WORK_RECOVERY_CAPABILITY];
     const slowed = { state: "slowed", kind: "temporary", failures: 4, nextAt: "2026-11-15T08:30:00.000Z" } as const;
     const paused = { state: "paused", kind: "sign-in", failures: 3, nextAt: null } as const;
     const unchanged = routineRecords;
@@ -24913,11 +24905,9 @@ try {
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const advertised = (response: { body: Json }) => list(field(response.body, "capabilities"));
     check(
-      "the host advertises routine-failure-holds-v1 and routine-paused-event-v1 to a protocol 10 peer and not to a protocol 9 peer",
-      advertised(compatibility).includes(ROUTINE_FAILURE_HOLDS_CAPABILITY) &&
-        advertised(compatibility).includes(ROUTINE_PAUSED_EVENT_CAPABILITY) &&
-        !advertised(older).includes(ROUTINE_FAILURE_HOLDS_CAPABILITY) &&
-        !advertised(older).includes(ROUTINE_PAUSED_EVENT_CAPABILITY),
+      "the host advertises work-recovery-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      advertised(compatibility).includes(WORK_RECOVERY_CAPABILITY) &&
+        !advertised(older).includes(WORK_RECOVERY_CAPABILITY),
       [summary(compatibility), summary(older)],
     );
     const json = { agentId: "agent-ada" };
@@ -27752,7 +27742,7 @@ try {
     const timed = await call("POST", ATTENTION_QUEUE_ROUTES.list, {
       token: bobToken,
       protocol: TEAM_PROTOCOL_V10,
-      capabilities: [ATTENTION_QUEUE_CAPABILITY, ATTENTION_QUEUE_ASKED_AT_CAPABILITY],
+      capabilities: [ATTENTION_QUEUE_CAPABILITY, WORK_RECOVERY_CAPABILITY],
       json: {},
     });
     const timedQueue = timed.status === 200 ? decodeAttentionQueueResponse(timed.body) : { items: [] };
@@ -28382,7 +28372,7 @@ try {
     const emitPausedRoutine = () => {
       for (const listener of agentEventListeners) listener(pausedRoutine);
     };
-    const withCapability = await openEventSocket([ROUTINE_PAUSED_EVENT_CAPABILITY]);
+    const withCapability = await openEventSocket([WORK_RECOVERY_CAPABILITY]);
     const withoutCapability = await openEventSocket(null);
     let pauseArrived = false;
     for (let attempt = 0; attempt < 20 && !pauseArrived; attempt += 1) {
@@ -28399,7 +28389,7 @@ try {
     withCapability.socket.close();
     withoutCapability.socket.close();
     check(
-      "a routine that OpenBot paused reaches a client with routine-paused-event-v1, and no older client",
+      "a routine that OpenBot paused reaches a client with work-recovery-v1, and no older client",
       pauseArrived &&
         withCapability.events.filter(isPausedRoutine).every((event) => isDeepStrictEqual(event, pausedRoutine)) &&
         barrier &&

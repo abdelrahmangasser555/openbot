@@ -2,8 +2,6 @@ import { type AgentEvent, isAgentEvent } from "../ipc-agent-events";
 import { ROUTINE_FAILURE_KINDS } from "../ipc-routines";
 import { isDynamicRecord, isOneOf, isString } from "../runtime-values";
 
-export const ROUTINE_PAUSED_EVENT_CAPABILITY = "routine-paused-event-v1";
-
 export type RoutinePausedEvent = Extract<AgentEvent, { type: "routine-paused" }>;
 
 export function routinePausedEvent(input: unknown): RoutinePausedEvent | null {

@@ -7,7 +7,6 @@ import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV8BaseJsonValue } from "./v8-base";
 
 export const AGENT_TURN_RETRY_CAPABILITY = "agent-turn-retry-v1";
-export const AGENT_SIGN_IN_RETRY_CAPABILITY = "agent-sign-in-retry-v1";
 
 export function withAgentTurnRetry(
   projected: TeamProtocolV8BaseJsonValue,

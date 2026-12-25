@@ -529,7 +529,10 @@ names that it does not serve. The full set is `(baseline - absent) + capabilitie
 lists are the `OpenBot-Capabilities` and `OpenBot-Absent-Capabilities` headers; over WebRTC they are
 the `capabilities` and `absent` keys of `http.request`, and the marker `capability-baseline-v1` says
 that a request has the two lists. `capabilities` also keeps `long-capability-lists-v1`, so a host of
-protocol 9 reads a protocol 10 request as protocol 9. A host ignores an unknown name in `absent`
+protocol 9 reads a protocol 10 request as protocol 9. `capabilities` can have at most 256 names, and
+a released peer refuses a longer list with `protocol_error`, so parts of one feature that ship
+together share one name: `work-recovery-v1` covers the failure hold and the pause event of a routine,
+the silent turns, the retry of a sign-in failure and `askedAt` of the attention queue. A host ignores an unknown name in `absent`
 and refuses a malformed list with `protocol_error`. `/v1/compatibility` answers above the protocol
 gate, so a client can always read the update instruction. A protocol 10 compatibility answer has the
 two lists, and a client expands it (`decodeTeamProtocolSupportExpanded`). The desktop client and the

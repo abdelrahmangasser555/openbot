@@ -12,8 +12,6 @@ import {
   string,
 } from "./admin-wire";
 
-export const ROUTINE_FAILURE_HOLDS_CAPABILITY = "routine-failure-holds-v1";
-
 export const ROUTINE_FAILURE_HOLDS_ROUTES = {
   list: "/v1/routine-failure-holds",
 } as const;

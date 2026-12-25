@@ -14,7 +14,6 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_PENDING_RUNTIME_CAPABILITY } from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
 import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
-import { AGENT_SILENT_TURNS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-silent-turns-v1";
 import { AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-conversation-changes-v1";
 import { AGENT_TASK_UI_BLOCKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-ui-blocks-v1";
 import { AGENT_WORKING_LIST_CAPABILITY } from "@openbot/contracts/team-protocol/agent-working-list-v1";
@@ -41,7 +40,6 @@ import {
 import {
   AGENT_ERROR_LINK_CAPABILITY,
   AGENT_SETUP_GUIDE_CAPABILITY,
-  AGENT_SIGN_IN_RETRY_CAPABILITY,
   AGENT_TURN_RETRY_CAPABILITY,
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
@@ -239,6 +237,7 @@ import {
   type TeamProtocolV2CompatibilityRequest,
   type TeamProtocolV2InlineCompatibility,
 } from "@openbot/contracts/team-protocol/webrtc-framing";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { WORKFLOW_SPOT_CONTROL } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -1372,7 +1371,7 @@ export class TeamWebRtcHostPeer {
                 backgroundWork: this.#peerCapabilities.has(AGENT_BACKGROUND_WORK_CAPABILITY),
                 planSteps: this.#peerCapabilities.has(AGENT_PLAN_STEPS_CAPABILITY),
                 workingAgents: this.#peerCapabilities.has(AGENT_WORKING_LIST_CAPABILITY),
-                silentTurns: this.#peerCapabilities.has(AGENT_SILENT_TURNS_CAPABILITY),
+                silentTurns: this.#peerCapabilities.has(WORK_RECOVERY_CAPABILITY),
                 usageTertiary: this.#peerCapabilities.has(TEAM_USAGE_TERTIARY_CAPABILITY),
                 usageGroups: this.#peerCapabilities.has(TEAM_USAGE_GROUPS_CAPABILITY),
                 usageReadFailed: this.#peerCapabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY),
@@ -1385,7 +1384,7 @@ export class TeamWebRtcHostPeer {
                 queueWelcome: this.#peerCapabilities.has(QUEUE_WELCOME_CAPABILITY),
                 errorLink: this.#peerCapabilities.has(AGENT_ERROR_LINK_CAPABILITY),
                 turnRetry: this.#peerCapabilities.has(AGENT_TURN_RETRY_CAPABILITY),
-                signInRetry: this.#peerCapabilities.has(AGENT_SIGN_IN_RETRY_CAPABILITY),
+                signInRetry: this.#peerCapabilities.has(WORK_RECOVERY_CAPABILITY),
                 deltaItemType: this.#peerCapabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
                 uiBlocks: this.#peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
                 subagents: this.#peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),

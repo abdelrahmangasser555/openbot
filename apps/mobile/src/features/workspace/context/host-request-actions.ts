@@ -309,7 +309,6 @@ import {
   ROUTINE_END_TIMES_ROUTES,
   type RoutineEndTimeEntry,
 } from "@openbot/contracts/team-protocol/routine-end-times-v1";
-import { ROUTINE_FAILURE_HOLDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
 import { ROUTINE_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-models-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RESULTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-v1";
@@ -351,6 +350,7 @@ import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_UNLINK_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-unlink-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { WORKFLOWS_CHATS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-chats-v1";
 import { WORKFLOWS_GITHUB_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-github-v1";
 import { WORKFLOWS_MEDIA_SIZE_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-media-size-v1";
@@ -1093,7 +1093,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canSearchFiles: (serverId) => has(serverId, CONVERSATION_FILE_SEARCH_CAPABILITY),
     canUseRoutineCards: (serverId) => has(serverId, ROUTINE_CARDS_CAPABILITY),
     canUseRoutineEndTimes: (serverId) => has(serverId, ROUTINE_END_TIMES_CAPABILITY),
-    canUseRoutineFailureHolds: (serverId) => has(serverId, ROUTINE_FAILURE_HOLDS_CAPABILITY),
+    canUseRoutineFailureHolds: (serverId) => has(serverId, WORK_RECOVERY_CAPABILITY),
     canUseRoutineModels: (serverId) => has(serverId, ROUTINE_MODELS_CAPABILITY),
     canUseThreadModels: (serverId) => has(serverId, THREAD_MODELS_CAPABILITY),
     canUseTasks: (serverId) => has(serverId, AGENT_TASKS_CAPABILITY),
@@ -1301,7 +1301,7 @@ export function createHostRequestActions({
   const endTimesApi = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_END_TIMES_CAPABILITY, "error.team.routineEndTimesUnsupported");
   const failureHoldsApi = (serverId: string) =>
-    capabilityApi(serverId, ROUTINE_FAILURE_HOLDS_CAPABILITY, "error.team.routineFailureHoldsUnsupported");
+    capabilityApi(serverId, WORK_RECOVERY_CAPABILITY, "error.team.routineFailureHoldsUnsupported");
   const routineModelsApi = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_MODELS_CAPABILITY, "error.team.routineModelsUnsupported");
   const threadModelsApi = (serverId: string) =>

@@ -13,7 +13,6 @@ import {
 } from "./admin-wire";
 
 export const ATTENTION_QUEUE_CAPABILITY = "attention-queue-v1";
-export const ATTENTION_QUEUE_ASKED_AT_CAPABILITY = "attention-queue-asked-at-v1";
 
 export const ATTENTION_QUEUE_ROUTES = {
   list: "/v1/attention-queue/list",

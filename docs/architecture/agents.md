@@ -1058,7 +1058,7 @@ account of the same provider does not. A change to another model or account also
 at the next scheduled time.
 
 The Routines settings show the hold. A joined host serves it on the optional
-`routine-failure-holds-v1` capability
+`work-recovery-v1` capability
 (`packages/contracts/src/team-protocol/routine-failure-holds-v1.ts`, host route
 `src/main/team-api/route-routine-failure-holds.ts`), and sends `routine-paused` only to a client that
 knows it. A client of an older host shows "Paused" and gets no notification.
@@ -1783,7 +1783,7 @@ and channel (`SidebarOpenRequests` in `packages/ui`, `createOpenRequests` in
 `src/renderer/src/features/sidebar/open-requests.ts`). The user answers a question or an approval in
 the list with the card of the chat, or opens the chat. A browser takeover only opens the chat. The list
 is made from the runtime state, so an answer on any device removes the row. The age comes from the host:
-`askedAt` of an attention queue item (`attention-queue-asked-at-v1`) is the time of the request. A host
+`askedAt` of an attention queue item (`work-recovery-v1`) is the time of the request. A host
 without that capability gives `updatedAt`, the time of the task, and a host without
 `attention-queue-v1` gives no age.
 

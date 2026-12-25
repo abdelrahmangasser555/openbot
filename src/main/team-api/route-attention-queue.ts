@@ -1,10 +1,10 @@
 import { agentAccessRank, isWorkflowBuilderAgentId } from "@openbot/contracts/ipc";
 import {
-  ATTENTION_QUEUE_ASKED_AT_CAPABILITY,
   ATTENTION_QUEUE_CAPABILITY,
   ATTENTION_QUEUE_ROUTES,
   type AttentionQueueItem,
 } from "@openbot/contracts/team-protocol/attention-queue-v1";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
@@ -33,7 +33,7 @@ export async function routeAttentionQueue(
   );
   const items = agents.attentionQueue(shownAgentIds, member.id, markerExclusionsForCapabilities(capabilities));
   return json(200, {
-    items: inFrame(capabilities.has(ATTENTION_QUEUE_ASKED_AT_CAPABILITY) ? items : items.map(withoutAskedAt)),
+    items: inFrame(capabilities.has(WORK_RECOVERY_CAPABILITY) ? items : items.map(withoutAskedAt)),
   });
 }
 

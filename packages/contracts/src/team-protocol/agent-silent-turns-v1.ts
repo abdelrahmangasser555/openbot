@@ -3,8 +3,6 @@ import { copyJsonArray } from "../json-value";
 import { isDynamicRecord } from "../runtime-values";
 import type { TeamProtocolV8BaseJsonValue } from "./v8-base";
 
-export const AGENT_SILENT_TURNS_CAPABILITY = "agent-silent-turns-v1";
-
 function v1Entry(entry: TeamProtocolV8BaseJsonValue): TeamProtocolV8BaseJsonValue {
   if (!isDynamicRecord(entry)) return entry;
   const { botId, turnId, since, retry } = entry;

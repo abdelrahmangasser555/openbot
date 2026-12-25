@@ -44,10 +44,7 @@ import {
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import { ROUTINE_END_TIMES_CAPABILITY } from "@openbot/contracts/team-protocol/routine-end-times-v1";
-import {
-  ROUTINE_FAILURE_HOLDS_CAPABILITY,
-  ROUTINE_FAILURE_HOLDS_ROUTES,
-} from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
+import { ROUTINE_FAILURE_HOLDS_ROUTES } from "@openbot/contracts/team-protocol/routine-failure-holds-v1";
 import { ROUTINE_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-models-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
@@ -73,6 +70,7 @@ import { VAULT_V5_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v5";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-domain-v1";
+import { WORK_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/work-recovery-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   deleteSharedTable,
@@ -314,7 +312,7 @@ export function createWebConversationRuntime(
   const routinesOnceEnabled = () => hasCapability?.(ROUTINES_ONCE_CAPABILITY) === true;
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
   const routineCheckScriptsEnabled = () => canAdminister?.(ROUTINE_CHECK_SCRIPTS_CAPABILITY) === true;
-  const routineFailureHoldsEnabled = () => hasCapability?.(ROUTINE_FAILURE_HOLDS_CAPABILITY) === true;
+  const routineFailureHoldsEnabled = () => hasCapability?.(WORK_RECOVERY_CAPABILITY) === true;
   const routineEndTimesEnabled = () => hasCapability?.(ROUTINE_END_TIMES_CAPABILITY) === true;
   const webLiveVoice = useWebLiveVoice();
   const webGeminiLive = useWebGeminiLive();

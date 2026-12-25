@@ -44,7 +44,9 @@ import {
   AGENT_FIRST_REQUEST_CAPABILITY,
   AGENT_SETUP_GUIDE_CAPABILITY,
   CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
+  encodeTeamCapabilitiesV10,
   expandTeamCapabilitiesV10,
+  TEAM_CURRENT_CAPABILITIES,
   TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES,
   TEAM_WEB_CLIENT_PROTOCOL,
   teamCapabilitiesForProtocol,
@@ -79,6 +81,7 @@ import {
   TEAM_ABSENT_CAPABILITIES_HEADER,
   TEAM_CAPABILITY_BASELINE_CAPABILITY,
   TEAM_PROTOCOL_V10,
+  TEAM_PROTOCOL_V10_CAPABILITY_LIMIT,
 } from "@openbot/contracts/team-protocol/v10";
 import {
   decodeTeamProtocolV10WebRtcHttpResponse,
@@ -463,6 +466,15 @@ try {
     assert.deepEqual([...teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9)], frozen);
     assert.ok(!TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES.includes(TEAM_CAPABILITY_BASELINE_CAPABILITY));
     return { names: TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES.length };
+  });
+
+  await step("limit: the full protocol 10 list fits the limit that a released peer accepts", async () => {
+    const lists = encodeTeamCapabilitiesV10(TEAM_CURRENT_CAPABILITIES);
+    assert.ok(
+      lists.capabilities.length <= TEAM_PROTOCOL_V10_CAPABILITY_LIMIT,
+      `${lists.capabilities.length} names, but a released peer refuses more than ${TEAM_PROTOCOL_V10_CAPABILITY_LIMIT}.`,
+    );
+    return { names: lists.capabilities.length, limit: TEAM_PROTOCOL_V10_CAPABILITY_LIMIT };
   });
 
   const protocol9List = await step(
