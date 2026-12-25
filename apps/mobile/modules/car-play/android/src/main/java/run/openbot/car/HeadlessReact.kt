@@ -101,13 +101,15 @@ object HeadlessReact {
     } catch (error: RuntimeException) {
       return
     }
-    task = WeakReference(context) to id
+    val started = WeakReference(context) to id
+    task = started
     tasks.addTaskEventListener(object : HeadlessJsTaskEventListener {
       override fun onHeadlessJsTaskStart(taskId: Int) = Unit
 
       override fun onHeadlessJsTaskFinish(taskId: Int) {
+        if (taskId != id) return
         main.post {
-          if (task?.second == taskId) task = null
+          if (task === started) task = null
           tasks.removeTaskEventListener(this)
         }
       }

@@ -30,10 +30,8 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
@@ -261,7 +259,7 @@ class SpeechModule : Module() {
         }
         val previous = speakerModel
         speakerModel = model
-        captureExecutor.execute {
+        captureExecutor.offer {
           capture.useSpeakerModel(model)
           previous?.release()
         }
@@ -273,7 +271,7 @@ class SpeechModule : Module() {
       recognition.execute {
         val model = speakerModel
         speakerModel = null
-        captureExecutor.execute {
+        captureExecutor.offer {
           capture.useSpeakerModel(null)
           model?.release()
         }
@@ -542,13 +540,6 @@ class SpeechModule : Module() {
         recognizer?.release()
         recognizer = null
       }
-    }
-  }
-
-  private fun ExecutorService.offer(task: () -> Unit) {
-    try {
-      execute(task)
-    } catch (error: RejectedExecutionException) {
     }
   }
 

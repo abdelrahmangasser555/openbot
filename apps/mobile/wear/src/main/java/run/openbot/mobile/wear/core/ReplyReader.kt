@@ -13,22 +13,26 @@ import kotlinx.coroutines.flow.asStateFlow
 class ReplyReader(context: Context) {
   private val mutableSpeaking = MutableStateFlow(false)
   private val mutableFinished = MutableStateFlow(false)
-  private var ready = false
+  private val mutableFailed = MutableStateFlow(false)
+  private var ready: Boolean? = null
   private var pending: Pair<String, String>? = null
   private var utterance: String? = null
   private val speech: TextToSpeech
 
   val speaking: StateFlow<Boolean> = mutableSpeaking.asStateFlow()
   val finished: StateFlow<Boolean> = mutableFinished.asStateFlow()
+  val failed: StateFlow<Boolean> = mutableFailed.asStateFlow()
 
   init {
     speech =
       TextToSpeech(context.applicationContext) { status ->
-        ready = status == TextToSpeech.SUCCESS
+        val started = status == TextToSpeech.SUCCESS
+        ready = started
         val waiting = pending
         pending = null
-        if (ready && waiting != null) speak(waiting.first, waiting.second)
-        if (!ready && waiting != null) mutableSpeaking.value = false
+        if (waiting != null) {
+          if (started) speak(waiting.first, waiting.second) else fail()
+        }
       }
     speech.setAudioAttributes(
       AudioAttributes.Builder()
@@ -52,7 +56,7 @@ class ReplyReader(context: Context) {
 
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) {
-          if (utteranceId == utterance) mutableSpeaking.value = false
+          if (utteranceId == utterance) fail()
         }
       },
     )
@@ -62,11 +66,17 @@ class ReplyReader(context: Context) {
     if (reply.isEmpty() || mutableSpeaking.value) return
     mutableSpeaking.value = true
     mutableFinished.value = false
-    if (!ready) {
-      pending = reply to language
-      return
+    mutableFailed.value = false
+    when (ready) {
+      null -> pending = reply to language
+      true -> speak(reply, language)
+      false -> fail()
     }
-    speak(reply, language)
+  }
+
+  private fun fail() {
+    mutableSpeaking.value = false
+    mutableFailed.value = true
   }
 
   private fun speak(reply: String, language: String) {
@@ -74,7 +84,7 @@ class ReplyReader(context: Context) {
     if (speech.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) speech.setLanguage(locale)
     val id = UUID.randomUUID().toString()
     utterance = id
-    speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, id)
+    if (speech.speak(reply, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) fail()
   }
 
   fun stop() {

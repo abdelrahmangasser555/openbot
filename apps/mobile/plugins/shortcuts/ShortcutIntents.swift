@@ -154,7 +154,7 @@ struct OpenAgentIntent: AppIntent {
     let directory = ShortcutDirectory.read()
     var payload = ["screen": "home"]
     if let agent = directory?.agent {
-      payload = ["screen": "chat", "agentId": agent.id]
+      payload = ["screen": "chat", "agentId": agent.id, "serverId": agent.serverId]
     } else if directory != nil {
       payload = ["screen": "settings"]
     }
@@ -316,12 +316,11 @@ struct OpenOpenBotIntent: AppIntent {
 
   init() {}
 
-  init(screen: String, agentId: String? = nil) {
+  init(screen: String) {
     self.screen = screen
-    self.agentId = agentId
   }
 
-  init(draft text: String, for agent: ShortcutDirectory.Agent) {
+  init(chat agent: ShortcutDirectory.Agent, draft text: String? = nil) {
     self.screen = "chat"
     self.agentId = agent.id
     self.serverId = agent.serverId
@@ -331,10 +330,8 @@ struct OpenOpenBotIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     var payload = ["screen": screen ?? "home"]
     if let agentId { payload["agentId"] = agentId }
-    if let text, let serverId {
-      payload["text"] = text
-      payload["serverId"] = serverId
-    }
+    if let serverId { payload["serverId"] = serverId }
+    if let text { payload["text"] = text }
     ShortcutBridge.shared.open(shortcutPayload(payload))
     return .result()
   }

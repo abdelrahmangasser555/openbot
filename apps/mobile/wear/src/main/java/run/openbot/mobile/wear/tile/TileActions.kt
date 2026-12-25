@@ -88,7 +88,6 @@ object TileActions {
   private const val SEEN_LIMIT = 20
   private const val HANDLED_KEY = ComplicationData.SURFACE_PREFIX + "tile.handled"
   private const val LAST_CLICK_KEY = ComplicationData.SURFACE_PREFIX + "tile.lastClick"
-  private const val CLICK_LIFETIME_MS = 60_000L
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val lock = Any()
@@ -117,8 +116,7 @@ object TileActions {
     val application = context.applicationContext
     val wait = shown?.wait
     val now = System.currentTimeMillis()
-    val recent = click.at in (now - CLICK_LIFETIME_MS)..now
-    val armed = recent && (!click.allow || synchronized(lock) { firstSeen[click.requestId]?.let { now >= it } ?: false })
+    val armed = !click.allow || synchronized(lock) { firstSeen[click.requestId]?.let { now >= it } ?: true }
     val current =
       shown != null &&
         shown.key == click.agent &&

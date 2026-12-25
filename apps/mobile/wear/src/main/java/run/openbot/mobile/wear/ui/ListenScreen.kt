@@ -38,11 +38,13 @@ private const val PULSE_MS = 700
 fun ListenScreen(recipient: Recipient, reply: String, onDone: () -> Unit) {
   val context = LocalContext.current
   val view = LocalView.current
+  val store = LocalStore.current
   val language = LocalWatchState.current.language
   val text = watchText
   val reader = remember { ReplyReader(context) }
   val speaking by reader.speaking.collectAsStateWithLifecycle()
   val finished by reader.finished.collectAsStateWithLifecycle()
+  val failed by reader.failed.collectAsStateWithLifecycle()
   DisposableEffect(reader) {
     view.keepScreenOn = true
     reader.read(reply, language)
@@ -52,6 +54,11 @@ fun ListenScreen(recipient: Recipient, reply: String, onDone: () -> Unit) {
     }
   }
   LaunchedEffect(finished) { if (finished) onDone() }
+  LaunchedEffect(failed) {
+    if (!failed) return@LaunchedEffect
+    store.showListenFailure()
+    onDone()
+  }
   val pulse by
     rememberInfiniteTransition(label = "listen")
       .animateFloat(

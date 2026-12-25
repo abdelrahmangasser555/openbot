@@ -41,6 +41,7 @@ object TextKey {
   const val DONE_STOPPED = "mobile.watch.done.stopped"
   const val DONE_ON_PHONE = "mobile.watch.done.onPhone"
   const val LISTEN_READING = "mobile.watch.listen.reading"
+  const val LISTEN_FAILED = "mobile.chat.liveVoice.speakFailed"
   const val REPLY_NONE = "mobile.watch.reply.none"
   const val OFFLINE_TITLE = "mobile.watch.offline.title"
   const val OFFLINE_DETAIL = "mobile.watch.offline.detail"

@@ -20,6 +20,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
@@ -44,6 +45,13 @@ private const val LEADING_SILENCE_SAMPLES = 4_800
 private const val INTERIM_FRAMES = 10
 private const val RECOGNITION_PEAK = 0.7f
 private const val MAXIMUM_RECOGNITION_GAIN = 10f
+
+internal fun ExecutorService.offer(task: () -> Unit) {
+  try {
+    execute(task)
+  } catch (error: RejectedExecutionException) {
+  }
+}
 
 /** The speech models of the phone in sherpa-onnx. */
 internal enum class RecognizerModel { PARAKEET, QWEN3_ASR, WHISPER, ZIPFORMER, SENSE_VOICE }
@@ -325,14 +333,14 @@ internal class SpeechCapture(
       while (own == reading) {
         val count = created.read(frame, filled, FRAME_SAMPLES - filled, AudioRecord.READ_BLOCKING)
         if (count < 0) {
-          executor.execute { if (own == reading) fail("interrupted") }
+          executor.offer { if (own == reading) fail("interrupted") }
           break
         }
         filled += count
         if (filled == FRAME_SAMPLES) {
           val copy = frame.copyOf()
           filled = 0
-          executor.execute { if (own == reading) handle(copy) }
+          executor.offer { if (own == reading) handle(copy) }
         }
       }
     }, "openbot-speech-capture").apply { start() }
@@ -361,7 +369,7 @@ internal class SpeechCapture(
       while (own == reading) {
         val count = car.read(bytes, 0, bytes.size)
         if (count < 0) {
-          executor.execute { if (own == reading) fail("interrupted") }
+          executor.offer { if (own == reading) fail("interrupted") }
           break
         }
         for (index in 0 until count) {
@@ -377,7 +385,7 @@ internal class SpeechCapture(
           if (filled == FRAME_SAMPLES) {
             val copy = frame.copyOf()
             filled = 0
-            executor.execute { if (own == reading) handle(copy) }
+            executor.offer { if (own == reading) handle(copy) }
           }
         }
       }
@@ -432,7 +440,7 @@ internal class SpeechCapture(
     val own = session
     if (current == "transcribe") {
       if (spoke) commit()
-      recognition.execute { executor.execute { if (own == session) end(null) } }
+      recognition.offer { executor.offer { if (own == session) end(null) } }
     } else {
       end(null)
     }
@@ -551,9 +559,9 @@ internal class SpeechCapture(
     val samples = segment.toArray()
     val own = session
     reset()
-    recognition.execute {
+    recognition.offer {
       val text = decode(samples)
-      executor.execute { if (own == session) send("onCaptureText", mapOf("text" to text, "final" to true)) }
+      executor.offer { if (own == session) send("onCaptureText", mapOf("text" to text, "final" to true)) }
     }
   }
 
@@ -563,9 +571,9 @@ internal class SpeechCapture(
     val own = session
     framesSinceInterim = 0
     interimRunning = true
-    recognition.execute {
+    recognition.offer {
       val text = decode(samples)
-      executor.execute {
+      executor.offer {
         interimRunning = false
         // A final text of this segment can be on its way already; it is sent after this one.
         if (own == session && mode == "transcribe") send("onCaptureText", mapOf("text" to text, "final" to false))

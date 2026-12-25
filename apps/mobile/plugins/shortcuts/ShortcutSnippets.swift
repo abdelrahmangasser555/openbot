@@ -91,7 +91,7 @@ private struct AgentRow: View {
   let directory: ShortcutDirectory?
 
   private var openChat: OpenOpenBotIntent {
-    OpenOpenBotIntent(screen: "chat", agentId: agent.id)
+    OpenOpenBotIntent(chat: agent)
   }
 
   var body: some View {
@@ -244,9 +244,9 @@ private struct SendResultView: View {
     outcome == .failed
       ? (
         text("mobile.settings.shortcuts.send.inApp"),
-        OpenOpenBotIntent(draft: message, for: agent)
+        OpenOpenBotIntent(chat: agent, draft: message)
       )
-      : (text("mobile.settings.shortcuts.send.openChat"), OpenOpenBotIntent(screen: "chat", agentId: agent.id))
+      : (text("mobile.settings.shortcuts.send.openChat"), OpenOpenBotIntent(chat: agent))
   }
 
   var body: some View {
@@ -322,7 +322,7 @@ private struct NoticeView: View {
     switch notice {
     case .noAgent: return OpenOpenBotIntent(screen: "settings")
     case .locked:
-      if let agent = directory?.agent { return OpenOpenBotIntent(screen: "chat", agentId: agent.id) }
+      if let agent = directory?.agent { return OpenOpenBotIntent(chat: agent) }
       return OpenOpenBotIntent(screen: "home")
     case .setUp: return OpenOpenBotIntent(screen: "home")
     }

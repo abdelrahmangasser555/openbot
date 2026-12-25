@@ -21,7 +21,11 @@ final class ComposerPasteView: ExpoView {
     let providers = UIPasteboard.general.itemProviders.filter { PastedItem.isFile($0.registeredTypeIdentifiers) }
     guard !providers.isEmpty else { return false }
     PastedItem.copyFiles(providers, extensions) { [weak self] result in
-      self?.onPasteFiles(result)
+      guard let self else {
+        PastedItem.delete(result)
+        return
+      }
+      self.onPasteFiles(result)
     }
     return true
   }

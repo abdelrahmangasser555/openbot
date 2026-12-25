@@ -209,6 +209,12 @@ class WatchStore private constructor(context: Context) {
     mutableState.update { it.copy(feedback = null) }
   }
 
+  fun showListenFailure() {
+    WearHaptics.play(WearHaptic.Failure)
+    val message = text.optional(TextKey.LISTEN_FAILED) ?: return
+    show(WatchFeedback(feedbackIds.incrementAndGet(), message, success = false))
+  }
+
   fun open(intent: Intent?) {
     WearSurfaces.agentOf(intent)?.let { focus.value = it }
   }
