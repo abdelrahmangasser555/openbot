@@ -116,6 +116,14 @@ agent dock above other apps can still move OpenBot to XWayland (see below).
 - If OpenBot stops at each start, start it with `OPENBOT_DISABLE_GPU=1` to always render on the CPU.
   This value also turns off WebGL.
 
+## The OpenBot window freezes on a Mac for some seconds
+
+The GPU process can wait for the graphics chip without an end. The window then does not react, and
+OpenBot can also wait when you quit it. Chromium stops a GPU process that hangs, and starts it again. On
+a Mac, OpenBot sets the limit for this to 15 seconds (`gpu-watchdog-timeout-seconds`), not the 25 seconds
+of Chromium. Chromium does two checks, so one hang usually ends after 15 to 30 seconds. The log names each
+stop (`mac-gpu`). The cause of the hang is not known.
+
 ## 3D stops working on a Mac
 
 When the GPU process stops on a Mac, OpenBot starts it again. After some stops in a short time, Chromium

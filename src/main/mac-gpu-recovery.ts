@@ -2,6 +2,8 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { app } from "electron";
 
 const CRASH_LIMIT_OFF = "disable-gpu-process-crash-limit";
+const HANG_LIMIT = "gpu-watchdog-timeout-seconds";
+const HANG_LIMIT_SECONDS = "15";
 const FAILURE_LIMIT = 6;
 const FAILURE_WINDOW_MS = 10 * 60_000;
 const WEB_GRAPHICS_BLOCK_MS = 125_000;
@@ -20,6 +22,7 @@ export function configureMacGpu({ ownsInstance }: { ownsInstance: boolean }): vo
   if (process.platform !== "darwin" || !ownsInstance) return;
   recovers = true;
   app.commandLine.appendSwitch(CRASH_LIMIT_OFF);
+  app.commandLine.appendSwitch(HANG_LIMIT, HANG_LIMIT_SECONDS);
   let quitting = false;
   app.once("before-quit", () => {
     quitting = true;
@@ -35,6 +38,7 @@ export function configureMacGpu({ ownsInstance }: { ownsInstance: boolean }): vo
     }
     recovers = false;
     app.commandLine.removeSwitch(CRASH_LIMIT_OFF);
+    app.commandLine.removeSwitch(HANG_LIMIT);
     logger.warn(
       `${stopped} It stopped ${FAILURE_LIMIT} times in 10 minutes, so OpenBot renders on the CPU after the next failure.`,
     );
