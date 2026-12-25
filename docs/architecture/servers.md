@@ -245,7 +245,10 @@ The `publish` action makes a page public as a hosted site (`src/main/dashboard-p
 an owner or admin can publish, and only when the host is signed in to OpenBot; otherwise the route
 answers 403 or 409. The list sets `canPublish` for such a member. A Markdown page becomes one static
 HTML file with no scripts (`src/main/dashboard-page-static.ts`); an HTML page goes as it is. Both pass
-through `redactSecrets`. The host uploads the file with `HostedSiteDesktopService` and keeps the site ID
+through `redactPageText`, as each write and read of a page does. It masks what `redactSecrets` masks,
+but keeps plain words that start with `sk-` in the path of a web link, such as
+`https://example.com/news/sk-hynix-reports-profit` (`packages/logging/src/link-words.ts`). The host
+uploads the file with `HostedSiteDesktopService` and keeps the site ID
 and content hash in the page. The public link is `https://openbot.run/artifacts/<label>`, where `<label>`
 is the first label of the site hostname. The account route
 (`apps/auth-api/src/routes/artifacts/$label.tsx`) sends a temporary redirect to the report on its

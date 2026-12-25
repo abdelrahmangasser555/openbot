@@ -14,7 +14,7 @@ import {
   withoutDashboardPageAgents,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger, redactSecrets, redactText, toLogValue } from "@openbot/logging";
+import { createOpenBotLogger, redactPageText, redactText, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
@@ -181,7 +181,7 @@ function hiddenPartWhenShown(args: DashboardPageToolArguments): HiddenPart | und
   for (const field of SHOWN_TEXT_FIELDS) {
     const text = args[field];
     if (text === undefined) continue;
-    const shown = redactSecrets(text);
+    const shown = redactPageText(text);
     if (shown !== text) return { field, ...lineAndColumn(text, hiddenPartStart(text, shown)) };
   }
   return undefined;
@@ -257,14 +257,14 @@ function replacement(old: string, args: DashboardPageToolArguments, existing: Da
   const text = args.html ?? args.markdown;
   const current = args.html === undefined ? existing?.markdown : existing?.html;
   if (old === "" || text === undefined || current === undefined) return { error: REPLACE_NEEDS };
-  const shown = redactSecrets(current);
+  const shown = redactPageText(current);
   const shownAt = shown.indexOf(old);
   if (shownAt === -1) return { error: REPLACE_MISSING };
   if (shown.includes(old, shownAt + 1)) return { error: REPLACE_REPEATED };
   const replaced = (page: string, start: number) => page.slice(0, start) + text + page.slice(start + old.length);
   const shownContent = replaced(shown, shownAt);
   let at = current.indexOf(old);
-  while (at !== -1 && redactSecrets(replaced(current, at)) !== shownContent) at = current.indexOf(old, at + 1);
+  while (at !== -1 && redactPageText(replaced(current, at)) !== shownContent) at = current.indexOf(old, at + 1);
   if (at === -1) return { error: REPLACE_HIDDEN };
   const content = replaced(current, at);
   return { content: args.html === undefined ? { markdown: content } : { html: content }, replacedIn: current };

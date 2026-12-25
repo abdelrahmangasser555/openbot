@@ -33020,8 +33020,24 @@ try {
       pageId: "page-1",
       markdown: 'Prices\n```json\n[{"price": 1.50, "key": "item-1"}]\n```',
     });
+    const keyInLink = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      html: '<a href="https://example.com/news/sk-ant-api03-abcdefgh">News</a>',
+    });
     const afterRefused = dashboardPagesStore.getSnapshot();
     const keptPage = await readPage(bobToken, "page-1");
+    const articleHtml = '<a href="https://example.com/news/sk-hynix-reports-record-profit">SK Hynix</a>';
+    const articlePage = await tool("agent-ada", { action: "write", pageId: "page-1", html: articleHtml });
+    const articleRead = await readPage(bobToken, "page-1");
+    check(
+      "an agent saves a page with a public link whose last part starts with sk-, a member reads the link unchanged, and a known key format in a link is still refused",
+      articlePage.success &&
+        field(articleRead.body, "page", "html") === articleHtml &&
+        keyInLink.result.error ===
+          sourceText("error.backend.dashboardPageMasked", { field: "html", line: 1, column: 35 }),
+      [articlePage, summary(articleRead), keyInLink],
+    );
     const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
     const cidRead = await readPage(bobToken, "page-1");
     const restored = await tool("agent-ada", { action: "write", pageId: "page-1", markdown });

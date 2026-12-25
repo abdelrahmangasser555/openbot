@@ -13,7 +13,7 @@ import {
   withoutDashboardPageAgents,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { redactSecrets } from "@openbot/logging";
+import { redactPageText } from "@openbot/logging";
 import { Effect, Semaphore } from "effect";
 import { writeFileAtomically } from "./atomic-json-file";
 import { StoredStateFailure, storedIO, storedSync } from "./stored-state-effects";
@@ -72,16 +72,16 @@ function apply(current: DashboardPagesSnapshot, change: DashboardPageChange): Da
 export function dashboardPageForSharing(page: DashboardPage, includeBody = true): DashboardPage {
   return {
     ...page,
-    title: redactSecrets(page.title).slice(0, DASHBOARD_PAGE_LIMITS.title),
+    title: redactPageText(page.title).slice(0, DASHBOARD_PAGE_LIMITS.title),
     ...(page.sources
-      ? { sources: page.sources.map((name) => redactSecrets(name).slice(0, DASHBOARD_PAGE_LIMITS.source)) }
+      ? { sources: page.sources.map((name) => redactPageText(name).slice(0, DASHBOARD_PAGE_LIMITS.source)) }
       : {}),
     ...(!includeBody || page.markdown === undefined
       ? {}
-      : { markdown: redactSecrets(page.markdown).slice(0, DASHBOARD_PAGE_LIMITS.markdown) }),
+      : { markdown: redactPageText(page.markdown).slice(0, DASHBOARD_PAGE_LIMITS.markdown) }),
     ...(!includeBody || page.html === undefined
       ? {}
-      : { html: redactSecrets(page.html).slice(0, DASHBOARD_PAGE_LIMITS.html) }),
+      : { html: redactPageText(page.html).slice(0, DASHBOARD_PAGE_LIMITS.html) }),
   };
 }
 

@@ -1,4 +1,5 @@
 import { dummyLogger, type Logger } from "ts-log";
+import { isWordsInLinkPath } from "./link-words";
 
 export { maskIdentifiers } from "./identifiers";
 export type { Logger };
@@ -186,6 +187,17 @@ export function redactSecrets(value: string): string {
   return redact(value, false, "keepPastScanBound");
 }
 
+let keepsLinkWords = false;
+
+export function redactPageText(value: string): string {
+  keepsLinkWords = true;
+  try {
+    return redactSecrets(value);
+  } finally {
+    keepsLinkWords = false;
+  }
+}
+
 export function redactSecretsKeepingUnscanned(value: string): string {
   return redact(value, false, "keep");
 }
@@ -345,8 +357,13 @@ function redactKeyFormatsAfterLabels(value: string): string {
   return value
     .replace(URL_PASSWORD, "$1[redacted]")
     .replace(WEBHOOK_URL_SECRET, "$1[redacted]")
-    .replace(KNOWN_SECRET_PREFIXES, "$1[redacted]")
+    .replace(KNOWN_SECRET_PREFIXES, redactKnownPrefix)
     .replace(JSON_WEB_TOKEN, "$1[redacted]");
+}
+
+function redactKnownPrefix(match: string, before: string, offset: number, text: string): string {
+  if (keepsLinkWords && isWordsInLinkPath(text, offset + before.length, offset + match.length)) return match;
+  return `${before}[redacted]`;
 }
 
 function applyTextRules(value: string, emails: boolean): string {

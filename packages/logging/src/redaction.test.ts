@@ -4,6 +4,7 @@ import {
   containsSecretBesidesSavedValues,
   createOpenBotLogger,
   type LogValue,
+  redactPageText,
   redactPostText,
   redactSecrets,
   redactText,
@@ -694,6 +695,81 @@ describe("containsSecretBesidesSavedValues", () => {
     expect(containsSecretBesidesSavedValues(`${prose} key sk-ant-abcdefgh1234`)).toBe(true);
     expect(containsSecret(prose)).toBe(true);
     replaceSecretValueGroup("test-publish", []);
+  });
+});
+
+describe("redactPageText", () => {
+  const article = "https://example.com/news/sk-hynix-reports-record-profit";
+
+  it("keeps the words of a public link on a Dashboard page", () => {
+    for (const page of [
+      `<a href="${article}">Article</a>`,
+      `[Article](${article}), then ${article}.`,
+      `<script>const news = [{"n":1,"url":"${article}"}];</script>`,
+      `{"url":"${article}"}`,
+      "https://example.com/2026/12/sk-hynix-q3-2026-earnings.html?page=2#top",
+      "https://example.com/sk-hynix-s-hbm3e-supply-deal-20261224/",
+      "https://example.com/sk-telecom-buys-16gb-ai-chips",
+      "https://example.com/sk-hynix-u-s-plant-starts-lpddr5x-production-1234567890",
+      `**${article}**`,
+    ]) {
+      expect(redactPageText(page)).toBe(page);
+    }
+  });
+
+  it("masks the same link in logs, exports, diagnostics and analytics", () => {
+    for (const mask of [redactText, redactTextKeepingUnscanned, redactSecrets, redactPostText]) {
+      expect(mask(article)).toBe("https://example.com/news/[redacted]");
+    }
+    expect(redactPageText(article)).toBe(article);
+    expect(toLogValue({ url: article })).toEqual({ url: "https://example.com/news/[redacted]" });
+    expect(containsSecret(article)).toBe(true);
+  });
+
+  it("masks known key formats in a link and outside it", () => {
+    for (const key of [
+      `sk-ant-api03-${run64(40)}`,
+      "sk-ant-secret-value",
+      "sk-proj-abcdefghijkl-mnop",
+      "sk-live-secret-key",
+      "sk-litellm-proxy-key",
+      `sk-${"a1B2c3D4".repeat(4)}`,
+      "sk-3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "sk-abcdefghijklmnop",
+      "sk-ab-9-f-8-e-7-d-abc",
+      `ghp_${"a1B2c3D4".repeat(4)}`,
+    ]) {
+      expect(redactPageText(`https://example.com/news/${key}`)).toBe("https://example.com/news/[redacted]");
+      expect(redactPageText(`key ${key} here`)).toBe("key [redacted] here");
+    }
+  });
+
+  it("masks words with a key prefix that are not one part of a link path", () => {
+    for (const text of [
+      "key sk-hynix-reports-record-profit",
+      "files/sk-hynix-reports-record-profit",
+      "https://sk-hynix-reports-record-profit",
+      "https://user@example.com/sk-hynix-reports-record-profit",
+      "https://example.com/?next=/sk-hynix-reports-record-profit",
+      "https://example.com/?next=https://example.org/sk-hynix-reports-record-profit",
+      "https://example.com/#/sk-hynix-reports-record-profit",
+      "https://example.com/sk-hynix-reports-record-profit%41b",
+      "ftp://example.com/sk-hynix-reports-record-profit",
+    ]) {
+      expect(redactPageText(text)).toContain("[redacted]");
+      expect(redactPageText(text)).not.toContain("hynix");
+    }
+  });
+
+  it("masks a saved secret that reads as words in a link", () => {
+    replaceSecretValueGroup("page-text-test", [{ values: ["sk-my-proxy-key-words"] }]);
+    try {
+      expect(redactPageText("https://example.com/sk-my-proxy-key-words")).toBe("https://example.com[redacted]");
+      expect(redactPageText('{"url":"https://example.com/\\u0073k-my-proxy-key-words"}')).not.toContain("proxy");
+      expect(redactPageText(article)).toBe(article);
+    } finally {
+      replaceSecretValueGroup("page-text-test", []);
+    }
   });
 });
 

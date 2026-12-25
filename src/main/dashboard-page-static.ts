@@ -3,7 +3,7 @@ import { isChatChartLanguage } from "@openbot/contracts/chat-chart";
 import { CHART_THEME_COLORS, type ChatVisualAppearance } from "@openbot/contracts/chat-visual";
 import { type DashboardPage, dashboardPageActionId, parseDashboardStats } from "@openbot/contracts/ipc";
 import { type AppTranslate, localeDirection, type TranslatedLocale } from "@openbot/i18n";
-import { redactSecrets } from "@openbot/logging";
+import { redactPageText } from "@openbot/logging";
 import { Marked, type Token, type Tokens } from "marked";
 import { STATIC_CHART_STYLE, staticChartHtml } from "./dashboard-page-chart";
 
@@ -308,7 +308,7 @@ function updatedText(updatedAt: string, language: DashboardPageLanguage): string
 }
 
 function sourcesText(sources: readonly string[], language: DashboardPageLanguage): string | null {
-  const names = sources.map((source) => redactSecrets(source).trim()).filter((source) => source.length > 0);
+  const names = sources.map((source) => redactPageText(source).trim()).filter((source) => source.length > 0);
   if (names.length === 0) return null;
   const list = new Intl.ListFormat(language.locale, { style: "long", type: "conjunction" }).format(names);
   return language.translate("dashboard.publicPage.sources", { sources: list });
@@ -436,11 +436,11 @@ export interface PublishedDashboardPage {
 }
 
 export function publishedDashboardPage(page: DashboardPage, language: DashboardPageLanguage): PublishedDashboardPage {
-  const title = redactSecrets(page.title);
+  const title = redactPageText(page.title);
   const html =
     page.html === undefined
-      ? markdownDocument(title, redactSecrets(page.markdown ?? ""), metaHtml(page, language), language)
-      : withPageTheme(redactSecrets(page.html));
+      ? markdownDocument(title, redactPageText(page.markdown ?? ""), metaHtml(page, language), language)
+      : withPageTheme(redactPageText(page.html));
   const contentHash = createHash("sha256").update(title).update("\n").update(html).digest("hex");
   return { title, html, contentHash };
 }
