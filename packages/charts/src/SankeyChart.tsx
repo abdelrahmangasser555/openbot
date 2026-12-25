@@ -40,9 +40,9 @@ const NODE_SPREAD = 0.6 * 0.4;
 const LABEL_DELAY = 0.6 * 0.3;
 const VALUE_LABEL_DELAY_MS = 60;
 
-export type SankeyNodeData = Readonly<{ id: string; label: string }>;
+type SankeyNodeData = Readonly<{ id: string; label: string }>;
 
-export type SankeyLinkData = Readonly<{ source: string; target: string; value: number }>;
+type SankeyLinkData = Readonly<{ source: string; target: string; value: number }>;
 
 export type SankeyData = Readonly<{ nodes: readonly SankeyNodeData[]; links: readonly SankeyLinkData[] }>;
 

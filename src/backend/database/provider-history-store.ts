@@ -46,7 +46,7 @@ export interface ProviderHistoryItemCursor {
   itemKey: string;
 }
 
-export interface ProviderHistoryStagedTurn {
+interface ProviderHistoryStagedTurn {
   turnId: string;
   status: string | null;
   startedAt: number | null;
