@@ -443,6 +443,8 @@ export const messages = {
   "chat.backdrop.agentSet": "エージェントが背景を変更しました: {name}",
   "chat.backdrop.undo": "元に戻す",
   "chat.pins.title": "ピン留めしたメッセージ",
+  "chat.pins.count": { other: "ピン留めしたメッセージ {count} 件" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "ピン留めしたメッセージはありません",
   "chat.pins.emptyBody": "メッセージを右クリックして「ピン留め」を選ぶと、ここに保存されます。",
   "chat.pins.jump": "{name}のメッセージに移動",

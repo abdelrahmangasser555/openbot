@@ -577,6 +577,13 @@ export const messages = {
   "chat.backdrop.agentSet": "Agent zmienił tło: {name}",
   "chat.backdrop.undo": "Cofnij",
   "chat.pins.title": "Przypięte wiadomości",
+  "chat.pins.count": {
+    one: "{count} przypięta wiadomość",
+    few: "{count} przypięte wiadomości",
+    many: "{count} przypiętych wiadomości",
+    other: "{count} przypiętej wiadomości",
+  },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "Brak przypiętych wiadomości",
   "chat.pins.emptyBody": "Kliknij wiadomość prawym przyciskiem myszy i wybierz Przypnij, aby zachować ją tutaj.",
   "chat.pins.jump": "Przejdź do wiadomości od: {name}",

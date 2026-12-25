@@ -481,6 +481,8 @@ export const messages = {
   "chat.backdrop.agentSet": "一個智慧體更改了背景：{name}",
   "chat.backdrop.undo": "撤銷",
   "chat.pins.title": "置頂訊息",
+  "chat.pins.count": { other: "{count} 條置頂訊息" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "沒有置頂訊息",
   "chat.pins.emptyBody": "右鍵點選訊息並選擇「置頂」，即可將其保留在這裡。",
   "chat.pins.jump": "前往 {name} 的訊息",

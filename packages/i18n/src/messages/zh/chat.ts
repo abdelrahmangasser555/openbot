@@ -480,6 +480,8 @@ export const messages = {
   "chat.backdrop.agentSet": "一个智能体更改了背景：{name}",
   "chat.backdrop.undo": "撤销",
   "chat.pins.title": "置顶消息",
+  "chat.pins.count": { other: "{count} 条置顶消息" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "没有置顶消息",
   "chat.pins.emptyBody": "右键点击消息并选择“置顶”，即可将其保留在这里。",
   "chat.pins.jump": "前往 {name} 的消息",

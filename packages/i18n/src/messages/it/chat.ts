@@ -511,6 +511,8 @@ export const messages = {
   "chat.backdrop.agentSet": "Un agente ha cambiato lo sfondo: {name}",
   "chat.backdrop.undo": "Annulla",
   "chat.pins.title": "Messaggi fissati",
+  "chat.pins.count": { one: "{count} messaggio fissato", other: "{count} messaggi fissati" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "Nessun messaggio fissato",
   "chat.pins.emptyBody": "Fai clic con il tasto destro su un messaggio e seleziona Fissa per tenerlo qui.",
   "chat.pins.jump": "Vai al messaggio di {name}",

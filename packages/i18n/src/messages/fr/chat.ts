@@ -473,6 +473,8 @@ export const messages = {
   "chat.backdrop.agentSet": "Un agent a changé l’arrière-plan : {name}",
   "chat.backdrop.undo": "Annuler",
   "chat.pins.title": "Messages épinglés",
+  "chat.pins.count": { one: "{count} message épinglé", other: "{count} messages épinglés" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "Aucun message épinglé",
   "chat.pins.emptyBody": "Faites un clic droit sur un message et sélectionnez Épingler pour le garder ici.",
   "chat.pins.jump": "Aller au message de {name}",

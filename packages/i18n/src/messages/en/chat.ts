@@ -478,6 +478,8 @@ export const messages = defineMessages("chat", {
   "chat.backdrop.agentSet": "An agent changed the backdrop: {name}",
   "chat.backdrop.undo": "Undo",
   "chat.pins.title": "Pinned messages",
+  "chat.pins.count": { one: "{count} pinned message", other: "{count} pinned messages" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "No pinned messages",
   "chat.pins.emptyBody": "Right-click a message and select Pin to keep it here.",
   "chat.pins.jump": "Go to the message from {name}",

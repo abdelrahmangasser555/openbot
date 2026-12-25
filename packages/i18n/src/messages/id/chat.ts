@@ -470,6 +470,8 @@ export const messages = {
   "chat.backdrop.agentSet": "Agen mengubah latar jendela: {name}",
   "chat.backdrop.undo": "Urungkan",
   "chat.pins.title": "Pesan tersemat",
+  "chat.pins.count": { other: "{count} pesan tersemat" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "Tidak ada pesan tersemat",
   "chat.pins.emptyBody": "Klik kanan pesan dan pilih Sematkan untuk menyimpannya di sini.",
   "chat.pins.jump": "Buka pesan dari {name}",

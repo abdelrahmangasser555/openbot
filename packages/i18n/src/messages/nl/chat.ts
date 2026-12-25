@@ -465,6 +465,8 @@ export const messages = {
   "chat.backdrop.agentSet": "Een agent heeft de achtergrond gewijzigd: {name}",
   "chat.backdrop.undo": "Ongedaan maken",
   "chat.pins.title": "Vastgemaakte berichten",
+  "chat.pins.count": { one: "{count} vastgemaakt bericht", other: "{count} vastgemaakte berichten" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "Geen vastgemaakte berichten",
   "chat.pins.emptyBody": "Klik met de rechtermuisknop op een bericht en kies Vastmaken om het hier te bewaren.",
   "chat.pins.jump": "Ga naar het bericht van {name}",

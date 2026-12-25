@@ -474,6 +474,8 @@ export const messages = {
   "chat.backdrop.agentSet": "Bir ajan arka planı değiştirdi: {name}",
   "chat.backdrop.undo": "Geri al",
   "chat.pins.title": "Sabitlenen mesajlar",
+  "chat.pins.count": { one: "{count} sabitlenen mesaj", other: "{count} sabitlenen mesaj" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "Sabitlenen mesaj yok",
   "chat.pins.emptyBody": "Burada tutmak için bir mesaja sağ tıklayın ve Sabitle’yi seçin.",
   "chat.pins.jump": "{name} adlı kişinin mesajına git",

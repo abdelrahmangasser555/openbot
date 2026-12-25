@@ -486,6 +486,8 @@ export const messages = {
   "chat.backdrop.agentSet": "Ein Agent hat den Hintergrund geändert: {name}",
   "chat.backdrop.undo": "Rückgängig",
   "chat.pins.title": "Angeheftete Nachrichten",
+  "chat.pins.count": { one: "{count} angeheftete Nachricht", other: "{count} angeheftete Nachrichten" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "Keine angehefteten Nachrichten",
   "chat.pins.emptyBody":
     "Klicke mit der rechten Maustaste auf eine Nachricht und wähle „Anheften“, damit sie hier bleibt.",

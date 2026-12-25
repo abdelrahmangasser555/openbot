@@ -435,6 +435,8 @@ export const messages = {
   "chat.backdrop.agentSet": "เอเจนต์เปลี่ยนพื้นหลัง: {name}",
   "chat.backdrop.undo": "เลิกทำ",
   "chat.pins.title": "ข้อความที่ปักหมุด",
+  "chat.pins.count": { other: "ข้อความที่ปักหมุด {count} รายการ" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "ไม่มีข้อความที่ปักหมุด",
   "chat.pins.emptyBody": "คลิกขวาที่ข้อความแล้วเลือก “ปักหมุด” เพื่อเก็บไว้ที่นี่",
   "chat.pins.jump": "ไปที่ข้อความจาก {name}",

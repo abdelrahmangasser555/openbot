@@ -477,6 +477,8 @@ export const messages = {
   "chat.backdrop.agentSet": "סוכן שינה את הרקע: {name}",
   "chat.backdrop.undo": "ביטול",
   "chat.pins.title": "הודעות מוצמדות",
+  "chat.pins.count": { one: "הודעה מוצמדת אחת", two: "שתי הודעות מוצמדות", other: "{count} הודעות מוצמדות" },
+  "chat.pins.countMore": "{max}+",
   "chat.pins.emptyTitle": "אין הודעות מוצמדות",
   "chat.pins.emptyBody": "לחצו לחיצה ימנית על הודעה ובחרו ״הצמדה״ כדי לשמור אותה כאן.",
   "chat.pins.jump": "מעבר להודעה של {name}",
