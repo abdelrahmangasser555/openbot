@@ -190,6 +190,7 @@ export function createMockVoice(options: MockVoiceOptions, { emit, schedule }: M
       return clone(settings);
     },
     transcribe: async () => ({ text: "Mock voice transcript" }),
+    hasSpeech: async () => true,
     setApiKey: async ({ provider, key }) => {
       setDictationKey(provider, key);
       announceSpeech();

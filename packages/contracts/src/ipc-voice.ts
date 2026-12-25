@@ -399,6 +399,10 @@ export interface VoiceStream {
   streamId: string;
 }
 
+export interface VoiceSpeechCheckInput {
+  pcm: Uint8Array;
+}
+
 export interface VoiceStreamAudio extends VoiceStream {
   pcm: Uint8Array;
 }

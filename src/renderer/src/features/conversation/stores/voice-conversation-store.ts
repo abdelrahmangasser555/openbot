@@ -29,6 +29,7 @@ import {
 import { EMPTY_DRAFT } from "../composer-draft";
 import type { ConversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationTarget } from "../conversation-types";
+import { type SpeechWatch, watchSpeech } from "../voice-speech-watch";
 import {
   microphoneName,
   notUnderstoodError,
@@ -119,6 +120,7 @@ interface Turn extends Recording {
   own: number;
   stream: MediaStream;
   context: AudioContext | undefined;
+  speech: SpeechWatch | undefined;
   timers: Array<ReturnType<typeof setInterval>>;
   spoke: boolean;
   roomNoise: boolean;
@@ -531,6 +533,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       recorder: createRecorder(stream),
       chunks: [],
       context: undefined,
+      speech: watchSpeech(stream, (pcm) => speechPort().voice.hasSpeech({ pcm })),
       timers: [],
       startedAt: performance.now(),
       spoke: false,
@@ -640,6 +643,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
           quietFor = 0;
           if (loudFor >= (replying ? REPLY_SPEECH_START_MS : SPEECH_START_MS) && !current.spoke) {
             current.spoke = true;
+            current.speech?.startTurn();
             if (step === "waiting" && sending === 0) holdReply();
             setState((draft) => {
               draft.error = null;
@@ -650,6 +654,14 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
           quietFor += LEVEL_INTERVAL_MS;
           if (current.spoke && quietFor >= turnEndSilenceMs && !talk.push()) endTurn(current);
         }
+        if (
+          current.spoke &&
+          step === "listening" &&
+          !talk.push() &&
+          current.speech !== undefined &&
+          current.speech.pauseMs() >= turnEndSilenceMs
+        )
+          endTurn(current);
         if (
           held &&
           !talk.push() &&
@@ -949,6 +961,8 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     current.timers = [];
     void current.context?.close();
     current.context = undefined;
+    current.speech?.close();
+    current.speech = undefined;
     for (const track of current.stream.getTracks()) track.stop();
   }
 
