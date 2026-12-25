@@ -1,12 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { scaleBand } from "d3-scale";
 import { createMemo, For, Show } from "solid-js";
-import {
-  axisValueFormat,
-  formatValue as defaultFormatValue,
-  formatX as defaultFormatX,
-  numericCell,
-} from "./chart-format";
+import { type ChartFormat, numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createIntro, createMorph, createSpring } from "./chart-motion";
 import {
@@ -137,6 +132,7 @@ export function BarChart(props: BarChartProps) {
   const stacked = () => props.stacked === true && !lollipop();
   const labelGap = () => VALUE_LABEL_GAP + (lollipop() ? LOLLIPOP_RADIUS : 0);
   const showValueAxis = () => props.valueAxis !== false;
+  const { axisValueFormat, formatValue: defaultFormatValue, formatX: defaultFormatX } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatRowX = createRowTitle(props);
   const includeZero = () => !props.intervals?.[0]?.whiskers;
@@ -166,7 +162,7 @@ export function BarChart(props: BarChartProps) {
     const left = isHorizontal
       ? Math.ceil(Math.min(estimateLabelWidth(categories), CATEGORY_LABEL_MAX)) + LABEL_GAP
       : showValueAxis()
-        ? valueLabelRoom(values(), [bottom, top], includeZero())
+        ? valueLabelRoom(axisValueFormat, values(), [bottom, top], includeZero())
         : BARE_MARGIN;
     const right = Math.max(left, width - MARGIN_RIGHT - (isHorizontal ? endRoom : 0));
     const valueAxis = buildValueAxis(values(), isHorizontal ? [left, right] : [bottom, top], includeZero());
@@ -672,7 +668,12 @@ export function BarChart(props: BarChartProps) {
   );
 }
 
-function valueLabelRoom(values: readonly number[], range: readonly [number, number], includeZero: boolean): number {
+function valueLabelRoom(
+  axisValueFormat: ChartFormat["axisValueFormat"],
+  values: readonly number[],
+  range: readonly [number, number],
+  includeZero: boolean,
+): number {
   const ticks = buildValueAxis(values, range, includeZero).ticks;
   return Math.ceil(estimateLabelWidth(ticks.map(axisValueFormat(ticks)))) + LABEL_GAP;
 }

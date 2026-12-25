@@ -78,6 +78,7 @@ import { extensionReturnUrl, forgetExtensionConnect, takeExtensionConnect } from
 import { deleteCachedWebHosts } from "./web-host-cache";
 import { takeHostingReturn } from "./web-hosted-servers";
 import { createWebLanguagePreference } from "./web-language-preference";
+import { restorePendingLinks, savePendingLinksForSignIn } from "./web-pending-links";
 
 export { loadSavedLanguage } from "./web-language-preference";
 
@@ -273,6 +274,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     setAnalyticsChoice(webReportsEnabled());
     analyticsTouched = false;
   }
+  restorePendingLinks();
   const [agentTemplateId, setAgentTemplateId] = createSignal(takeAgentTemplateLink());
   const [inviteUrl, setInviteUrl] = createSignal(takeInviteLink());
   const [pluginSlug, setPluginSlug] = createSignal(takePluginLink());
@@ -389,7 +391,11 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       ...(body ? { body: JSON.stringify(body) } : {}),
       ...(send ? { signal: send.signal } : {}),
     });
-    const value = await response.json();
+    const value = await response.json().catch((error: unknown) => {
+      if (!(error instanceof SyntaxError)) throw error;
+      if (response.ok) throw new Error(text.t("webClient.login.responseInvalid"));
+      return undefined;
+    });
     if (!response.ok) {
       if (
         path === "email/start" &&
@@ -513,7 +519,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                 message:
                   error instanceof DOMException && error.name === "TimeoutError"
                     ? sourceText("error.auth.sessionTimeout")
-                    : sourceText("error.auth.serviceUnavailable"),
+                    : sourceText("error.auth.serviceUnreachable"),
               },
             };
           });
@@ -606,6 +612,15 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     if (response.ok && isDynamicRecord(value) && isString(value.authorizationUrl)) {
       const link = chatLink();
       if (link) saveChatLinkForSignIn(link);
+      savePendingLinksForSignIn({
+        agentTemplateId: agentTemplateId(),
+        inviteUrl: inviteUrl(),
+        pluginSlug: pluginSlug(),
+        marketplaceListing: marketplaceListing(),
+        mcpInstallRequest: mcpInstallRequest(),
+        emailLink: emailLink(),
+        start: startLink(),
+      });
       window.location.assign(value.authorizationUrl);
       return;
     }
@@ -637,7 +652,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       setState((draft) => {
         draft.login = {
           status: "error",
-          issue: { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnavailable") },
+          issue: { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnreachable") },
         };
       });
       return;

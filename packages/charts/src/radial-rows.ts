@@ -1,10 +1,10 @@
-import { formatX, numericCell } from "./chart-format";
+import { type ChartFormat, numericCell } from "./chart-format";
 import { seriesColor } from "./chart-parts";
 import type { ChartCell } from "./chart-types";
 
 export type ChartColorMap = Readonly<Record<string, string>>;
 
-export function cellLabel(cell: ChartCell): string {
+export function cellLabel(cell: ChartCell, formatX: ChartFormat["formatX"]): string {
   return cell === null || cell === undefined ? "" : formatX(cell);
 }
 

@@ -213,11 +213,10 @@ export function ProviderAccountRenameField(props: {
       size="sm"
       ref={(element) => queueMicrotask(() => element.select())}
       onKeyDown={(event) => {
+        if (event.key === "Escape") event.stopPropagation();
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key === "Enter") finish(event.currentTarget.value);
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          finish(null);
-        }
+        if (event.key === "Escape") finish(null);
       }}
       onBlur={(event) => {
         if (returnFocusFromClosingMenu(event.currentTarget, event.relatedTarget)) return;

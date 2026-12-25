@@ -188,7 +188,12 @@ export function ApprovalCard(props: {
         <>
           <Show when={creditsHold()}>
             {(credits) => (
-              <CreditsHoldCard approval={props.approval} hold={credits().hold} controls={credits().controls} />
+              <CreditsHoldCard
+                approval={props.approval}
+                hold={credits().hold}
+                controls={credits().controls}
+                onHold={props.onHold}
+              />
             )}
           </Show>
           <Show when={mediaOffer()}>

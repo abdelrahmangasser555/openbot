@@ -71,8 +71,8 @@ export function ServerSettingsStory(props: {
     const saved = appearance();
     return saved === undefined ? props.settings.server : { ...props.settings.server, appearance: saved };
   };
-  const saveAppearance = async (next: ServerAppearance | null) => {
-    await props.settings.onSaveAppearance?.(next);
+  const saveAppearance = async (next: ServerAppearance | null, serverId: string) => {
+    await props.settings.onSaveAppearance?.(next, serverId);
     setAppearance(next);
   };
   return (

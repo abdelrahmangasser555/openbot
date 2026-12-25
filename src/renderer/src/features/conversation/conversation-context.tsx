@@ -1267,17 +1267,28 @@ const Conversation = createSimpleContext({
     async function loadAgentMessagePage(agentId: string, messageId: string): Promise<ConversationPage | null> {
       const request = (conversationPageRequests.get(agentId) ?? 0) + 1;
       conversationPageRequests.set(agentId, request);
-      const page = await conversationPort().agent.readConversationPage({
-        agentId,
-        anchor: { type: "around", messageId },
-        limit: 50,
-      });
-      if (conversationPageRequests.get(agentId) !== request || !scopeIsCurrent()) return null;
-      if (!page.messages.some((message) => message.id === messageId)) {
-        throw new Error(currentText().t("chat.messageUnavailable"));
+      const isCurrent = () => conversationPageRequests.get(agentId) === request && scopeIsCurrent();
+      try {
+        const page = await conversationPort().agent.readConversationPage({
+          agentId,
+          anchor: { type: "around", messageId },
+          limit: 50,
+        });
+        if (!isCurrent()) return null;
+        if (!page.messages.some((message) => message.id === messageId)) {
+          throw new Error(currentText().t("chat.messageUnavailable"));
+        }
+        applyConversationPage(page, "replace", "around");
+        updateConversation(agentId, (conversation) => {
+          conversation.loading = false;
+        });
+        return page;
+      } catch (error) {
+        if (isCurrent() && activeAgentId() === agentId && conversations[agentId]?.loading) {
+          setAgentChatOpenRevision((current) => current + 1);
+        }
+        throw error;
       }
-      applyConversationPage(page, "replace", "around");
-      return page;
     }
 
     function markReplyCompleted(agentId: string) {

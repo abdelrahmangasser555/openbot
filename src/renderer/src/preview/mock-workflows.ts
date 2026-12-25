@@ -243,7 +243,10 @@ export function mockWorkflows(
   const put = (id: string, title: string, graph: WorkflowGraph, revision: number, updatedAt = stamp()) => {
     const versions = records.get(id)?.versions ?? [];
     const detail: WorkflowDetail = {
-      summary: summaryOf(id, title, graph, updatedAt),
+      summary: {
+        ...summaryOf(id, title, graph, updatedAt),
+        lastRun: records.get(id)?.detail.summary.lastRun ?? null,
+      },
       graph: structuredClone(graph),
       revision,
       triggers: triggersOf(id, graph),

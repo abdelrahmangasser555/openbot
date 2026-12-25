@@ -281,13 +281,14 @@ export function createMarketplaceController(
   }
 
   const [added, setAdded] = createStore<Record<string, AddedRecord>>({});
+  const addedKey = (listingId: string) => [props.hostServerId ?? "", props.agentServerId ?? "", listingId].join("\n");
   function installation(listing: MarketplaceAgentSummary) {
     const copies = agents().filter((agent) => agent.marketplaceSource?.listingId === listing.id);
     return copies.find((agent) => (agent.marketplaceSource?.version ?? 0) < listing.version) ?? copies[0];
   }
   const canUpdate = () => !props.hostServerId || props.agentUpdateServerId === props.hostServerId;
   function agentState(listing: MarketplaceAgentSummary): AgentListingState {
-    if (added[listing.id]) return "added";
+    if (added[addedKey(listing.id)]) return "added";
     const copy = installation(listing);
     if (!copy) return "add";
     return canUpdate() && (copy.marketplaceSource?.version ?? 0) < listing.version ? "update" : "added";
@@ -323,6 +324,7 @@ export function createMarketplaceController(
     if (copy && "versionId" in listing && copy.marketplaceSource?.versionId === listing.versionId) return true;
     const key = `agent:${listing.id}`;
     if (busy[key]) return false;
+    const recordKey = addedKey(listing.id);
     const serverId = copy ? (props.hostServerId ? props.agentUpdateServerId : undefined) : props.agentServerId;
     const analytics = desktopAnalytics.scope();
     mark(key, true);
@@ -366,14 +368,14 @@ export function createMarketplaceController(
     mark(key, false);
     if (!agent) return false;
     setAdded((draft) => {
-      draft[listing.id] = { agent, serverId };
+      draft[recordKey] = { agent, serverId };
     });
     setNotice(t(copy ? "marketplace.notice.agentUpdated" : "marketplace.notice.agentAdded", { name: agent.name }));
     return true;
   }
 
   function openChat(listingId: string) {
-    const record = added[listingId];
+    const record = added[addedKey(listingId)];
     const copy = agents().find((agent) => agent.marketplaceSource?.listingId === listingId);
     const target: AddedRecord | undefined =
       record ?? (copy ? { agent: { id: copy.id, name: copy.name }, serverId: props.hostServerId } : undefined);

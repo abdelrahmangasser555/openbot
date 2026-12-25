@@ -165,7 +165,7 @@ export interface ServerSettingsModalProps {
   restoreFocusTarget?: HTMLElement | null;
   onRetry: () => Promise<void>;
   onSaveIdentity: (input: { serverName: string; logo?: AvatarImageInput | null }) => Promise<void>;
-  onSaveAppearance?: ((appearance: ServerAppearance | null) => Promise<void>) | undefined;
+  onSaveAppearance?: ((appearance: ServerAppearance | null, serverId: string) => Promise<void>) | undefined;
   onSetPublished: (published: boolean) => Promise<void>;
   onRotateHostKey?: (() => Promise<void>) | undefined;
   onStartNewServer?: (() => Promise<void>) | undefined;
@@ -363,6 +363,12 @@ const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group
   { value: "experimental", icon: FlaskConical, group: "server.settings.group.server" },
 ];
 
+interface PersonalityPage {
+  serverId: string;
+  personality: boolean;
+  sharedInstructions: boolean;
+}
+
 export function ServerSettingsModal(props: ServerSettingsModalProps) {
   const { t, errorMessage } = useText();
   const [section, setSection] = createSignal<Section>("general");
@@ -454,16 +460,22 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!models || !(local() || serverCanAdminister(props.server, DEFAULT_MODEL_CAPABILITY))) return undefined;
     return { serverId: props.server.id, calls: models.calls, onModelsChanged: models.onModelsChanged };
   }
+  const personalityReady = () =>
+    local() || (props.server.state === "online" && props.server.compatibility?.negotiatedProtocol != null);
+  const personalityPage = createMemo<PersonalityPage>((shown) => {
+    const serverId = props.server.id;
+    if (!personalityReady() && shown?.serverId === serverId && serverCanAdminister(props.server)) return shown;
+    return {
+      serverId,
+      personality: actionsAvailable() && serverCanAdminister(props.server, "host-personality-v1"),
+      sharedInstructions: actionsAvailable() && serverCanAdminister(props.server, "host-shared-instructions-v1"),
+    };
+  });
   function personalityOptions(): ServerPersonalityOptions | undefined {
-    const options = props.hostPersonality;
-    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-personality-v1")) return undefined;
-    return options;
+    return personalityPage().personality ? props.hostPersonality : undefined;
   }
   function sharedInstructionsOptions(): ServerSharedInstructionsOptions | undefined {
-    const options = props.hostSharedInstructions;
-    if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "host-shared-instructions-v1"))
-      return undefined;
-    return options;
+    return personalityPage().sharedInstructions ? props.hostSharedInstructions : undefined;
   }
   const personalityTabAvailable = () => Boolean(personalityOptions() || sharedInstructionsOptions());
   function agentsCard(customBehavior?: JSX.Element) {
@@ -475,7 +487,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
               <ServerPersonalitySetting
                 {...options()}
                 serverId={props.server.id}
-                disabled={Boolean(busy())}
+                online={personalityReady()}
+                disabled={Boolean(busy()) || !actionsAvailable()}
                 menuMount={modalElement()}
                 run={run}
               />
@@ -984,7 +997,8 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
                 <ServerSharedInstructionsSetting
                   {...options()}
                   serverId={props.server.id}
-                  disabled={Boolean(busy())}
+                  online={personalityReady()}
+                  disabled={Boolean(busy()) || !actionsAvailable()}
                   run={run}
                   agentsCard={agentsCard}
                 />

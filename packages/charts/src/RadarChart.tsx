@@ -1,6 +1,6 @@
 import { scaleLinear } from "d3-scale";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { axisValueFormat, formatValue as defaultFormatValue, numericCell } from "./chart-format";
+import { numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import {
   createEnterClock,
@@ -84,6 +84,7 @@ export function RadarChart(props: RadarChartProps) {
   const [size, measure] = createElementSize();
   const series = createSeriesState(() => props.series);
   const [hovered, setHovered] = createSignal<string | null>(null);
+  const { axisValueFormat, formatValue: defaultFormatValue } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatMetric = createRowTitle(props);
   const levels = () => Math.max(1, Math.round(props.levels ?? DEFAULT_LEVELS));

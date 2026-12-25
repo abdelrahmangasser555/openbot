@@ -72,6 +72,7 @@ export interface AgentDockChatModel {
   prompt?: AgentDockPrompt | null | undefined;
   takeover?: AgentDockTakeover | null | undefined;
   usageLimit?: AgentDockUsageLimit | null | undefined;
+  loadFailed?: boolean | undefined;
 }
 
 export interface AgentDockChatAnswers {
@@ -215,6 +216,7 @@ export function AgentDockChat(props: {
   onOpenWindow?: (() => void) | undefined;
   onOpenThread?: ((id: string) => void) | undefined;
   onNewThread?: (() => void) | undefined;
+  onRetryLoad?: (() => void) | undefined;
   voice?: AgentDockChatVoice | undefined;
   agents: ComposerAgent[];
   onSelectAgent?: ((agentId: string) => void) | undefined;
@@ -506,7 +508,23 @@ export function AgentDockChat(props: {
           <div class="agent-dock-messages-content" ref={(element) => sizes.observe(element)}>
             <Show
               when={messages().length > 0 || pending().length > 0}
-              fallback={<p class="agent-dock-empty">{t("agent.dock.empty", { name: name() })}</p>}
+              fallback={
+                <Show
+                  when={props.chat.loadFailed}
+                  fallback={<p class="agent-dock-empty">{t("agent.dock.empty", { name: name() })}</p>}
+                >
+                  <div class="agent-dock-empty agent-dock-load-failed">
+                    <p>{t("conversation.direct.loadFailed")}</p>
+                    <Show when={props.onRetryLoad}>
+                      {(retry) => (
+                        <Button variant="secondary" size="sm" onClick={() => retry()()}>
+                          {t("common.tryAgain")}
+                        </Button>
+                      )}
+                    </Show>
+                  </div>
+                </Show>
+              }
             >
               <For each={messages()}>
                 {(message) => {

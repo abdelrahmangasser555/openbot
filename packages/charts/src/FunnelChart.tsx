@@ -1,7 +1,7 @@
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createSpring } from "./chart-motion";
 import {
@@ -30,9 +30,6 @@ const LABEL_DELAY_MS = 250;
 const DEFAULT_LAYERS = 3;
 const HORIZONTAL_ASPECT = "2.2 / 1";
 const VERTICAL_ASPECT = "1 / 1.8";
-
-const percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 });
-const precisePercentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 
 export type FunnelStage = Readonly<{
   label: string;
@@ -103,6 +100,7 @@ export function FunnelChart(props: FunnelChartProps) {
   const hover = createChartHover(() => ({ start: 0, end: props.data.length - 1 }));
   const [pointer, setPointer] = createSignal<Pointer | null>(null);
   const vertical = () => props.orientation === "vertical";
+  const { formatValue: defaultFormatValue, formatPreciseShare, formatShare } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const ready = () => size().width > 0 && size().height > 0 && props.data.length > 0;
 
@@ -131,7 +129,7 @@ export function FunnelChart(props: FunnelChartProps) {
         index,
         label: stage.label,
         value: stage.displayValue ?? formatValue(stage.value),
-        percent: percentFormat.format(conversionShare(stages, index, props.conversion ?? "first")),
+        percent: formatShare(conversionShare(stages, index, props.conversion ?? "first")),
         color: stage.color ?? props.color ?? "var(--chart-1)",
         box: { left: `${left}px`, top: `${top}px`, width: `${segWidth}px`, height: `${segHeight}px` },
         left,
@@ -205,14 +203,14 @@ export function FunnelChart(props: FunnelChartProps) {
         key: "first",
         label: t("chart.funnel.ofFirst"),
 
-        value: precisePercentFormat.format(conversionShare(props.data, index, "first")),
+        value: formatPreciseShare(conversionShare(props.data, index, "first")),
       });
       if (index > 0) {
         rows.push({
           key: "previous",
           label: t("chart.funnel.fromPrevious"),
 
-          value: precisePercentFormat.format(conversionShare(props.data, index, "previous")),
+          value: formatPreciseShare(conversionShare(props.data, index, "previous")),
         });
       }
     }
@@ -377,6 +375,7 @@ export function FunnelChart(props: FunnelChartProps) {
 
 function FunnelDataTable(props: FunnelChartProps) {
   const { t } = useText();
+  const { formatValue: defaultFormatValue, formatPreciseShare } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   return (
     <div class="openbot-chart-sr-only">
@@ -396,8 +395,8 @@ function FunnelDataTable(props: FunnelChartProps) {
               <tr>
                 <th scope="row">{stage().label}</th>
                 <td>{stage().displayValue ?? formatValue(stage().value)}</td>
-                <td>{precisePercentFormat.format(conversionShare(props.data, index, "first"))}</td>
-                <td>{precisePercentFormat.format(conversionShare(props.data, index, "previous"))}</td>
+                <td>{formatPreciseShare(conversionShare(props.data, index, "first"))}</td>
+                <td>{formatPreciseShare(conversionShare(props.data, index, "previous"))}</td>
               </tr>
             )}
           </For>

@@ -61,7 +61,9 @@ export function assetFields(file: StoredFileRow): Record<string, string> {
   return media ? { file: file.name, fileId: file.id, media } : { file: file.name, fileId: file.id };
 }
 
-function clipOf(file: StoredFileRow | undefined): WorkflowAssetClipMedia | null {
+type AssetFile = Omit<StoredFileRow, "size"> & { size: number | null };
+
+function clipOf(file: AssetFile | undefined): WorkflowAssetClipMedia | null {
   return file ? workflowAssetClipMedia(file.mimeType) : null;
 }
 
@@ -74,14 +76,14 @@ function clipType(name: string, media: WorkflowAssetClipMedia) {
 const draggedFiles = (event: DragEvent) =>
   event.dataTransfer?.types.includes("Files") ? [...event.dataTransfer.files] : [];
 
-function hostFile(board: WfnBoard, id: string, name: string, media: string): StoredFileRow | undefined {
+function hostFile(board: WfnBoard, id: string, name: string, media: string): AssetFile | undefined {
   const clip = media === "video" || media === "audio" ? media : null;
   const url = (clip ? board.localCopyOf(id) : undefined) ?? board.catalogs().media?.(id, clip ?? "image");
   if (!url) return undefined;
   return {
     id,
     name,
-    size: 0,
+    size: null,
     kind: clip ? "file" : "image",
     mimeType: clip ? clipType(name, clip) : "image/png",
     previewKind: clip ? "none" : "image",
@@ -107,20 +109,21 @@ function fileExtension(name: string): string {
   return name.split(".").pop()?.toUpperCase() ?? "";
 }
 
-function thumbUrl(board: WfnBoard, file: StoredFileRow): string | null | undefined {
+function thumbUrl(board: WfnBoard, file: AssetFile): string | null | undefined {
   if (file.previewKind !== "image") return null;
   const copy = board.localCopyOf(file.id);
   if (copy) return copy;
   const preview = board.catalogs().mediaPreview;
-  if (!preview || file.previewKind !== "image" || board.uploads().includes(file)) return file.previewUrl;
+  if (!preview || file.previewKind !== "image" || board.uploads().some((upload) => upload === file))
+    return file.previewUrl;
   return preview(file.id);
 }
 
-function clipUrl(board: WfnBoard, file: StoredFileRow, media: WorkflowAssetClipMedia): string | undefined {
+function clipUrl(board: WfnBoard, file: AssetFile, media: WorkflowAssetClipMedia): string | undefined {
   return board.localCopyOf(file.id) ?? board.catalogs().media?.(file.id, media) ?? file.previewUrl ?? undefined;
 }
 
-function findFile(board: WfnBoard, fileId: string, name: string, media: string): StoredFileRow | undefined {
+function findFile(board: WfnBoard, fileId: string, name: string, media: string): AssetFile | undefined {
   const files = libraryFiles(board);
   return (
     (fileId ? files.find((candidate) => candidate.id === fileId) : undefined) ??
@@ -129,7 +132,7 @@ function findFile(board: WfnBoard, fileId: string, name: string, media: string):
   );
 }
 
-function assetFile(board: WfnBoard, id: string): StoredFileRow | undefined {
+function assetFile(board: WfnBoard, id: string): AssetFile | undefined {
   const text = (key: string) => {
     const value = board.field(id, key);
     return typeof value === "string" ? value : "";
@@ -142,7 +145,7 @@ export function assetPicture(board: WfnBoard, id: string): string | undefined {
   return file?.previewKind === "image" ? (thumbUrl(board, file) ?? undefined) : undefined;
 }
 
-function AssetThumb(props: { file: StoredFileRow; card?: boolean }) {
+function AssetThumb(props: { file: AssetFile; card?: boolean }) {
   const board = useBoard();
   return (
     <Show
@@ -462,7 +465,7 @@ export function AssetNode(props: { id: string; file?: string }) {
                 icon={<Maximize2 />}
                 onClick={() => {
                   const current = file();
-                  if (current) setViewer({ images: [current], index: 0 });
+                  if (current) setViewer({ images: [{ ...current, size: current.size ?? 0 }], index: 0 });
                 }}
               />
             </Show>
@@ -519,7 +522,9 @@ export function AssetNode(props: { id: string; file?: string }) {
                         <AssetThumb file={current()} />
                         <span class="wfn-asset-text">
                           <span class="wfn-asset-name">{current().name}</span>
-                          <span class="wfn-asset-meta">{format.fileSize(current().size)}</span>
+                          <Show when={current().size !== null}>
+                            <span class="wfn-asset-meta">{format.fileSize(current().size ?? 0)}</span>
+                          </Show>
                         </span>
                       </span>
                     }

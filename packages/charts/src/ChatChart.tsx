@@ -5,11 +5,13 @@ import {
   chatChartReferences,
   normalizeChatChartDate,
 } from "@openbot/contracts/chat-chart";
+import type { AppFormat } from "@openbot/i18n";
+import { useText } from "@openbot/ui/text";
 import { createMemo, Match, Switch } from "solid-js";
 import { BarChart, type BarInterval } from "./BarChart";
 import { CandlestickChart } from "./CandlestickChart";
 import { ComposedChart, type ComposedSeries } from "./ComposedChart";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { ExternalChartTable } from "./chart-parts";
 import type {
   ChartCell,
@@ -68,21 +70,16 @@ function suffixUnit(unit: string): string | undefined {
   return unit;
 }
 
-function unitFormat(unit: string): ChartValueFormat {
-  if (unit === "") return defaultFormatValue;
+function unitFormat(unit: string, formatValue: ChartValueFormat, format: AppFormat): ChartValueFormat {
+  if (unit === "") return formatValue;
   if (CURRENCY_CODES.has(unit)) {
-    const whole = new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: unit,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    });
-    const cents = new Intl.NumberFormat(undefined, { style: "currency", currency: unit, maximumFractionDigits: 2 });
-    return (value) => (Number.isInteger(value) ? whole : cents).format(value);
+    const whole = { style: "currency", currency: unit, minimumFractionDigits: 0, maximumFractionDigits: 0 } as const;
+    const cents = { style: "currency", currency: unit, maximumFractionDigits: 2 } as const;
+    return (value) => format.number(value, Number.isInteger(value) ? whole : cents);
   }
-  if (PERCENT_UNIT.test(unit)) return (value) => `${defaultFormatValue(value)}%`;
-  if (PREFIX_SYMBOL.test(unit)) return (value) => `${unit}${defaultFormatValue(value)}`;
-  return (value) => `${defaultFormatValue(value)} ${unit}`;
+  if (PERCENT_UNIT.test(unit)) return (value) => `${formatValue(value)}%`;
+  if (PREFIX_SYMBOL.test(unit)) return (value) => `${unit}${formatValue(value)}`;
+  return (value) => `${formatValue(value)} ${unit}`;
 }
 
 function isDateColumn(rows: readonly ChatChartRow[], index: number): boolean {
@@ -253,7 +250,9 @@ export function ChatChart(props: ChatChartProps) {
 }
 
 function ChartDrawing(props: ChatChartProps) {
-  const format = createMemo(() => unitFormat(props.spec.unit));
+  const text = useText();
+  const { formatValue } = useChartFormat();
+  const format = createMemo(() => unitFormat(props.spec.unit, formatValue, text.format));
   const datedRows = createMemo(() => chartRows(props.spec, true), { lazy: true });
   const rows = createMemo(() => chartRows(props.spec, false), { lazy: true });
   const series = createMemo(() => valueSeries(props.spec));

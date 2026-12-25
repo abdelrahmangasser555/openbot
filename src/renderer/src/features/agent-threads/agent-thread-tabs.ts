@@ -386,7 +386,6 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     const entry = task(agentId, id);
     if (!entry || hidden().has(id)) return;
     const server = serverId();
-    const before = storedTabs(agentId);
     const wasActive = activeId(agentId) === id;
     const index = tabOrder(agentId).indexOf(id);
     const sideIndex = keptSideIds(agentId).indexOf(id);
@@ -396,10 +395,10 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
 
     function showTab(): void {
       setHiddenThread(id, false);
+      const active = activeId(agentId);
       if (sideIndex >= 0) {
         const side = keptSideIds(agentId).filter((other) => other !== id);
         side.splice(Math.min(sideIndex, side.length), 0, id);
-        const active = activeId(agentId);
         writeTabs(agentId, { open: keptIds(agentId), active: active === MAIN_THREAD_ID ? null : active, side });
         return;
       }
@@ -408,7 +407,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       open.splice(Math.max(0, index - 1), 0, id);
       writeTabs(agentId, {
         open: withRestingTabs(agentId, open, []),
-        active: wasActive ? id : (before.active ?? null),
+        active: wasActive ? id : active === MAIN_THREAD_ID ? null : active,
       });
     }
 

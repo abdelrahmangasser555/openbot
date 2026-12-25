@@ -47,7 +47,7 @@ export interface StorageOverviewProps {
   breakdown: readonly StorageBreakdown[];
   freeBytes?: number | null;
   hostedPlan?: boolean;
-  agents: readonly AgentProfile[];
+  agents: readonly AgentProfile[] | undefined;
   agentUsage: readonly AgentStorageRow[];
   conversations: readonly ConversationStorageRow[];
   files: readonly StoredFileRow[];
@@ -91,12 +91,19 @@ export function StorageOverview(props: StorageOverviewProps) {
       : []),
   ]);
   const removableBytes = () => removable().reduce((sum, entry) => sum + entry.bytes, 0);
+  const missingAgentName = () =>
+    props.agents === undefined ? t("chat.message.agentFallback") : t("files.storage.removedAgent");
   const agentRows = createMemo(() =>
     [...props.agentUsage]
       .sort((left, right) => right.bytes - left.bytes)
       .map((row): AgentRow => {
-        const agent = props.agents.find((candidate) => candidate.id === row.agentId);
-        return { ...row, agent, game: agent !== undefined && isStudioProject(agent) };
+        const agent = props.agents?.find((candidate) => candidate.id === row.agentId);
+        return {
+          ...row,
+          agent,
+          name: agent?.name ?? missingAgentName(),
+          game: agent !== undefined && isStudioProject(agent),
+        };
       }),
   );
   const clear = (category: CleanupCategory) => {
@@ -109,9 +116,9 @@ export function StorageOverview(props: StorageOverviewProps) {
   );
   const filesBytes = () => props.files.reduce((sum, file) => sum + file.size, 0);
   const agentName = (agentId: string) =>
-    props.agents.find((agent) => agent.id === agentId)?.name ?? t("files.storage.removedAgent");
+    props.agents?.find((agent) => agent.id === agentId)?.name ?? missingAgentName();
   const canOpen = (agentId: string) => {
-    const agent = props.agents.find((candidate) => candidate.id === agentId);
+    const agent = props.agents?.find((candidate) => candidate.id === agentId);
     return props.opensApps || agent === undefined || !isStudioProject(agent);
   };
 
@@ -309,6 +316,7 @@ export function StorageOverview(props: StorageOverviewProps) {
 
 interface AgentRow extends AgentStorageRow {
   agent: AgentProfile | undefined;
+  name: string;
   game: boolean;
 }
 
@@ -333,7 +341,7 @@ function AgentRows(props: {
               <li>
                 <StorageRow
                   label={t("files.storage.rowLabel", {
-                    name: row.agent?.name ?? t("files.storage.removedAgent"),
+                    name: row.name,
                     size: format.fileSize(row.bytes),
                   })}
                   onOpen={props.onOpen && (() => props.onOpen?.(row.agentId))}
@@ -344,7 +352,7 @@ function AgentRows(props: {
                     class="storage-row-avatar"
                   />
                   <span class="storage-row-copy">
-                    <span class="storage-row-title">{row.agent?.name ?? t("files.storage.removedAgent")}</span>
+                    <span class="storage-row-title">{row.name}</span>
                     <Show when={!row.game}>
                       <span class="storage-row-meta">
                         {fileCountLabel(row.fileCount, t)} · {chatCountLabel(row.conversationCount, t)}

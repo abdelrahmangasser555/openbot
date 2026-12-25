@@ -75,14 +75,24 @@ export function SidebarPinnedGroup() {
                   ? sidebarAgentStateLabel(state, t, format, sourceText)
                   : "";
               };
+              const spokenState = () => {
+                if (item.chat.kind === "agent") {
+                  const state = props.agentStates[item.chat.id];
+                  return state ? sidebarAgentStateLabel(state, t, format, sourceText) : "";
+                }
+                const count = item.chat.channel.unreadCount;
+                return [stateLabel(), count > 0 ? t("sidebar.channel.unread", { count }) : ""]
+                  .filter(Boolean)
+                  .join(". ");
+              };
               const rowLabel = () => {
                 if (item.chat.kind === "channel") {
-                  return stateLabel()
-                    ? t("sidebar.pinned.channelWithState", { name: name(), state: stateLabel() })
+                  return spokenState()
+                    ? t("sidebar.pinned.channelWithState", { name: name(), state: spokenState() })
                     : t("sidebar.pinned.channel", { name: name() });
                 }
-                return stateLabel()
-                  ? t("sidebar.pinned.agentWithState", { name: name(), state: stateLabel() })
+                return spokenState()
+                  ? t("sidebar.pinned.agentWithState", { name: name(), state: spokenState() })
                   : t("sidebar.pinned.agent", { name: name() });
               };
               return (
@@ -155,13 +165,6 @@ export function SidebarPinnedGroup() {
                                     )}
                                   </Show>
                                 </span>
-                                <Show when={props.agentStates[agent().id]}>
-                                  {(state) => (
-                                    <span class="sr-only">
-                                      {sidebarAgentStateLabel(state(), t, format, sourceText)}
-                                    </span>
-                                  )}
-                                </Show>
                               </>
                             )}
                           </Match>
@@ -190,11 +193,6 @@ export function SidebarPinnedGroup() {
                                     )}
                                   </Show>
                                 </span>
-                                <Show when={channel().unreadCount > 0}>
-                                  <span class="sr-only">
-                                    {t("sidebar.channel.unread", { count: channel().unreadCount })}
-                                  </span>
-                                </Show>
                               </>
                             )}
                           </Match>

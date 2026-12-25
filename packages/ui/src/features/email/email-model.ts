@@ -317,8 +317,12 @@ export function listedMailboxId(
 
 const GREETING = /^(hi|hello|hey|dear)\b[^.!?]*,$/iu;
 
+const OUTLOOK_CONDITION =
+  /(?:<!--|<)!?\[if\s+[^\]<>\n]*\bmso\b[^\]<>\n]*\]>(?:<!-->)?|(?:<!--)?(?:<!|<!--)\[endif\](?:--)?>/giu;
+
 export function paragraphsOf(text: string): string[] {
   return text
+    .replace(OUTLOOK_CONDITION, "")
     .split(/\n\s*\n/u)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);

@@ -130,6 +130,12 @@ export function hostWhatsAppAgentPort(
 const POLL_MS = 3_000;
 const LINK_POLL_MS = 1_000;
 
+interface ServerRead<T> {
+  serverId: string | undefined;
+  overview: T | null;
+  error: string | null;
+}
+
 function failedRead<T>(overview: T | null, error: unknown) {
   const { t, errorDetails } = currentText();
   const { message, reference } = errorDetails(error, t("connector.readFailed"));
@@ -142,13 +148,14 @@ export function createWhatsAppConnector(
   options: MessagingConnectorOptions,
   agentPort: () => WhatsAppAgentPort | null = () => null,
 ): ConnectorController {
-  const [loaded, setLoaded] = createSignal<{ overview: WhatsAppOverview | null; error: string | null } | null>(null);
-  const [agentLoaded, setAgentLoaded] = createSignal<{
-    overview: WhatsAppAgentOverview | null;
-    error: string | null;
-  } | null>(null);
+  const [loaded, setLoaded] = createSignal<ServerRead<WhatsAppOverview> | null>(null);
+  const [agentLoaded, setAgentLoaded] = createSignal<ServerRead<WhatsAppAgentOverview> | null>(null);
+  const ofServer = <T>(last: ServerRead<T> | null, serverId: string | undefined) =>
+    last && last.serverId === serverId ? last : null;
+  const current = () => ofServer(loaded(), options.serverId?.());
+  const agentCurrent = () => ofServer(agentLoaded(), options.serverId?.());
   const [link, setLink] = createSignal<WhatsAppLinkState>(WHATSAPP_LINK_IDLE);
-  const overview = () => loaded()?.overview ?? null;
+  const overview = () => current()?.overview ?? null;
   const keepsOrchestrator = () => overview()?.keepsOrchestrator === true;
   const actions = createConnectorActions("connector.whatsapp.actionFailed", "whatsapp");
   let reads = 0;
@@ -158,29 +165,31 @@ export function createWhatsAppConnector(
     const agents = untrack(agentPort);
     if (!agents) return;
     const read = ++agentReads;
+    const serverId = untrack(() => options.serverId?.());
     void agents
       .getWhatsAppAgentOverview()
       .then((next) => {
         if (actions.disposed() || read !== agentReads) return;
-        setAgentLoaded({ overview: next, error: null });
+        setAgentLoaded({ serverId, overview: next, error: null });
       })
       .catch((error: unknown) => {
         if (actions.disposed() || read !== agentReads) return;
-        setAgentLoaded((current) => failedRead(current?.overview ?? null, error));
+        setAgentLoaded((last) => ({ serverId, ...failedRead(ofServer(last, serverId)?.overview ?? null, error) }));
       });
   };
   const reload = () => {
     reloadAgent();
     const read = ++reads;
+    const serverId = untrack(() => options.serverId?.());
     void port()
       .getWhatsAppOverview()
       .then((next) => {
         if (actions.disposed() || read !== reads) return;
-        setLoaded({ overview: next, error: null });
+        setLoaded({ serverId, overview: next, error: null });
       })
       .catch((error: unknown) => {
         if (actions.disposed() || read !== reads) return;
-        setLoaded((current) => failedRead(current?.overview ?? null, error));
+        setLoaded((last) => ({ serverId, ...failedRead(ofServer(last, serverId)?.overview ?? null, error) }));
       });
   };
   const run = (action: () => Promise<unknown>, track?: ConnectorAnalyticsAction) =>
@@ -257,13 +266,13 @@ export function createWhatsAppConnector(
       return options.agents();
     },
     get connections() {
-      return agentLoaded()?.overview?.connections ?? [];
+      return agentCurrent()?.overview?.connections ?? [];
     },
     get busy() {
       return actions.busy();
     },
     get loadError() {
-      return agentLoaded()?.error ?? null;
+      return agentCurrent()?.error ?? null;
     },
     onRetry: reload,
     onConnect: (token, agentId, replaceWorkspaceId, done) =>
@@ -279,7 +288,7 @@ export function createWhatsAppConnector(
   };
   return {
     id: "whatsapp",
-    ready: () => loaded() !== null,
+    ready: () => current() !== null,
     available: () => true,
     busy: actions.busy,
     reload,
@@ -316,13 +325,13 @@ export function createWhatsAppConnector(
           return link();
         },
         get loadError() {
-          return loaded()?.error ?? null;
+          return current()?.error ?? null;
         },
         get agentSetup() {
           return agentPort() ? agentSetup : undefined;
         },
         get ready() {
-          return loaded() !== null && (agentPort() === null || agentLoaded() !== null);
+          return current() !== null && (agentPort() === null || agentCurrent() !== null);
         },
         onRetry: reload,
         onStartLink: startLink,

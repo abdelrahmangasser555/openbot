@@ -1,6 +1,6 @@
 import { useText } from "@openbot/ui/text";
 import { createMemo, For, Show } from "solid-js";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { ChartLegendList, type LegendListItem } from "./chart-legend-list";
 import { createEnterClock, createSpring, REVEAL_EASE, type SpringPhysics, tweenAt } from "./chart-motion";
 import { ariaFlag, ChartDataTable, ChartSkeleton, ChartTooltip, plotStyle } from "./chart-parts";
@@ -18,7 +18,7 @@ import {
   pointerAngle,
   polar,
 } from "./radial-geometry";
-import { createRadialHover, createRadialTooltip, formatShare, type RadialTooltipTarget } from "./radial-hover";
+import { createRadialHover, createRadialTooltip, type RadialTooltipTarget } from "./radial-hover";
 import { type ChartColorMap, cellAmount, cellLabel, entityColor } from "./radial-rows";
 import "./radial-charts.css";
 
@@ -88,6 +88,7 @@ const RING_SPRING: SpringPhysics = { stiffness: 400, damping: 25 };
 export function RingChart(props: RingChartProps) {
   const { t } = useText();
   const [size, measure] = createElementSize();
+  const { formatValue: defaultFormatValue, formatShare, formatX } = useChartFormat();
   const format = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const animate = () => props.animate !== false;
   const start = () => degreesToRadians(props.startAngle ?? -90);
@@ -97,7 +98,7 @@ export function RingChart(props: RingChartProps) {
     const amounts = props.data.map((row) => cellAmount(row[props.value]));
     const fallbackLimit = props.maxValue ?? Math.max(0, ...amounts);
     return props.data.map((row, index) => {
-      const label = cellLabel(row[props.label]);
+      const label = cellLabel(row[props.label], formatX);
       const amount = amounts[index] ?? 0;
       const limit = props.max === undefined ? fallbackLimit : cellAmount(row[props.max]);
       return {

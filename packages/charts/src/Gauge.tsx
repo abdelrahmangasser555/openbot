@@ -1,6 +1,6 @@
 import { useText } from "@openbot/ui/text";
 import { createMemo, For, Show } from "solid-js";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { createIntro, createSpring, type SpringPhysics } from "./chart-motion";
 import { ariaFlag, ChartDataTable, ChartSkeleton, ChartTooltip, plotStyle } from "./chart-parts";
 import { createElementSize } from "./chart-size";
@@ -18,7 +18,7 @@ import {
   pointerAngle,
   polar,
 } from "./radial-geometry";
-import { createRadialHover, createRadialTooltip, formatShare, type RadialTooltipTarget } from "./radial-hover";
+import { createRadialHover, createRadialTooltip, type RadialTooltipTarget } from "./radial-hover";
 import "./radial-charts.css";
 
 export type GaugeTone = "success" | "warning" | "danger";
@@ -98,6 +98,7 @@ const TONE_COLORS: Readonly<Record<GaugeTone, string>> = {
 export function Gauge(props: GaugeProps) {
   const { t } = useText();
   const [size, measure] = createElementSize();
+  const { formatValue: defaultFormatValue, formatShare } = useChartFormat();
   const format = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const min = () => props.min ?? 0;
   const max = () => props.max ?? PERCENT;

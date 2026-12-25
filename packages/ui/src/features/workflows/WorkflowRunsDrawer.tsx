@@ -212,7 +212,9 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
   const [pendingRule, setPendingRule] = createSignal<WorkflowConcurrency | undefined>(undefined);
   const [extraQueue, setExtraQueue] = createSignal<readonly WorkflowQueuedEvent[]>([]);
   const [searchedQueue, setSearchedQueue] = createSignal<WorkflowQueuePage | undefined>(undefined);
-  const [loadingQueue, setLoadingQueue] = createSignal(false);
+  const [searchingQueue, setSearchingQueue] = createSignal(false);
+  const [loadingMoreQueue, setLoadingMoreQueue] = createSignal(false);
+  const loadingQueue = () => searchingQueue() || loadingMoreQueue();
 
   const activeConcurrency = createMemo<WorkflowConcurrency>(() => pendingRule() ?? props.concurrency);
 
@@ -289,17 +291,18 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
       const ticket = searchSeq;
       if (!open || !text || !hasRemoteMore || !fetcher) {
         setSearchedQueue(undefined);
+        setSearchingQueue(false);
         return;
       }
       const timer = setTimeout(() => {
-        setLoadingQueue(true);
+        setSearchingQueue(true);
         void fetcher({ limit: 25, offset: 0, query: text })
           .then((page) => {
             if (ticket === searchSeq) setSearchedQueue(page);
           })
           .catch(() => undefined)
           .finally(() => {
-            if (ticket === searchSeq) setLoadingQueue(false);
+            if (ticket === searchSeq) setSearchingQueue(false);
           });
       }, SEARCH_DEBOUNCE_MS);
       return () => clearTimeout(timer);
@@ -425,11 +428,13 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
     const total = filteredQueuedTotal();
     const fetcher = props.onQueryQueue;
     if (nextLimit <= loaded || loaded >= total || !fetcher || loadingQueue()) return;
-    setLoadingQueue(true);
+    setLoadingMoreQueue(true);
     const q = normalizedQuery();
+    const ticket = searchSeq;
     void fetcher({ limit: Math.min(100, nextLimit - loaded), offset: loaded, ...(q ? { query: q } : {}) })
       .then((page) => {
         if (q) {
+          if (ticket !== searchSeq) return;
           setSearchedQueue((previous) =>
             previous ? { items: [...previous.items, ...page.items], total: page.total } : page,
           );
@@ -438,7 +443,7 @@ export function WorkflowRunsDrawer(props: WorkflowRunsDrawerProps) {
         }
       })
       .catch(() => undefined)
-      .finally(() => setLoadingQueue(false));
+      .finally(() => setLoadingMoreQueue(false));
   };
 
   const loadMoreHistory = () => {

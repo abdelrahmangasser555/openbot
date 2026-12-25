@@ -1,7 +1,7 @@
 import { useText } from "@openbot/ui/text";
 import { scaleRadial } from "d3-scale";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
-import { axisValueFormat, formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { createEnterClock, REVEAL_EASE, tweenAt } from "./chart-motion";
 import {
   ariaFlag,
@@ -101,6 +101,7 @@ export function RadialBarChart(props: RadialBarChartProps) {
   const [size, measure] = createElementSize();
   const series = createSeriesState(() => props.series);
   const rowTitle = createRowTitle(props);
+  const { axisValueFormat, formatValue: defaultFormatValue } = useChartFormat();
   const format = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const animate = () => props.animate !== false;
   const variant = () => props.variant ?? "bars";

@@ -1,7 +1,7 @@
 import { useText } from "@openbot/ui/text";
 import { pie } from "d3-shape";
 import { createMemo, For, Show } from "solid-js";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { ChartLegendList, type LegendListItem } from "./chart-legend-list";
 import { createEnterClock, createSpring, REVEAL_EASE, type SpringPhysics, tweenAt } from "./chart-motion";
 import { ariaFlag, ChartDataTable, ChartSkeleton, ChartTooltip, plotStyle } from "./chart-parts";
@@ -9,7 +9,7 @@ import { createElementSize } from "./chart-size";
 import type { ChartRow, ChartValueFormat } from "./chart-types";
 import { RadialCenter } from "./radial-center";
 import { angleFraction, arcPath, degreesToRadians, pointerAngle, polar } from "./radial-geometry";
-import { createRadialHover, createRadialTooltip, formatShare, type RadialTooltipTarget } from "./radial-hover";
+import { createRadialHover, createRadialTooltip, type RadialTooltipTarget } from "./radial-hover";
 import { type ChartColorMap, cellAmount, cellLabel, entityColor } from "./radial-rows";
 import "./radial-charts.css";
 
@@ -62,12 +62,13 @@ const SLICE_SPRING: SpringPhysics = { stiffness: 400, damping: 25 };
 export function PieChart(props: PieChartProps) {
   const { t } = useText();
   const [size, measure] = createElementSize();
+  const { formatValue: defaultFormatValue, formatShare, formatX } = useChartFormat();
   const format = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const animate = () => props.animate !== false;
 
   const slices = createMemo((): PieSlice[] => {
     const entries = props.data.map((row, index): PieEntry => {
-      const label = cellLabel(row[props.label]);
+      const label = cellLabel(row[props.label], formatX);
       return {
         key: `${index}`,
         label,

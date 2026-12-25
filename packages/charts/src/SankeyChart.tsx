@@ -10,7 +10,7 @@ import {
   sankeyRight,
 } from "d3-sankey";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createSpring } from "./chart-motion";
 import {
@@ -47,8 +47,6 @@ const LINK_SPREAD = 0.8 * 0.4;
 const NODE_SPREAD = 0.6 * 0.4;
 const LABEL_DELAY = 0.6 * 0.3;
 const VALUE_LABEL_DELAY_MS = 60;
-
-const shareFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 
 export type SankeyNodeData = Readonly<{ id: string; label: string; color?: string }>;
 
@@ -124,6 +122,7 @@ export function SankeyChart(props: SankeyChartProps) {
   const hover = createChartHover(() => ({ start: 0, end: props.data.nodes.length - 1 }));
   const [hoveredLink, setHoveredLink] = createSignal<number | null>(null);
   const [pointer, setPointer] = createSignal<Pointer | null>(null);
+  const { formatValue: defaultFormatValue, formatPreciseShare } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const showLabels = () => props.labels !== false;
   const showValues = () => props.valueLabels !== false;
@@ -286,7 +285,7 @@ export function SankeyChart(props: SankeyChartProps) {
           key: "share",
           label: t("chart.sankey.shareOfSource"),
 
-          value: shareFormat.format(source.value > 0 ? link.value / source.value : 0),
+          value: formatPreciseShare(source.value > 0 ? link.value / source.value : 0),
         });
       }
     }
@@ -435,6 +434,7 @@ export function SankeyChart(props: SankeyChartProps) {
 
 function SankeyDataTable(props: SankeyChartProps) {
   const { t } = useText();
+  const { formatValue: defaultFormatValue } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const labels = createMemo(() => new Map(props.data.nodes.map((node) => [node.id, node.label])));
   return (

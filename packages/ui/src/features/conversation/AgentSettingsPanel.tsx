@@ -885,8 +885,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     try {
       await update(agentPermissionUpdate(agentId, next));
     } catch (error) {
+      reportSaveError(agentId, error);
       if (disposed || props.agent.id !== agentId) return;
-      setSaveError(errorMessage(error, t("agentSettings.saveFailed")), error);
       if (draft.permission === next) {
         setDraft((state) => {
           state.permission = previous;
@@ -1057,8 +1057,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           state.browserProfileMoved = true;
         });
     } catch (error) {
+      reportSaveError(agentId, error);
       if (disposed || props.agent.id !== agentId) return;
-      setSaveError(errorMessage(error, t("agentSettings.saveFailed")), error);
       if (draft.browserProfile === next)
         setDraft((state) => {
           state.browserProfile = previous;

@@ -2,12 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { scaleBand } from "d3-scale";
 import { area, type CurveFactory, curveLinear, curveMonotoneX, curveStepAfter, line } from "d3-shape";
 import { createMemo, createUniqueId, For, Show } from "solid-js";
-import {
-  axisValueFormat,
-  formatValue as defaultFormatValue,
-  formatX as defaultFormatX,
-  numericCell,
-} from "./chart-format";
+import { type ChartFormat, numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createIntro, createMorph, createSpring, lerp } from "./chart-motion";
 import {
@@ -113,6 +108,7 @@ export function ComposedChart(props: ComposedChartProps) {
   const series = createSeriesState(() => props.series);
   const hover = createChartHover(() => ({ start: 0, end: props.data.length - 1 }));
   const showValueAxis = () => props.valueAxis !== false;
+  const { axisValueFormat, formatValue: defaultFormatValue, formatX: defaultFormatX } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatRowX = createRowTitle(props);
   const kinds = createMemo(() => new Map(props.series.map((entry) => [entry.key, entry.kind])));
@@ -133,7 +129,7 @@ export function ComposedChart(props: ComposedChartProps) {
     const top =
       MARGIN_TOP + (hasStandingLabels(props.referenceLines, props.referenceAreas, false) ? STANDING_LABEL_ROOM : 0);
     const bottom = Math.max(top, height - MARGIN_BOTTOM);
-    const left = showValueAxis() ? valueLabelRoom(values(), [bottom, top]) : BARE_MARGIN;
+    const left = showValueAxis() ? valueLabelRoom(axisValueFormat, values(), [bottom, top]) : BARE_MARGIN;
     const right = Math.max(left, width - MARGIN_RIGHT);
     const valueAxis = buildValueAxis(values(), [bottom, top], true);
     const tickLabel = axisValueFormat(valueAxis.ticks);
@@ -541,7 +537,11 @@ export function ComposedChart(props: ComposedChartProps) {
   );
 }
 
-function valueLabelRoom(values: readonly number[], range: readonly [number, number]): number {
+function valueLabelRoom(
+  axisValueFormat: ChartFormat["axisValueFormat"],
+  values: readonly number[],
+  range: readonly [number, number],
+): number {
   const ticks = buildValueAxis(values, range, true).ticks;
   return Math.ceil(estimateLabelWidth(ticks.map(axisValueFormat(ticks)))) + LABEL_GAP;
 }

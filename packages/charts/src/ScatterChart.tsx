@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { extent } from "d3-array";
 import { scaleSqrt } from "d3-scale";
 import { createMemo, For, Show } from "solid-js";
-import { axisValueFormat, formatValue as defaultFormatValue, numericCell } from "./chart-format";
+import { numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createIntro, createSpring } from "./chart-motion";
 import {
@@ -106,6 +106,7 @@ export function ScatterChart(props: ScatterChartProps) {
   const [size, measure] = createElementSize();
   const series = createSeriesState(() => props.series);
   const showValueAxis = () => props.valueAxis !== false;
+  const { axisValueFormat, formatValue: defaultFormatValue } = useChartFormat();
   const formatY = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatX = (value: number) => (props.formatX ?? defaultFormatValue)(value);
   const formatSize = (value: number) => (props.formatSize ?? defaultFormatValue)(value);

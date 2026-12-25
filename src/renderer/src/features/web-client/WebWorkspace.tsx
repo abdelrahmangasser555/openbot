@@ -139,7 +139,10 @@ import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/p
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-place-v1";
-import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
+import {
+  ROUTINES_ONCE_CAPABILITY,
+  ROUTINES_ONCE_TIMEZONE_CAPABILITY,
+} from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { SHARED_TABLE_ROWS_CAPABILITY } from "@openbot/contracts/team-protocol/shared-table-rows-v1";
 import { SIDE_QUESTION_CAPABILITY } from "@openbot/contracts/team-protocol/side-question-v1";
@@ -1328,6 +1331,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const webhookDomainEnabled = () =>
     eventsEnabled() && workspace.state.capabilities.includes(WEBHOOK_DOMAIN_CAPABILITY);
   const routinesOnceEnabled = () => workspace.state.capabilities.includes(ROUTINES_ONCE_CAPABILITY);
+  const routinesOnceTimezoneEnabled = () => workspace.state.capabilities.includes(ROUTINES_ONCE_TIMEZONE_CAPABILITY);
   const providerAdmin = createWebProviderSettings({
     server: () => (workspace.runtime.admin ? server() : undefined),
     request: hostRequest,
@@ -2023,6 +2027,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       {
         agents: workspace.profiles,
         hostName: () => server()?.name,
+        serverId: () => server()?.id,
         openLink: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
       },
     ),
@@ -2889,6 +2894,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     webhookSenderSecretEnabled,
     routinesOnceEnabled,
     webhookDomainEnabled,
+    routinesOnceTimezoneEnabled,
   );
   const channelsSupported = () =>
     workspace.state.status === "online" &&
@@ -3171,6 +3177,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     routinesOnceEnabled,
     undefined,
     webhookAgentSecretEnabled,
+    undefined,
+    undefined,
+    routinesOnceTimezoneEnabled,
   );
   createRoutineTimezonePrompt(() => {
     const current = server();

@@ -119,7 +119,14 @@ export function LicenseSection(props: LicenseSectionProps): JSX.Element {
   };
 
   return (
-    <Show when={state()?.available ? state() : null}>
+    <Show
+      when={state()?.available ? state() : null}
+      fallback={
+        <Show when={state() ? null : props.store.state.error}>
+          {(message) => <LicenseLoadError message={message()} store={props.store} />}
+        </Show>
+      }
+    >
       {(current) => (
         <>
           <SettingsSection title={t("billing.license.title")} description={t("billing.license.description")}>
@@ -232,6 +239,38 @@ export function LicenseSection(props: LicenseSectionProps): JSX.Element {
         </>
       )}
     </Show>
+  );
+}
+
+function LicenseLoadError(props: { message: string; store: LicenseStore }): JSX.Element {
+  const { t } = useText();
+  return (
+    <>
+      <SettingsSection title={t("billing.license.title")} description={t("billing.license.description")}>
+        <div class="billing-license">
+          <Alert tone="danger" role="alert">
+            <AlertIcon>
+              <TriangleAlert aria-hidden="true" />
+            </AlertIcon>
+            <AlertContent>
+              <AlertDescription>{props.message}</AlertDescription>
+            </AlertContent>
+            <AlertActions>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={props.store.state.loading}
+                onClick={() => void props.store.load()}
+              >
+                {t("common.retry")}
+              </Button>
+            </AlertActions>
+          </Alert>
+        </div>
+      </SettingsSection>
+      <hr class="billing-license-divider" />
+    </>
   );
 }
 

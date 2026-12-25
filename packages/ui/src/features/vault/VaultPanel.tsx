@@ -771,7 +771,7 @@ export function VaultPanel(props: VaultPanelProps) {
             agents={agentChoices()}
             cardLimits={props.state.cardLimits}
             savedCode={editingCode()}
-            onCopyCode={copyCode}
+            onCopyCode={props.onCopyText}
             onSave={(input) => props.onSave(input)}
             onReveal={props.onReveal}
             onClose={closeDialogs}
@@ -1183,7 +1183,7 @@ function ItemDialog(props: {
   agents?: readonly VaultAgentChoice[] | undefined;
   cardLimits?: boolean | undefined;
   savedCode?: LiveTwoStepCode | undefined;
-  onCopyCode?: ((code: string) => void) | undefined;
+  onCopyCode?: ((code: string) => Promise<void>) | undefined;
   onSave: (input: VaultSaveInput) => Promise<void>;
   onReveal: (request: VaultSecretRequest) => Promise<string>;
   onClose: () => void;
@@ -1261,6 +1261,15 @@ function ItemDialog(props: {
     onRevealFailed: (error: unknown) => setFailure(errorDetails(error, t("vault.revealFailed"))),
   });
 
+  async function copyCode(code: string): Promise<void> {
+    setFailure(null);
+    try {
+      await props.onCopyCode?.(code);
+    } catch (error) {
+      setFailure(errorDetails(error, t("vault.copyFailed")));
+    }
+  }
+
   async function submit(): Promise<void> {
     if (step() === "key") {
       if (typedKey.valid()) setStep("check");
@@ -1331,7 +1340,7 @@ function ItemDialog(props: {
                 now={typedKey.now()}
                 onSetUp={startSetup}
                 onRemove={removeTwoStep}
-                onCopy={(code) => props.onCopyCode?.(code)}
+                onCopy={(code) => void copyCode(code)}
               />
             </Show>
             <Show when={!props.fromChat}>

@@ -3,7 +3,7 @@ import { ChevronRight } from "@openbot/ui/icons";
 import { useText } from "@openbot/ui/text";
 import { type HierarchyRectangularNode, hierarchy, partition } from "d3-hierarchy";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { cubicBezier, lerp, prefersReducedMotion, REVEAL_EASE } from "./chart-motion";
 import { ariaFlag, ChartSkeleton, seriesColor } from "./chart-parts";
 import { createElementSize } from "./chart-size";
@@ -36,7 +36,6 @@ const OPACITY_FLOOR = 0.45;
 const TRAIL_SEPARATOR = "  ›  ";
 
 const zoomEase = cubicBezier(0.22, 1, 0.36, 1);
-const shareFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 
 export type SunburstNode = Readonly<{
   name: string;
@@ -105,6 +104,7 @@ export function SunburstChart(props: SunburstChartProps) {
   const { t } = useText();
   const [box, measure] = createElementSize();
   let plotElement: HTMLElement | undefined;
+  const { formatValue: defaultFormatValue, formatPreciseShare } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const hoverPop = () => props.hoverPop ?? DEFAULT_HOVER_POP;
   const instant = () => props.animate === false || prefersReducedMotion();
@@ -297,7 +297,7 @@ export function SunburstChart(props: SunburstChartProps) {
     const total = layout().total;
     const name = arc ? arc.trail.join(TRAIL_SEPARATOR) : focus().name;
     const value = arc ? arc.value : focus().value;
-    return { name, value: formatValue(value), share: shareFormat.format(total > 0 ? value / total : 0) };
+    return { name, value: formatValue(value), share: formatPreciseShare(total > 0 ? value / total : 0) };
   });
 
   const moveHover = (step: number) => {
@@ -469,6 +469,7 @@ function SunburstDataTable(props: {
   formatValue: ChartValueFormat;
 }) {
   const { t } = useText();
+  const { formatPreciseShare } = useChartFormat();
   return (
     <div class="openbot-chart-sr-only">
       <table>
@@ -486,7 +487,7 @@ function SunburstDataTable(props: {
               <tr>
                 <th scope="row">{arc().trail.join(TRAIL_SEPARATOR)}</th>
                 <td>{props.formatValue(arc().value)}</td>
-                <td>{shareFormat.format(props.total > 0 ? arc().value / props.total : 0)}</td>
+                <td>{formatPreciseShare(props.total > 0 ? arc().value / props.total : 0)}</td>
               </tr>
             )}
           </For>

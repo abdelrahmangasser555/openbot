@@ -64,6 +64,7 @@ import {
   type DashboardModelPicker,
   DashboardPageDocument,
   type DashboardPagePublishing,
+  isRtl,
 } from "./DashboardPageDocument";
 import { type DashboardPageTabs, DashboardTabs } from "./DashboardTabs";
 import { createClock, relativeTime } from "./dashboard-time";
@@ -306,6 +307,7 @@ function createDashboardGrid(props: DashboardViewProps) {
     const startY = event.clientY;
     const startWidth = slot.offsetWidth;
     const startHeight = slot.offsetHeight;
+    const rtl = isRtl(grid);
     const column = (grid.clientWidth - GRID_GAP * (DASHBOARD_LIMITS.columns - 1)) / DASHBOARD_LIMITS.columns;
     const minCols = Number(getComputedStyle(slot).getPropertyValue("--dashboard-min-cols")) || 1;
     const minimum = cardPixels(fittedSize(card, 1, 1) ?? { cols: 1, rows: 1 }, column, minCols);
@@ -314,8 +316,11 @@ function createDashboardGrid(props: DashboardViewProps) {
       event,
       (pointer) => {
         if (!grid) return;
-        const maximumWidth = grid.getBoundingClientRect().right - slot.getBoundingClientRect().left;
-        const width = clamp(startWidth + pointer.clientX - startX, minimum.width, maximumWidth);
+        const gridBox = grid.getBoundingClientRect();
+        const slotBox = slot.getBoundingClientRect();
+        const maximumWidth = rtl ? slotBox.right - gridBox.left : gridBox.right - slotBox.left;
+        const outward = rtl ? startX - pointer.clientX : pointer.clientX - startX;
+        const width = clamp(startWidth + outward, minimum.width, maximumWidth);
         const height = clamp(startHeight + pointer.clientY - startY, minimum.height, maximumHeight);
         setLive({ id: card.id, width, height, settling: false });
         const shown = current(card.id) ?? card;

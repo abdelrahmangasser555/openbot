@@ -37,6 +37,7 @@ import {
   createSignal,
   createStore,
   For,
+  flush,
   onCleanup,
   onSettled,
   Show,
@@ -373,10 +374,12 @@ export function Composer(props: {
   };
   const pickTemplate = (choice: EmailChosenTemplate | null, source: EmailTemplate | null) => {
     setTemplate(choice);
+    flush();
     if (!source) return;
     if (source.text.trim() !== "" && isBlank()) {
       const filled = withSignature(source.text, signature());
       setText(filled);
+      flush();
       filledText = filled;
     }
     if (props.compose && source.subject.trim() !== "" && (subject().trim() === "" || subject() === filledSubject)) {

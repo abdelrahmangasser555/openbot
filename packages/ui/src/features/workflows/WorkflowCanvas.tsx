@@ -2391,9 +2391,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     if (frozen() || !props.features.uploads) return;
     const files = takenFiles(chosen);
     if (files.length === 0) return;
+    const workflow = openId();
     void uploadAll(files).then((stored) => {
       const [first, ...rest] = stored;
-      if (!first || frozen() || board.isRemoved(id) || !allows("asset")) return;
+      if (!first || openId() !== workflow || frozen() || board.isRemoved(id) || !allows("asset")) return;
       const box = boxOf(id);
       const entry = groupIndex().get(id);
       const start = box ? rowsRightOf(box, rest.length, entry?.id) : undefined;

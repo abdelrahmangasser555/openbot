@@ -84,7 +84,8 @@ function ServerCopy(props: { serverId: string; options: ServerCopyOptions; onClo
       onToChange={(id) => store.setTo(id)}
       fromAgents={store.state.fromAgents}
       toAgents={store.state.toAgents}
-      loadError={store.loadError()}
+      fromError={store.state.fromError}
+      toError={store.state.toError}
       phase={store.state.phase}
       progress={store.state.progress}
       result={store.state.result}

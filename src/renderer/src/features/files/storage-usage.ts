@@ -51,22 +51,26 @@ export function canManageStorage(server: ServerSummary): boolean {
 export function createServerAgents(
   serverId: () => string,
   calls: () => FilesPort = filesPort,
-): Accessor<AgentProfile[] | undefined> {
+): { agents: Accessor<AgentProfile[] | undefined>; reload: () => void } {
   const [agents, setAgents] = createSignal<AgentProfile[] | undefined>(undefined);
-  createEffect(serverId, (id) => {
-    setAgents(undefined);
-    let current = true;
+  let request = 0;
+  function read(id: string): void {
+    const current = ++request;
     untrack(calls)
       .agent.listAgents(id)
       .then((list) => {
-        if (current) setAgents(list.map(toAgentProfile));
+        if (current === request) setAgents(list.map(toAgentProfile));
       })
       .catch(() => undefined);
+  }
+  createEffect(serverId, (id) => {
+    setAgents(undefined);
+    read(id);
     return () => {
-      current = false;
+      request += 1;
     };
   });
-  return agents;
+  return { agents, reload: () => read(untrack(serverId)) };
 }
 
 export interface StorageTarget {

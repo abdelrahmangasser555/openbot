@@ -2762,7 +2762,11 @@ function UseSection(props: SectionProps) {
 
 function DeleteSection(props: SectionProps) {
   const { t, format, errorMessage } = useText();
-  const [state, setState] = createStore({ bytes: 0, busy: false });
+  const [state, setState] = createStore<{ bytes: number; busy: boolean; notRemoved: AgentProviderId | null }>({
+    bytes: 0,
+    busy: false,
+    notRemoved: null,
+  });
   const usedBy = () => props.option.usedBy ?? [];
   const offered = () =>
     Boolean(props.onSetProviderOn && props.onRemoveProviderDownload) && isManagedRuntimeProvider(props.option.id);
@@ -2774,25 +2778,30 @@ function DeleteSection(props: SectionProps) {
   let reads = 0;
   async function measure(provider: AgentProviderId, read = props.onMeasureProviderDownload): Promise<number> {
     const serial = ++reads;
-    const bytes = read
-      ? await read(provider).then(
-          (download) => download.bytes,
-          () => 0,
-        )
-      : 0;
-    if (serial === reads)
-      setState((draft) => {
-        draft.bytes = bytes;
-      });
-    return bytes;
+    try {
+      const bytes = read ? (await read(provider)).bytes : 0;
+      if (serial === reads)
+        setState((draft) => {
+          draft.bytes = bytes;
+          draft.notRemoved = null;
+        });
+      return bytes;
+    } catch (error) {
+      if (serial === reads)
+        setState((draft) => {
+          draft.bytes = 0;
+        });
+      throw error;
+    }
   }
   createEffect(
     () => ({ provider: props.option.id, off: offered() && props.row.off(), read: props.onMeasureProviderDownload }),
     ({ provider, off, read }) => {
-      if (off) void measure(provider, read);
+      if (off) void measure(provider, read).catch(() => undefined);
       else
         setState((draft) => {
           draft.bytes = 0;
+          draft.notRemoved = null;
         });
     },
   );
@@ -2818,14 +2827,23 @@ function DeleteSection(props: SectionProps) {
       if ((await measure(provider)) > 0) await props.onRemoveProviderDownload?.(provider);
     } catch (error) {
       toast.error(errorMessage(error, t("provider.settings.removeDownloadFailed")));
+      setState((draft) => {
+        draft.notRemoved = provider;
+      });
     }
-    await measure(provider);
+    await measure(provider).catch(() => undefined);
     setState((draft) => {
       draft.busy = false;
     });
   }
   return (
-    <Show when={offered() && !props.disabled && (state.busy || onWithDownload() || state.bytes > 0)}>
+    <Show
+      when={
+        offered() &&
+        !props.disabled &&
+        (state.busy || onWithDownload() || state.bytes > 0 || state.notRemoved === props.option.id)
+      }
+    >
       <DangerZone
         title={t("provider.settings.deleteTitle", { name: props.option.name })}
         description={description()}

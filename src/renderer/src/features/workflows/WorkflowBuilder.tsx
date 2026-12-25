@@ -320,8 +320,10 @@ function BuilderComposer(props: { session: WorkflowBuilderSessionApi; selected: 
     rows.observe(element);
   };
   const submit = () => {
-    void props.session.send(context());
-    setRemoved(new Set<string>());
+    const left = removed();
+    void props.session.send(context()).then((sent) => {
+      if (sent && removed() === left) setRemoved(new Set<string>());
+    });
   };
   const sendLabel = () => t("workflow.builder.send");
   return (

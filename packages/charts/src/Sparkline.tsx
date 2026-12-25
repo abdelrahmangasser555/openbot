@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, Show } from "solid-js";
-import { formatValue as defaultFormatValue } from "./chart-format";
+import { useChartFormat } from "./chart-format";
 import { createIntro, createMorph, createSpring, SOFT_SPRING } from "./chart-motion";
 import { ChartDataTable, ChartTooltip, createRowTitle, seriesColor, type TooltipState } from "./chart-parts";
 import { xCell } from "./chart-scales";
@@ -88,6 +88,7 @@ export function Sparkline(props: SparklineProps) {
   const animated = () => props.animate !== false;
   const highlights = () => !isBar() && props.highlight !== false;
   const crosshair = () => props.crosshair ?? "dashed";
+  const { formatValue: defaultFormatValue } = useChartFormat();
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatRowX = createRowTitle(props);
   const tableSeries = () => [{ key: props.value, label: label() }];

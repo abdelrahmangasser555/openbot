@@ -172,6 +172,13 @@
   left: min(max(round(calc((100% - 368px) / 2), 1px), 488px), calc(100% - 368px - var(--wfn-hud-inset) - 225px));
 }
 
+.wfn-stage[data-runs-drawer-open] .wfn-hud-tools:dir(rtl) {
+  left: calc(
+    100% -
+    min(max(round(calc((100% - 368px) / 2), 1px), 488px), calc(100% - 368px - var(--wfn-hud-inset) - 225px))
+  );
+}
+
 .wfn-stage[data-runs-drawer-open] .wfn-hud-sub {
   inset-inline-end: 368px;
 }

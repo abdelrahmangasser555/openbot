@@ -520,9 +520,10 @@ export function createEmailView(
     if (!item) return false;
     if (target === INBOX_TARGET) return !isInbox(item);
     if (target.startsWith("tag:")) return !item.tagIds.includes(target.slice(4));
-    return (
-      target !== folderTarget(item.accountId, item.folderPath) && target.startsWith(`folder:${item.accountId}\u001f`)
-    );
+    const prefix = folderTarget(item.accountId, "");
+    if (!target.startsWith(prefix)) return false;
+    const path = target.slice(prefix.length);
+    return path !== item.folderPath && folder(item.accountId, path)?.selectable === true;
   };
   const startDrag = (key: string) =>
     setState((draft) => {

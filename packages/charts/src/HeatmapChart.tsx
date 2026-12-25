@@ -1,8 +1,9 @@
+import type { AppFormat } from "@openbot/i18n";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { quantileSorted } from "d3-array";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { formatValue as defaultFormatValue, numericCell } from "./chart-format";
+import { numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createIntro, createSpring } from "./chart-motion";
 import { ariaFlag, ChartDataTable, ChartTooltip, sidePlacement, type TooltipState } from "./chart-parts";
@@ -37,14 +38,12 @@ const QUARTILES = [0.25, 0.5, 0.75];
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})/;
 const SUNDAY = new Date(2026, 0, 4);
 
-const monthName = new Intl.DateTimeFormat(undefined, { month: "short" });
-const weekdayName = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const longDate = new Intl.DateTimeFormat(undefined, {
+const LONG_DATE = {
   weekday: "long",
   year: "numeric",
   month: "long",
   day: "numeric",
-});
+} as const;
 
 export type HeatmapLegend = "swatches" | "gradient" | "none";
 
@@ -87,7 +86,8 @@ type ShimmerCell = Readonly<{ x: number; y: number; style: JSX.CSSProperties }>;
 type Placed = Readonly<{ text: string; style: JSX.CSSProperties }>;
 
 export function HeatmapChart(props: HeatmapChartProps) {
-  const { t } = useText();
+  const { t, format } = useText();
+  const { formatValue: defaultFormatValue } = useChartFormat();
   const [size, measure] = createElementSize();
   const [legendLevel, setLegendLevel] = createSignal<number | null>(null);
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
@@ -99,7 +99,7 @@ export function HeatmapChart(props: HeatmapChartProps) {
   const layout = createMemo(() => {
     const width = size().width;
     const columns = model().columns > 0 ? model().columns : SKELETON_COLUMNS;
-    const names = WEEK_ROWS.map((row) => weekdayLabel(model().weekStart, row));
+    const names = WEEK_ROWS.map((row) => weekdayLabel(format, model().weekStart, row));
     const left =
       weekdayMode() === "none" ? 0 : Math.max(WEEKDAY_ROOM, Math.ceil(estimateLabelWidth(names)) + LABEL_GAP * 2);
     const available = Math.max(0, width - left - MARGIN_RIGHT);
@@ -150,7 +150,7 @@ export function HeatmapChart(props: HeatmapChartProps) {
       const month = day.date.getFullYear() * 12 + day.date.getMonth();
       if (month === previous || (previous !== -1 && day.date.getDate() !== 1)) continue;
       previous = month;
-      anchors.push({ text: monthName.format(day.date), x: frame.left + day.column * frame.step });
+      anchors.push({ text: format.date(day.date, { month: "short" }), x: frame.left + day.column * frame.step });
     }
     const kept: { text: string; x: number }[] = [];
     for (const anchor of anchors.reverse()) {
@@ -166,7 +166,7 @@ export function HeatmapChart(props: HeatmapChartProps) {
     const mode = weekdayMode();
     if (mode === "none") return [];
     return WEEK_ROWS.filter((row) => mode === "all" || row % 2 === 1).map((row) => ({
-      text: weekdayLabel(model().weekStart, row),
+      text: weekdayLabel(format, model().weekStart, row),
       style: {
         left: `${frame.left - LABEL_GAP}px`,
         top: `${MARGIN_TOP + row * frame.step + frame.cell / 2}px`,
@@ -202,7 +202,7 @@ export function HeatmapChart(props: HeatmapChartProps) {
       y: tooltipY(),
       width: layout().width,
       placement: sidePlacement(anchor().x, layout().width),
-      title: day ? longDate.format(day.date) : "",
+      title: day ? format.date(day.date, LONG_DATE) : "",
       rows: day
         ? [
             {
@@ -239,7 +239,7 @@ export function HeatmapChart(props: HeatmapChartProps) {
   const tableSeries = () => [{ key: props.value, label: props.valueLabel }];
   const formatDay = (value: ChartX) => {
     const date = toDay(value);
-    return date ? longDate.format(date) : String(value);
+    return date ? format.date(date, LONG_DATE) : String(value);
   };
 
   return (
@@ -410,10 +410,9 @@ function normalizeWeekStart(value: number | undefined): number {
   return ((day % DAYS) + DAYS) % DAYS;
 }
 
-function weekdayLabel(weekStart: number, row: number): string {
-  return weekdayName.format(
-    new Date(SUNDAY.getFullYear(), SUNDAY.getMonth(), SUNDAY.getDate() + ((weekStart + row) % DAYS)),
-  );
+function weekdayLabel(format: AppFormat, weekStart: number, row: number): string {
+  const day = new Date(SUNDAY.getFullYear(), SUNDAY.getMonth(), SUNDAY.getDate() + ((weekStart + row) % DAYS));
+  return format.date(day, { weekday: "short" });
 }
 
 function toDay(cell: ChartCell): Date | null {

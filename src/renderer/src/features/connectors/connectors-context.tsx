@@ -103,7 +103,7 @@ const context = createSimpleContext({
         agents: agentList,
         hostName: () =>
           (target() ?? onePasswordTarget() ?? bitwardenTarget() ?? whatsappTarget() ?? passwordManagersTarget())?.name,
-        serverId: () => target()?.id,
+        serverId: () => (target() ?? whatsappTarget())?.id,
         openLink,
       };
       const github = hostGitHubConnectorPort(() => target()?.id);

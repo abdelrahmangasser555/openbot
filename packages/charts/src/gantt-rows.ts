@@ -62,7 +62,9 @@ function endValue(today: Date, start: number, startInput: ChartX, endInput: Char
 }
 
 function dayToDate(today: Date, value: number): Date {
-  return new Date(today.getTime() + value * 86_400_000);
+  const day = Math.floor(value);
+  const seconds = Math.round((value - day) * 86_400);
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate() + day, 0, 0, seconds);
 }
 
 function toSegments(task: GanttTask, row: number, today: Date): Omit<GanttSegment, "progress">[] {

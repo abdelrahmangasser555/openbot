@@ -1,6 +1,6 @@
 import { useText } from "@openbot/ui/text";
 import { createMemo, createUniqueId, For, Show } from "solid-js";
-import { axisValueFormat, formatValue as defaultFormatValue, numericCell } from "./chart-format";
+import { numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createIntro, createMorph, createSpring, lerp } from "./chart-motion";
 import {
@@ -129,6 +129,8 @@ export function CandlestickChart(props: CandlestickChartProps) {
     { key: DOWN, label: text().down, color: downColor() },
   ]);
   const colorOf = (up: boolean) => (up ? upColor() : downColor());
+  const chartFormat = useChartFormat();
+  const { axisValueFormat, formatValue: defaultFormatValue } = chartFormat;
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatVolume = (value: number) => (props.formatVolume ?? axisValueFormat([value]))(value);
   const formatRowX = createRowTitle(props);
@@ -173,7 +175,7 @@ export function CandlestickChart(props: CandlestickChartProps) {
       : BARE_MARGIN;
     const plotWidth = Math.max(0, width - left - MARGIN_RIGHT);
     const slot = props.data.length > 0 ? plotWidth / props.data.length : 0;
-    const xAxis = buildXAxis(props.data, props.x, Math.max(0, plotWidth - slot), props.formatX);
+    const xAxis = buildXAxis(chartFormat, props.data, props.x, Math.max(0, plotWidth - slot), props.formatX);
     const offset = left + slot / 2;
     const volumes = defined.flatMap((price) => (price.volume === null ? [] : [price.volume]));
     const volumeMax = Math.max(0, ...volumes);

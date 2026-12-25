@@ -208,11 +208,10 @@ const ServerSettings = createSimpleContext({
       }
     }
 
-    async function saveServerAppearance(appearance: ServerAppearance | null): Promise<void> {
-      const server = serverSettingsTarget();
+    async function saveServerAppearance(appearance: ServerAppearance | null, serverId: string): Promise<void> {
+      const server = servers().find((item) => item.id === serverId);
       if (!serverCanAdminister(server, "host-appearance-v1"))
         throw new Error(currentText().t("error.team.hostIdentityUnsupported"));
-      const serverId = server.id;
       const previous = server.appearance;
       const patch = (value: ServerAppearance | null | undefined) =>
         setServers((current) =>

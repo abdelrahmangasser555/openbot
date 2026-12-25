@@ -1,8 +1,10 @@
+import type { AppFormat } from "@openbot/i18n";
 import { RadioGroup } from "@openbot/ui/complex";
 import { Check, ChevronLeft, ChevronRight } from "@openbot/ui/icons";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { useChartFormat } from "./chart-format";
 import { createIntro, createMorph, createSpring, lerp, prefersReducedMotion } from "./chart-motion";
 import {
   ariaFlag,
@@ -131,19 +133,11 @@ const INTRO_MS = 2600;
 const WEEKEND_MIN_PX = 12;
 const GRID_MIN_PX: Readonly<Record<GanttTier, number>> = { month: 0, week: 32, day: 28 };
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short" });
-const weekFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric" });
-const pillFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
-const rangeFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-const percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 });
+const MONTH = { month: "short" } as const;
+const MONTH_DAY = { month: "short", day: "numeric" } as const;
+const WEEKDAY = { weekday: "short", day: "numeric" } as const;
+const WEEKDAY_MONTH_DAY = { weekday: "short", month: "short", day: "numeric" } as const;
+const DAY_TIME = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const;
 
 function sameRange(left: GanttRange, right: GanttRange): boolean {
   return left.start === right.start && left.end === right.end;
@@ -171,17 +165,15 @@ function wheelUnit(mode: number, page: number): number {
   return 1;
 }
 
-function segmentRange(segment: GanttSegment): string {
-  if (segment.timed) return timeFormat.formatRange(segment.start, segment.end);
-  return rangeFormat.formatRange(segment.start, segment.end);
+function segmentRange(format: AppFormat, segment: GanttSegment): string {
+  return format.dateRange(segment.start, segment.end, segment.timed ? DAY_TIME : MONTH_DAY);
 }
 
-function rowRange(row: GanttRow): string {
+function rowRange(format: AppFormat, row: GanttRow): string {
   const first = row.segments[0];
   const last = row.segments.at(-1);
   if (!first || !last) return "";
-  if (first.timed || last.timed) return timeFormat.formatRange(first.start, last.end);
-  return rangeFormat.formatRange(first.start, last.end);
+  return format.dateRange(first.start, last.end, first.timed || last.timed ? DAY_TIME : MONTH_DAY);
 }
 
 function chevronRotate(direction: -1 | 0 | 1) {
@@ -206,7 +198,8 @@ function hitSegment(row: GanttRow, day: number, slop: number, minDays: number): 
 }
 
 export function GanttChart(props: GanttChartProps) {
-  const { t } = useText();
+  const { t, format } = useText();
+  const { formatShare } = useChartFormat();
   const [frameSize, measureFrame] = createElementSize();
   const series = createSeriesState(() => props.groups ?? []);
   const [scale, setScale] = createSignal<GanttScale>(() => props.scale ?? "week");
@@ -458,7 +451,7 @@ export function GanttChart(props: GanttChartProps) {
         key: "range",
         label: groupLabel(segment.group) ?? state.row.description ?? "",
         color: groupColor(segment.group),
-        value: segmentRange(segment),
+        value: segmentRange(format, segment),
       },
     ];
     if (segment.progress !== undefined && state.row.progress !== undefined) {
@@ -466,7 +459,7 @@ export function GanttChart(props: GanttChartProps) {
         key: "progress",
         label: t("chart.gantt.progress"),
 
-        value: percentFormat.format(state.row.progress),
+        value: formatShare(state.row.progress),
       });
     }
     return {
@@ -509,7 +502,7 @@ export function GanttChart(props: GanttChartProps) {
       key: `m${date.getTime()}`,
       day: ganttDayOffset(today(), date),
       next: ganttDayOffset(today(), new Date(date.getFullYear(), date.getMonth() + 1, 1)),
-      label: monthFormat.format(date),
+      label: format.date(date, MONTH),
     }));
   });
   const bottomTicks = createMemo((): AxisTick[] => {
@@ -518,7 +511,7 @@ export function GanttChart(props: GanttChartProps) {
       key: `w${date.getTime()}`,
       tier: "week" as const,
       day: ganttDayOffset(today(), date),
-      label: weekFormat.format(date),
+      label: format.date(date, MONTH_DAY),
     }));
     const days = ganttTierTicks("day", start, end)
       .filter((date) => date.getDay() !== 1)
@@ -526,7 +519,7 @@ export function GanttChart(props: GanttChartProps) {
         key: `d${date.getTime()}`,
         tier: "day" as const,
         day: ganttDayOffset(today(), date),
-        label: dayFormat.format(date),
+        label: format.date(date, WEEKDAY),
       }));
     return [...weeks, ...days];
   });
@@ -584,7 +577,7 @@ export function GanttChart(props: GanttChartProps) {
   const tableRows = createMemo(
     (): TableRow[] =>
       rows().flatMap((row) => {
-        const progress = row.progress === undefined ? "" : percentFormat.format(row.progress);
+        const progress = row.progress === undefined ? "" : formatShare(row.progress);
         if (row.segments.length === 0) {
           return [{ key: row.id, task: row.name, group: groupLabel(row.group) ?? "", start: "", end: "", progress }];
         }
@@ -592,8 +585,8 @@ export function GanttChart(props: GanttChartProps) {
           key: segment.key,
           task: row.name,
           group: groupLabel(segment.group) ?? "",
-          start: segment.timed ? timeFormat.format(segment.start) : rangeFormat.format(segment.start),
-          end: segment.timed ? timeFormat.format(segment.end) : rangeFormat.format(segment.end),
+          start: segment.timed ? format.date(segment.start, DAY_TIME) : format.date(segment.start, MONTH_DAY),
+          end: segment.timed ? format.date(segment.end, DAY_TIME) : format.date(segment.end, MONTH_DAY),
           progress,
         }));
       }),
@@ -701,7 +694,7 @@ export function GanttChart(props: GanttChartProps) {
                 <ChevronRight aria-hidden="true" />
               </span>
               <span>{t("chart.gantt.today")}</span>
-              <span class="openbot-chart-gantt-today-date">{weekFormat.format(today())}</span>
+              <span class="openbot-chart-gantt-today-date">{format.date(today(), MONTH_DAY)}</span>
             </button>
           </div>
           <div class="openbot-chart-gantt-labels" aria-hidden="true">
@@ -806,7 +799,7 @@ export function GanttChart(props: GanttChartProps) {
                             opacity: `clamp(0, calc((var(--gantt-t1) - ${first().from}) * 2), 1)`,
                           }}
                         >
-                          {rangeFormat.format(first().start)}
+                          {format.date(first().start, MONTH_DAY)}
                         </span>
                       )}
                     </Show>
@@ -842,7 +835,7 @@ export function GanttChart(props: GanttChartProps) {
                           opacity: `clamp(0, calc((${row().to ?? 0} - var(--gantt-t0)) * 2), 1)`,
                         }}
                       >
-                        <Show when={row().progress === 1} fallback={percentFormat.format(row().progress ?? 0)}>
+                        <Show when={row().progress === 1} fallback={formatShare(row().progress ?? 0)}>
                           <Check aria-hidden="true" />
                         </Show>
                       </span>
@@ -854,13 +847,13 @@ export function GanttChart(props: GanttChartProps) {
                       style={{ opacity: `clamp(0, calc((var(--gantt-t0) - ${row().to ?? 0}) * 2 + 1), 1)` }}
                     >
                       <ChevronLeft aria-hidden="true" />
-                      {rowRange(row())}
+                      {rowRange(format, row())}
                     </span>
                     <span
                       class="openbot-chart-gantt-offview is-after"
                       style={{ opacity: `clamp(0, calc((${row().from ?? 0} - var(--gantt-t1)) * 2 + 1), 1)` }}
                     >
-                      {rowRange(row())}
+                      {rowRange(format, row())}
                       <ChevronRight aria-hidden="true" />
                     </span>
                   </Show>
@@ -920,7 +913,7 @@ export function GanttChart(props: GanttChartProps) {
               class={["openbot-chart-x-pill openbot-chart-gantt-pill", { "is-visible": isHovering() && !panning() }]}
               style={{ left: ganttX(hoverDay() + 0.5) }}
             >
-              {pillFormat.format(ganttDayDate(today(), hoverDay()))}
+              {format.date(ganttDayDate(today(), hoverDay()), WEEKDAY_MONTH_DAY)}
             </span>
           </div>
           <div class="openbot-chart-gantt-overlay" aria-hidden="true">

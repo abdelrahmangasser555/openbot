@@ -1699,6 +1699,7 @@ export function AgentDock(props: AgentDockProps) {
                       props.onOpenThread ? (threadId) => props.onOpenThread?.(refOfKey(id), threadId) : undefined
                     }
                     onNewThread={props.onNewThread ? () => props.onNewThread?.(refOfKey(id)) : undefined}
+                    onRetryLoad={props.onOpenChange ? () => props.onOpenChange?.(refOfKey(id)) : undefined}
                     voice={chatVoice(id)}
                     agents={props.agents}
                     onSelectAgent={(agentId) => {

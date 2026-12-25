@@ -2,12 +2,7 @@ import { useText } from "@openbot/ui/text";
 import { area, type CurveFactory, curveLinear, curveMonotoneX, curveStepAfter, line } from "d3-shape";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { type BrushLine, ChartBrush } from "./chart-brush";
-import {
-  axisValueFormat,
-  formatValue as defaultFormatValue,
-  formatX as defaultFormatX,
-  numericCell,
-} from "./chart-format";
+import { numericCell, useChartFormat } from "./chart-format";
 import { createChartHover } from "./chart-hover";
 import { createIntro, createMorph, createSpring, lerp, SOFT_SPRING } from "./chart-motion";
 import {
@@ -165,6 +160,8 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
   const [selection, setSelection] = createSignal<RowWindow | null>(null);
   const range = createMemo(() => clampRange(selection(), props.data.length));
   const hover = createChartHover(range);
+  const chartFormat = useChartFormat();
+  const { axisValueFormat, formatValue: defaultFormatValue, formatX: defaultFormatX } = chartFormat;
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatRowX = createRowTitle(props);
   const showValueAxis = () => props.valueAxis !== false;
@@ -205,8 +202,8 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
       ? Math.ceil(estimateLabelWidth(yTicks.map((tick) => tick.label))) + LABEL_GAP
       : BARE_MARGIN;
     const plotWidth = Math.max(0, width - left - MARGIN_RIGHT - endLabelRoom());
-    const xAxis = buildXAxis(props.data, props.x, plotWidth, props.formatX, range());
-    const fullAxis = hasBrush() ? buildXAxis(props.data, props.x, plotWidth, props.formatX) : xAxis;
+    const xAxis = buildXAxis(chartFormat, props.data, props.x, plotWidth, props.formatX, range());
+    const fullAxis = hasBrush() ? buildXAxis(chartFormat, props.data, props.x, plotWidth, props.formatX) : xAxis;
     return {
       width,
       height,

@@ -352,9 +352,10 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
 
   async function loadRuns(routineId: string): Promise<void> {
     try {
-      setRuns(await props.port.listRuns(routineId, 10));
+      const listed = await props.port.listRuns(routineId, 10);
+      if (draft()?.id === routineId) setRuns(listed);
     } catch (caught) {
-      setError(errorMessage(caught, t("routine.settings.loadRunsFailed")));
+      if (draft()?.id === routineId) setError(errorMessage(caught, t("routine.settings.loadRunsFailed")));
     }
   }
 

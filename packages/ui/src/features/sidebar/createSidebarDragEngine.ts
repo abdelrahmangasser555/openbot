@@ -170,6 +170,7 @@ export function createSidebarDragEngine(deps: SidebarDragEngineDeps) {
     const startScrollTop = list?.scrollTop ?? 0;
     sectionDragStartScrollTop = startScrollTop;
     chatDragStartScrollTop = startScrollTop;
+    if (dragSession) dragSession.startScrollTop = startScrollTop;
     if (!list) return;
     const measurement = measureSidebarDragSlots(list, assignedSectionId);
     sectionDragSlots = measurement.sections;

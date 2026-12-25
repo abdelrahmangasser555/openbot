@@ -1388,7 +1388,6 @@ body,
   color: var(--openbot-text-placeholder);
 }
 
-.provider-picker-option-selected,
 .provider-model-option-selected {
   border-color: var(--openbot-border-focus);
   background: var(--openbot-accent-soft);
@@ -1400,6 +1399,15 @@ body,
   border-color: var(--openbot-border);
   background: var(--openbot-bg-control);
   color: var(--openbot-text-secondary);
+}
+
+.provider-picker-option-unavailable:where(:not(.provider-picker-option-runtime)) {
+  color: var(--openbot-text-muted);
+}
+
+.provider-picker-option-selected {
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-text-primary);
 }
 
 .provider-picker-option:hover:not(.provider-picker-option-unavailable),

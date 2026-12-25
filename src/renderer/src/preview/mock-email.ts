@@ -693,7 +693,9 @@ export function mockEmail(
 
   const overview = () => ({
     accounts: structuredClone(accounts),
-    defaultAccountId,
+    defaultAccountId: accounts.some((account) => account.id === defaultAccountId)
+      ? defaultAccountId
+      : (accounts[0]?.id ?? null),
     folders: folders.map((entry) => {
       const inFolder = messages.filter(
         (message) => message.accountId === entry.accountId && message.ref.folderPath === entry.path,
@@ -1003,6 +1005,7 @@ export function mockEmail(
     removeAccount: async (input) => {
       if (!findAccount(input.accountId)) return failure("missing");
       accounts = accounts.filter((account) => account.id !== input.accountId);
+      if (defaultAccountId === input.accountId) defaultAccountId = null;
       folders = folders.filter((entry) => entry.accountId !== input.accountId);
       messages = messages.filter((message) => message.accountId !== input.accountId);
       rules = rules.filter((rule) => rule.accountId !== input.accountId);

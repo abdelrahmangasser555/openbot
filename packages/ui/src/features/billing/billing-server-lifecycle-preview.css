@@ -165,7 +165,7 @@
   background: var(--openbot-bg-surface);
 }
 
-.billing-lifecycle-timing-option[data-focus-visible] {
+.billing-lifecycle-timing-option:has(input:focus-visible) {
   outline: 1px solid var(--openbot-accent);
 }
 

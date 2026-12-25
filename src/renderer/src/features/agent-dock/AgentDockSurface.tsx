@@ -408,6 +408,7 @@ export function AgentDockSurface() {
         prompt: chat.prompt,
         takeover: chat.takeover,
         usageLimit: chat.usageLimit,
+        loadFailed: chat.loadFailed,
       });
     }
     return bySeat;

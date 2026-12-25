@@ -185,7 +185,7 @@ function unit(value: number): number {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }
 
-function isRtl(element: HTMLElement): boolean {
+export function isRtl(element: HTMLElement): boolean {
   return getComputedStyle(element).direction === "rtl";
 }
 
@@ -936,7 +936,8 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const shownStatus = (): StatusKind | null => {
     const value = status();
     if (!value || value.pageId !== props.page.id) return null;
-    if (value.kind === "waiting" && value.updatedAt !== props.page.updatedAt) return null;
+    const answered = value.updatedAt !== props.page.updatedAt;
+    if (answered && (value.kind === "waiting" || value.kind === "sent")) return null;
     return value.kind;
   };
   const sending = () => shownStatus() === "sending";

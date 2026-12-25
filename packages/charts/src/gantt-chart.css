@@ -380,7 +380,7 @@
   top: 50%;
   align-items: center;
   gap: 2px;
-  height: var(--openbot-space-5);
+  height: 20px;
   padding: 0 var(--openbot-space-2);
   translate: 0 -50%;
   border: 1px solid var(--gantt-edge);
