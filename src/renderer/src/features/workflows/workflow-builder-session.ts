@@ -783,6 +783,7 @@ export function createWorkflowBuilderSession(options: {
   };
 
   return {
+    workflowId,
     name: options.name,
     entries,
     hasMessages: () => messages().length > 0,

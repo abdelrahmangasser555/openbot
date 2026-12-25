@@ -1127,6 +1127,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   const sendButton = () => (
     <ComposerSendControl
       stop={active() && draftEmpty() && !recording()}
+      chatId={props.task?.id ?? null}
       turnId={stoppableTurnId()}
       onStop={() => props.onStop()}
       label={sendLabel()}

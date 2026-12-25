@@ -366,6 +366,7 @@ function BuilderComposer(props: { session: WorkflowBuilderSessionApi; selected: 
           <div class="composer-primary-actions">
             <ComposerSendControl
               stop={props.session.working()}
+              chatId={props.session.workflowId}
               turnId={props.session.workingTurnId()}
               onStop={() => props.session.stop()}
               label={sendLabel()}

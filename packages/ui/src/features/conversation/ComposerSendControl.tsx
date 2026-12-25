@@ -13,12 +13,14 @@ interface StopRequest {
 }
 
 interface StoppableTurn {
+  chatId: string | null;
   id: string | null;
   stop: StopRequest | null;
 }
 
 export interface ComposerSendControlProps {
   stop: boolean;
+  chatId: string | null;
   turnId: string | null;
   onStop: () => Promise<boolean>;
   label: string;
@@ -61,20 +63,21 @@ export function ComposerSendControl(props: ComposerSendControlProps) {
   const { t } = useText();
   const sendType = () => (props.onSend ? "button" : "submit");
   const [turn, setTurn] = createSignal<StoppableTurn>((current) => {
-    const id = props.turnId;
-    if (current?.id === id) return current;
-    return { id, stop: id !== null && current?.stop?.pending ? current.stop : null };
+    const { chatId, turnId: id } = props;
+    const sameChat = current?.chatId === chatId;
+    if (sameChat && current.id === id) return current;
+    return { chatId, id, stop: sameChat && id !== null && current.stop?.pending ? current.stop : null };
   });
   const stopping = () => turn().stop !== null;
   let retryTimer: number | undefined;
   onCleanup(() => window.clearTimeout(retryTimer));
   async function requestStop() {
-    const { id } = turn();
+    const { chatId, id } = turn();
     const stop: StopRequest = { turnId: id, pending: true };
     const allowStop = () => {
-      setTurn((current) => (current.stop === stop ? { id: current.id, stop: null } : current));
+      setTurn((current) => (current.stop === stop ? { ...current, stop: null } : current));
     };
-    setTurn({ id, stop });
+    setTurn({ chatId, id, stop });
     window.clearTimeout(retryTimer);
     retryTimer = window.setTimeout(allowStop, STOP_RETRY_MS);
     const accepted = await props.onStop();
