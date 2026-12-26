@@ -17,11 +17,13 @@ function readStatus(): DevSpaceStatus | null {
       !isBoolean(parsed.idle) ||
       !isBoolean(parsed.inUse) ||
       !isBoolean(parsed.running) ||
-      !isNumber(parsed.pid) ||
+      !(isNumber(parsed.pid) || (parsed.running === false && parsed.pid === null)) ||
       !isNumber(parsed.agentCount) ||
       !(parsed.nextRoutineDueAt === null || isString(parsed.nextRoutineDueAt)) ||
-      !isString(parsed.updatedAt)
+      !(isString(parsed.updatedAt) || (parsed.running === false && parsed.updatedAt === null))
     )
+      return null;
+    if (!(isNumber(parsed.pid) || parsed.pid === null) || !(isString(parsed.updatedAt) || parsed.updatedAt === null))
       return null;
     return {
       ready: parsed.ready,
