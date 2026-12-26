@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { statusOwnerIsLive } from "../../src/main/devspace/instance";
-import type { DevSpaceStatus } from "../../src/main/devspace/status";
+import { DEVSPACE_CONTRACT_VERSION, DEVSPACE_RELEASE } from "../../src/main/devspace/release";
+import { type DevSpaceStatus, readDevSpaceStatusFile } from "../../src/main/devspace/status";
 import { resolveDevSpacePaths } from "./paths";
 
 const paths = resolveDevSpacePaths();
@@ -25,7 +26,9 @@ function readStatus(): DevSpaceStatus | null {
       return null;
     if (!(isNumber(parsed.pid) || parsed.pid === null) || !(isString(parsed.updatedAt) || parsed.updatedAt === null))
       return null;
+    const metadata = readDevSpaceStatusFile(paths.statusFile);
     return {
+      ...metadata,
       ready: parsed.ready,
       idle: parsed.idle,
       inUse: parsed.inUse,
@@ -41,6 +44,28 @@ function readStatus(): DevSpaceStatus | null {
 }
 
 const status = readStatus();
+if (process.argv.includes("--json")) {
+  const live = status !== null && statusOwnerIsLive(status, paths);
+  const expected = process.env.DEVSPACE_EXPECTED_VERSION?.trim() ?? "";
+  const versionMatches = !expected || status?.version === expected;
+  const healthy = live && status.ready && versionMatches;
+  process.stdout.write(
+    `${JSON.stringify({
+      appId: DEVSPACE_RELEASE.appId,
+      contractVersion: DEVSPACE_CONTRACT_VERSION,
+      installedVersion: DEVSPACE_RELEASE.version,
+      healthy,
+      state: healthy ? "ready" : live ? "starting" : "stopped",
+      versionMatches,
+      status: status
+        ? live
+          ? status
+          : { ...status, running: false, ready: false, idle: false, inUse: false, pid: null, updatedAt: null }
+        : null,
+    })}\n`,
+  );
+  process.exit(healthy ? 0 : 1);
+}
 if (!status || !statusOwnerIsLive(status, paths)) {
   process.stderr.write("OpenBot is not ready.\n");
   process.exit(1);

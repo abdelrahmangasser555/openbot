@@ -2,8 +2,10 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { withoutWorkflowBuilder } from "@openbot/contracts/ipc";
 import { isNumber, isString } from "@openbot/contracts/runtime-values";
-import { DEVSPACE_STATUS_FILE, readDevSpaceConfig } from "./config";
+import { closeDevSpaceBridge } from "./bridge";
+import { DEVSPACE_STATUS_FILE, type DevSpaceExecutionMode, readDevSpaceConfig } from "./config";
 import { readJsonText } from "./json";
+import { DEVSPACE_CONTRACT_VERSION, DEVSPACE_RELEASE } from "./release";
 
 const SAMPLE_INTERVAL_MS = 2_000;
 export const DEVSPACE_STATUS_MAX_AGE_MS = 10_000;
@@ -18,6 +20,14 @@ export interface DevSpaceStatus {
   nextRoutineDueAt: string | null;
   updatedAt: string | null;
   stoppedAt?: string | null;
+  appId?: "openbot";
+  version?: string;
+  contractVersion?: number;
+  executionMode?: DevSpaceExecutionMode;
+  subscription?: "pooled" | "personal";
+  subscriptionLocked?: boolean;
+  workspacesDir?: string;
+  g3CodeConfigured?: boolean;
 }
 
 export interface DevSpaceStatusOptions {
@@ -50,6 +60,20 @@ export function readDevSpaceStatusFile(path: string): Partial<DevSpaceStatus> | 
     const parsed = readJsonText(readFileSync(path, "utf8"));
     if (!parsed) return null;
     return {
+      ...releaseMetadata({
+        ...(parsed.appId === "openbot" ? { appId: "openbot" as const } : {}),
+        ...(isString(parsed.version) ? { version: parsed.version } : {}),
+        ...(isNumber(parsed.contractVersion) ? { contractVersion: parsed.contractVersion } : {}),
+        ...(parsed.executionMode === "remote" || parsed.executionMode === "local"
+          ? { executionMode: parsed.executionMode }
+          : {}),
+        ...(parsed.subscription === "pooled" || parsed.subscription === "personal"
+          ? { subscription: parsed.subscription }
+          : {}),
+        ...(typeof parsed.subscriptionLocked === "boolean" ? { subscriptionLocked: parsed.subscriptionLocked } : {}),
+        ...(isString(parsed.workspacesDir) ? { workspacesDir: parsed.workspacesDir } : {}),
+        ...(typeof parsed.g3CodeConfigured === "boolean" ? { g3CodeConfigured: parsed.g3CodeConfigured } : {}),
+      }),
       running: parsed.running === true,
       pid: isNumber(parsed.pid) ? parsed.pid : null,
       agentCount: isNumber(parsed.agentCount) ? parsed.agentCount : 0,
@@ -67,6 +91,7 @@ export function readVisibleAgentCount(agents: readonly { id: string }[]): number
 
 export function stoppedDevSpaceStatus(previous?: Partial<DevSpaceStatus>): DevSpaceStatus {
   return {
+    ...releaseMetadata(previous),
     ready: false,
     idle: false,
     inUse: false,
@@ -79,9 +104,36 @@ export function stoppedDevSpaceStatus(previous?: Partial<DevSpaceStatus>): DevSp
   };
 }
 
+function releaseMetadata(previous?: Partial<DevSpaceStatus>): Partial<DevSpaceStatus> {
+  if (!previous) return {};
+  const result: Partial<DevSpaceStatus> = {};
+  if (previous.appId !== undefined) result.appId = previous.appId;
+  if (previous.version !== undefined) result.version = previous.version;
+  if (previous.contractVersion !== undefined) result.contractVersion = previous.contractVersion;
+  if (previous.executionMode !== undefined) result.executionMode = previous.executionMode;
+  if (previous.subscription !== undefined) result.subscription = previous.subscription;
+  if (previous.subscriptionLocked !== undefined) result.subscriptionLocked = previous.subscriptionLocked;
+  if (previous.workspacesDir !== undefined) result.workspacesDir = previous.workspacesDir;
+  if (previous.g3CodeConfigured !== undefined) result.g3CodeConfigured = previous.g3CodeConfigured;
+  return result;
+}
+
 export function startDevSpaceStatus(options: DevSpaceStatusOptions): () => void {
   const path = devSpaceStatusPath(options.userDataPath);
   const pid = process.pid;
+  const config = readDevSpaceConfig();
+  const metadata: Partial<DevSpaceStatus> = config
+    ? {
+        appId: "openbot",
+        version: DEVSPACE_RELEASE.version,
+        contractVersion: DEVSPACE_CONTRACT_VERSION,
+        executionMode: config.executionMode,
+        subscription: config.subscription,
+        subscriptionLocked: config.subscriptionLocked,
+        workspacesDir: config.workspacesDir,
+        g3CodeConfigured: config.g3 !== null,
+      }
+    : {};
   let last: DevSpaceStatus | undefined;
   let stopped = false;
   const write = () => {
@@ -90,6 +142,7 @@ export function startDevSpaceStatus(options: DevSpaceStatusOptions): () => void 
       const ready = options.ready();
       const inUse = options.inUse();
       last = {
+        ...metadata,
         ready,
         idle: ready && !inUse,
         inUse,
@@ -113,6 +166,7 @@ export function startDevSpaceStatus(options: DevSpaceStatusOptions): () => void 
     stopped = true;
     clearInterval(timer);
     process.removeListener("exit", stop);
+    void closeDevSpaceBridge().catch(options.onError);
     try {
       const current = readDevSpaceStatusFile(path);
       // A later instance may already own this status file.

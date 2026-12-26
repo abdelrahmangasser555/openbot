@@ -5,6 +5,7 @@ import {
   type DevSpaceMcpServer,
   decodeDevSpaceMcpConfig,
   gatewayMcpServer,
+  httpOrigin,
   ownedMcpOrigins,
   requireMcpHttpUrl,
   withDevSpaceToken,
@@ -27,6 +28,28 @@ export function toMcpServerConfig(server: DevSpaceMcpServer, id: string): McpSer
   };
 }
 
+const TOKEN_PLACEHOLDERS = new Set(
+  ["DEVSPACE_TOKEN", "env:DEVSPACE_TOKEN", "OPENBOT_DEVSPACE_TOKEN", "env:OPENBOT_DEVSPACE_TOKEN"].map(
+    (name) => `Bearer ${"$"}{${name}}`,
+  ),
+);
+
+function resolvePlaceholders(
+  server: DevSpaceMcpServer,
+  config: DevSpaceConfig,
+  owned: readonly string[],
+): DevSpaceMcpServer {
+  const origin = httpOrigin(server.url);
+  const trusted = server.transport === "http" && (server.internal || (origin !== null && owned.includes(origin)));
+  const headers = server.headers.flatMap((header) => {
+    if (header.key.toLowerCase() !== "authorization" || !TOKEN_PLACEHOLDERS.has(header.value)) return [header];
+    if (!trusted || !config.token)
+      throw new Error(`MCP server ${server.name} cannot use the DevSpace token placeholder.`);
+    return [{ key: header.key, value: `Bearer ${config.token}` }];
+  });
+  return { ...server, headers };
+}
+
 export async function loadDevSpaceMcpServers(config: DevSpaceConfig): Promise<DevSpaceMcpServer[]> {
   const loaded: DevSpaceMcpServer[] = [];
   const owned = ownedMcpOrigins(config);
@@ -35,7 +58,7 @@ export async function loadDevSpaceMcpServers(config: DevSpaceConfig): Promise<De
     loaded.push(
       ...decodeDevSpaceMcpConfig(parsed).map((server) => {
         requireMcpHttpUrl(server);
-        return withDevSpaceToken(server, config.token, owned);
+        return resolvePlaceholders(withDevSpaceToken(server, config.token, owned), config, owned);
       }),
     );
   }

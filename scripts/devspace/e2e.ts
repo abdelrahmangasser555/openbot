@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { chromium } from "playwright-core";
+import { stopDevSpaceInstance } from "../../src/main/devspace/instance";
+import { readJsonText } from "../../src/main/devspace/json";
 import { withoutElectronRuntimeFlags } from "../electron-spawn-env";
 import { packageCommand, resolvePackageBin } from "../package-bin";
 import { ensureDevSpacePaths, resolveDevSpacePaths } from "./paths";
@@ -164,21 +166,23 @@ async function launch(paths: ReturnType<typeof resolveDevSpacePaths>, extra: Nod
 }
 
 async function stopChild(child: ReturnType<typeof spawn>): Promise<void> {
-  if (!child.pid) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    child.kill("SIGTERM");
-  }
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+  await stopDevSpaceInstance(paths);
   const deadline = Date.now() + 30_000;
-  while (child.exitCode === null && Date.now() < deadline) await delay(200);
-  if (child.exitCode === null && child.pid) {
+  while (child.exitCode === null && child.signalCode === null && Date.now() < deadline) await delay(200);
+  if (child.exitCode === null && child.signalCode === null) {
     try {
       process.kill(-child.pid, "SIGKILL");
     } catch {
       child.kill("SIGKILL");
     }
   }
+}
+
+function assertStopped(): void {
+  const value = readJsonText(readFileSync(paths.statusFile, "utf8"));
+  if (value?.running !== false || value.pid !== null || value.updatedAt !== null)
+    throw new Error("A clean stop did not clear the running status.");
 }
 
 async function connectPage() {
@@ -366,6 +370,7 @@ try {
   await browser.close();
 
   await stopChild(first.child);
+  assertStopped();
   await waitFor("idle stop", 30_000, () => first.child.exitCode !== null || first.child.killed);
   const stoppedReady = spawn("bun", ["scripts/devspace/status.ts", "--ready"], {
     cwd: projectRoot,
@@ -402,6 +407,7 @@ try {
   await captureDesktop("restart-desktop.png");
   await again.browser.close();
   await stopChild(second.child);
+  assertStopped();
   const stoppedAgain = spawn("bun", ["scripts/devspace/status.ts", "--ready"], {
     cwd: projectRoot,
     env: {
