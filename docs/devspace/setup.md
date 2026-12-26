@@ -1,5 +1,8 @@
 # DevSpace setup
 
+For pooled remote and personal local execution, the G3 Code MCP harness, and
+the OS Dev Box launch and release contract, see [modes and releases](modes-and-releases.md).
+
 DevSpace is off unless `OPENBOT_DEVSPACE=1`. Without that flag, OpenBot behaves as
 upstream.
 
@@ -73,8 +76,13 @@ A second `start.ts` for the same data directory refuses and leaves `openbot.pid`
 unchanged. `stop.ts` kills a PID only when it belongs to this data directory, and
 falls back to the process whose `--user-data-dir` matches.
 
-Stop sends `SIGTERM`. OpenBot already quits cleanly on that signal. On a clean
-stop the status file is written with `ready: false` and `running: false`.
+Stop sends one `SIGTERM` to the main OpenBot process. The preview launcher forwards
+signals, so signalling the whole process group would deliver a second signal and
+terminate Electron before cleanup. On a clean stop, OpenBot atomically writes
+`ready: false`, `running: false`, `pid: null`, and `updatedAt: null`, and records
+the shutdown time in `stoppedAt`. `nextRoutineDueAt` is preserved so the next
+wake-up can still be scheduled. If the process has already exited, `stop.ts`
+clears a stale status file.
 
 ## Routines
 

@@ -19,7 +19,9 @@ export function resolveDevSpacePaths(dataRoot = process.env.OPENBOT_DEVSPACE_DAT
     dataRoot: root,
     home,
     userData,
-    statusFile: join(userData, "devspace-status-v1.json"),
+    statusFile: process.env.OPENBOT_DEVSPACE_STATUS_FILE?.trim()
+      ? resolve(process.env.OPENBOT_DEVSPACE_STATUS_FILE.trim())
+      : join(userData, "devspace-status-v1.json"),
     pidFile: join(root, "openbot.pid"),
     logFile: join(root, "openbot.log"),
   };

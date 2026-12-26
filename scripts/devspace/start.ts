@@ -3,8 +3,9 @@ import { existsSync, openSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
-import { readDevSpaceConfig } from "../../src/main/devspace/config";
+import { type DevSpaceConfig, readDevSpaceConfig } from "../../src/main/devspace/config";
 import { runningDevSpacePid } from "../../src/main/devspace/instance";
+import { assertDevSpaceRelease } from "../../src/main/devspace/release";
 import { withoutElectronRuntimeFlags } from "../electron-spawn-env";
 import { packageCommand, resolvePackageBin } from "../package-bin";
 import { ensureDevSpacePaths, resolveDevSpacePaths } from "./paths";
@@ -30,34 +31,53 @@ function claudePathEnvironment(): NodeJS.ProcessEnv {
 }
 
 const paths = resolveDevSpacePaths();
-ensureDevSpacePaths(paths);
+let config: DevSpaceConfig;
 try {
-  readDevSpaceConfig({ ...process.env, OPENBOT_DEVSPACE: "1" });
+  const parsed = readDevSpaceConfig({ ...process.env, OPENBOT_DEVSPACE: "1" });
+  if (!parsed) throw new Error("DevSpace configuration is missing.");
+  config = parsed;
+  assertDevSpaceRelease(config.expectedVersion);
 } catch (error) {
   logger.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
 }
+ensureDevSpacePaths(paths);
 const running = runningDevSpacePid(paths);
 if (running !== null) {
   logger.error(`OpenBot is already running for this data directory (pid ${running}).`);
   process.exit(1);
 }
 const logFd = openSync(paths.logFile, "a");
-const executable = resolvePackageBin(projectRoot, "electron-vite");
-const { command, args } = packageCommand(executable, ["preview", "--", `--user-data-dir=${paths.userData}`]);
+const packaged = process.env.DEVSPACE_OPENBOT_EXECUTABLE?.trim() ?? "";
+if (packaged && !existsSync(packaged)) {
+  logger.error("DEVSPACE_OPENBOT_EXECUTABLE does not exist.");
+  process.exit(1);
+}
+const { command, args } = packaged
+  ? { command: resolve(packaged), args: [`--user-data-dir=${paths.userData}`] }
+  : packageCommand(resolvePackageBin(projectRoot, "electron-vite"), [
+      "preview",
+      "--",
+      `--user-data-dir=${paths.userData}`,
+    ]);
 const launchHome = process.env.HOME ?? homedir();
 const environment = {
   ...withoutElectronRuntimeFlags(process.env),
   HOME: paths.home,
   DISPLAY: process.env.DISPLAY ?? ":1",
   XAUTHORITY: process.env.XAUTHORITY || join(launchHome, ".Xauthority"),
-  OPENBOT_APP_VARIANT: "preview",
+  ...(packaged
+    ? {}
+    : {
+        OPENBOT_APP_VARIANT: "preview",
+        OPENBOT_DEV_REMOTE_DEBUGGING_PORT: process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT ?? "9334",
+        OPENBOT_DEV_REMOTE_ROLE: process.env.OPENBOT_DEV_REMOTE_ROLE ?? "host",
+        OPENBOT_AUTH_API_URL: process.env.OPENBOT_AUTH_API_URL ?? "http://127.0.0.1:3100",
+      }),
   OPENBOT_DEVSPACE: "1",
   OPENBOT_DEVSPACE_DATA: paths.dataRoot,
   OPENBOT_DEVSPACE_STATUS_FILE: paths.statusFile,
-  OPENBOT_DEV_REMOTE_DEBUGGING_PORT: process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT ?? "9334",
-  OPENBOT_DEV_REMOTE_ROLE: process.env.OPENBOT_DEV_REMOTE_ROLE ?? "host",
-  OPENBOT_AUTH_API_URL: process.env.OPENBOT_AUTH_API_URL ?? "http://127.0.0.1:3100",
+  ...(config.executionMode === "local" ? { DEVSPACE_USER_HOME: process.env.DEVSPACE_USER_HOME || launchHome } : {}),
   ...claudePathEnvironment(),
 };
 const child = spawn(command, args, {

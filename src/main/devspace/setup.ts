@@ -1,25 +1,32 @@
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { withoutWorkflowBuilder } from "@openbot/contracts/ipc";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { isAgentModel, withoutWorkflowBuilder } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import type { Logger } from "@openbot/logging";
 import { toLogValue } from "@openbot/logging";
 import { Effect, Result } from "effect";
+import { readAgentInstructionsFile, saveAgentInstructionsFile } from "../../backend/agent/workspace-instructions";
 import { AgentLifecycleFailed, type AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { readSetupState, writeSetupState } from "../setup-store";
+import { replaceDevSpaceBridge } from "./bridge";
 import {
   DEVSPACE_BOT_AVATAR_SEED,
   DEVSPACE_BOT_DESCRIPTION,
   DEVSPACE_BOT_MODEL,
   DEVSPACE_BOT_NAME,
   DEVSPACE_BOT_TITLE,
+  DEVSPACE_G3_SERVER_NAME,
   DEVSPACE_SETUP_FILE,
+  DEVSPACE_WORKSPACE_SERVER_NAME,
+  type DevSpaceConfig,
   readDevSpaceConfig,
 } from "./config";
 import { readJsonText } from "./json";
 import { loadDevSpaceMcpServers, toMcpServerConfig } from "./mcp";
+import { prepareDevSpacePersonalHome } from "./personal-home";
+import { assertDevSpaceRelease } from "./release";
 
 interface DevSpaceSetupRecord {
   version: 1;
@@ -53,15 +60,24 @@ async function writeSetupRecord(userDataPath: string, agentId: string): Promise<
 }
 
 export async function prepareDevSpaceFirstStart(setupFile: string): Promise<void> {
-  if (!readDevSpaceConfig()) return;
+  const config = readDevSpaceConfig();
+  if (!config) return;
+  assertDevSpaceRelease(config.expectedVersion);
+  prepareDevSpacePersonalHome(config, dirname(setupFile));
   const setup = await runCauseEffect(readSetupState(setupFile));
   if (setup.completed) return;
   await runCauseEffect(
     writeSetupState(setupFile, {
-      preferredProvider: "claude",
-      preferredModel: DEVSPACE_BOT_MODEL,
+      preferredProvider: config.localProvider,
+      preferredModel: initialModel(config),
     }),
   );
+}
+
+function initialModel(config: DevSpaceConfig) {
+  const model = config.executionMode === "local" && config.localModel ? config.localModel : DEVSPACE_BOT_MODEL;
+  if (!isAgentModel(model)) throw new Error("DEVSPACE_LOCAL_MODEL is not a valid model.");
+  return model;
 }
 
 export interface ApplyDevSpaceSetupOptions {
@@ -89,8 +105,8 @@ export const applyDevSpaceSetup = Effect.fn("applyDevSpaceSetup")(function* ({
         description: DEVSPACE_BOT_DESCRIPTION,
         avatarSeed: DEVSPACE_BOT_AVATAR_SEED,
         avatarHue: null,
-        provider: "claude",
-        model: DEVSPACE_BOT_MODEL,
+        provider: config.localProvider,
+        model: initialModel(config),
         startOnRunnableProvider: false,
         keepUnlistedModel: true,
       }),
@@ -104,12 +120,87 @@ export const applyDevSpaceSetup = Effect.fn("applyDevSpaceSetup")(function* ({
     if (first) yield* Effect.promise(() => writeSetupRecord(userDataPath, first.id));
     logger.info("DevSpace found a bot already on this machine.", { agentCount: visible.length });
   }
+  if (config.workspacesDir || config.g3) {
+    const current = yield* Effect.promise(() => readSetupRecord(userDataPath));
+    const agent = current ? service.listAgents().find((item) => item.id === current.agentId) : undefined;
+    if (agent) {
+      yield* Effect.tryPromise({
+        try: async () => {
+          if (config.workspacesDir) {
+            await mkdir(config.workspacesDir, { recursive: true });
+          }
+        },
+        catch: (cause) => new AgentLifecycleFailed({ operation: "prepare DevSpace workspaces", cause }),
+      });
+      if (config.workspacesDir) {
+        const folders = agent.additionalFolders ?? [];
+        const statePath = join(userDataPath, "devspace-workspace-v1.json");
+        const previous = yield* Effect.promise(async () => {
+          try {
+            const value = readJsonText(await readFile(statePath, "utf8"));
+            return value && isString(value.workspacesDir) ? value.workspacesDir : "";
+          } catch {
+            return "";
+          }
+        });
+        const next = [
+          ...folders.filter((folder) => folder !== previous || folder === config.workspacesDir),
+          ...(folders.includes(config.workspacesDir) ? [] : [config.workspacesDir]),
+        ];
+        if (next.length !== folders.length || next.some((folder, index) => folder !== folders[index])) {
+          yield* service.updateAgent({ agentId: agent.id, additionalFolders: next });
+        }
+        yield* Effect.promise(() =>
+          writeFile(statePath, `${JSON.stringify({ workspacesDir: config.workspacesDir }, null, 2)}\n`, {
+            mode: 0o600,
+          }),
+        );
+      }
+      const instructions = yield* Effect.result(readAgentInstructionsFile(agent.workspacePath));
+      if (Result.isSuccess(instructions)) {
+        const before = instructions.success.text;
+        const block = devSpaceInstructions(config);
+        const after = replaceInstructions(before, block);
+        if (after !== before) {
+          yield* saveAgentInstructionsFile(agent.workspacePath, after, before).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => {
+                logger.warn("DevSpace could not update the Assistant instructions.", toLogValue(error));
+              }),
+            ),
+          );
+        }
+      }
+    }
+  }
+
   const servers = yield* Effect.tryPromise({
     try: () => loadDevSpaceMcpServers(config),
     catch: (cause) => new AgentLifecycleFailed({ operation: "load DevSpace MCP servers", cause }),
   });
+  const managed = yield* Effect.tryPromise({
+    try: () => replaceDevSpaceBridge(config),
+    catch: (cause) => new AgentLifecycleFailed({ operation: "start DevSpace MCP bridge", cause }),
+  });
+  const managedNames = new Set([DEVSPACE_G3_SERVER_NAME, DEVSPACE_WORKSPACE_SERVER_NAME]);
   const saved = service.listMcpServers();
-  for (const server of servers) {
+  // The launcher owns these connections. Remove stale bridge addresses when a connection is no longer configured.
+  for (const existing of saved) {
+    const name = existing.name.toLowerCase();
+    if (
+      managedNames.has(name) &&
+      !managed.some((server) => server.name === name) &&
+      existing.transport === "http" &&
+      /^http:\/\/127\.0\.0\.1:\d+\/(g3code|workspace)\/mcp$/.test(existing.url)
+    ) {
+      yield* service.removeMcpServer({ mcpServerId: existing.id });
+    }
+  }
+  const configured = [
+    ...servers.filter((server) => !managed.some((item) => item.name.toLowerCase() === server.name.toLowerCase())),
+    ...managed,
+  ];
+  for (const server of configured) {
     const existing = saved.find((row) => row.name.toLowerCase() === server.name.toLowerCase());
     yield* service.saveMcpServer({ config: toMcpServerConfig(server, existing?.id ?? "") }).pipe(
       Effect.catch((error) =>
@@ -120,3 +211,29 @@ export const applyDevSpaceSetup = Effect.fn("applyDevSpaceSetup")(function* ({
     );
   }
 });
+
+const INSTRUCTIONS_START = "<!-- devspace:start -->";
+const INSTRUCTIONS_END = "<!-- devspace:end -->";
+
+export function devSpaceInstructions(config: DevSpaceConfig): string {
+  const lines = [INSTRUCTIONS_START, "## DevSpace"];
+  if (config.workspacesDir) {
+    lines.push(
+      `The shared workspace folder is ${config.workspacesDir}. Read and edit files there directly for quick changes, using your file tools or the ${DEVSPACE_WORKSPACE_SERVER_NAME} MCP tools. Direct edits do not need G3 Code.`,
+    );
+  }
+  if (config.g3) {
+    lines.push(
+      `Delegate larger coding tasks to G3 Code through the ${DEVSPACE_G3_SERVER_NAME} MCP tools: list_threads, create_thread, create_parallel_threads, send_prompt, and get_thread_status. Use create_parallel_threads for several independent tasks so each thread gets its own git worktree. Avoid editing the same files while a G3 Code thread is working on them.`,
+    );
+  }
+  lines.push(INSTRUCTIONS_END);
+  return lines.join("\n");
+}
+
+function replaceInstructions(text: string, block: string): string {
+  const start = text.indexOf(INSTRUCTIONS_START);
+  const end = text.indexOf(INSTRUCTIONS_END);
+  if (start >= 0 && end >= start) return text.slice(0, start) + block + text.slice(end + INSTRUCTIONS_END.length);
+  return text.trim() ? `${text.trimEnd()}\n\n${block}\n` : `${block}\n`;
+}
