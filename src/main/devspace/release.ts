@@ -1,9 +1,13 @@
+import { DEVSPACE_ASSISTANT_APP_NAME, DEVSPACE_ASSISTANT_APP_SLUG } from "./brand";
+
 export const DEVSPACE_CONTRACT_VERSION = 1;
 
 export const DEVSPACE_RELEASE = {
   schemaVersion: 1,
   appId: "openbot",
-  name: "OpenBot",
+  name: DEVSPACE_ASSISTANT_APP_NAME,
+  displayName: DEVSPACE_ASSISTANT_APP_NAME,
+  brandSlug: DEVSPACE_ASSISTANT_APP_SLUG,
   version: "0.96.5-devspace.2",
   upstreamVersion: "0.96.5",
   overlayVersion: "2.0.0",
@@ -43,5 +47,7 @@ export const DEVSPACE_RELEASE = {
 
 export function assertDevSpaceRelease(expectedVersion: string): void {
   if (expectedVersion && expectedVersion !== DEVSPACE_RELEASE.version)
-    throw new Error(`DevSpace expected OpenBot ${expectedVersion}, but this build is ${DEVSPACE_RELEASE.version}.`);
+    throw new Error(
+      `DevSpace expected ${DEVSPACE_ASSISTANT_APP_NAME} ${expectedVersion}, but this build is ${DEVSPACE_RELEASE.version}.`,
+    );
 }

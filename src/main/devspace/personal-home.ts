@@ -25,7 +25,7 @@ function linkTarget(path: string): string | null {
 }
 
 /**
- * The launcher gives OpenBot an isolated HOME. In personal mode, connect that
+ * The launcher gives Devsist an isolated HOME. In personal mode, connect that
  * HOME to the user's own Claude and Codex sign-ins without copying credentials.
  */
 export function prepareDevSpacePersonalHome(

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
+import { DEVSPACE_ASSISTANT_APP_NAME } from "../../src/main/devspace/brand";
 import { DEVSPACE_RELEASE } from "../../src/main/devspace/release";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -26,7 +27,7 @@ if (!DEVSPACE_RELEASE.updates.channels.some((item) => item === channel))
 
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 if (pkg.version !== DEVSPACE_RELEASE.upstreamVersion)
-  throw new Error("The DevSpace release metadata does not match the OpenBot package version.");
+  throw new Error(`The DevSpace release metadata does not match the ${DEVSPACE_ASSISTANT_APP_NAME} package version.`);
 
 function git(args: string[]): string {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
@@ -67,7 +68,9 @@ const manifest = {
     appId: DEVSPACE_RELEASE.appId,
     version: DEVSPACE_RELEASE.version,
     channel,
-    notes: option("--notes") || "OpenBot for DevSpace with pooled and personal subscriptions and G3 Code.",
+    notes:
+      option("--notes") ||
+      `${DEVSPACE_ASSISTANT_APP_NAME} for DevSpace with pooled and personal subscriptions and G3 Code.`,
   },
 };
 const output = `${JSON.stringify(manifest, null, 2)}\n`;

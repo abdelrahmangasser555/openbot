@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
+import { DEVSPACE_ASSISTANT_APP_NAME } from "../../src/main/devspace/brand";
 import { statusOwnerIsLive } from "../../src/main/devspace/instance";
 import { DEVSPACE_CONTRACT_VERSION, DEVSPACE_RELEASE } from "../../src/main/devspace/release";
 import { type DevSpaceStatus, readDevSpaceStatusFile } from "../../src/main/devspace/status";
@@ -52,6 +53,8 @@ if (process.argv.includes("--json")) {
   process.stdout.write(
     `${JSON.stringify({
       appId: DEVSPACE_RELEASE.appId,
+      displayName: DEVSPACE_ASSISTANT_APP_NAME,
+      brandSlug: DEVSPACE_RELEASE.brandSlug,
       contractVersion: DEVSPACE_CONTRACT_VERSION,
       installedVersion: DEVSPACE_RELEASE.version,
       healthy,
@@ -67,7 +70,7 @@ if (process.argv.includes("--json")) {
   process.exit(healthy ? 0 : 1);
 }
 if (!status || !statusOwnerIsLive(status, paths)) {
-  process.stderr.write("OpenBot is not ready.\n");
+  process.stderr.write(`${DEVSPACE_ASSISTANT_APP_NAME} is not ready.\n`);
   process.exit(1);
 }
 process.stdout.write(`${JSON.stringify(status)}\n`);

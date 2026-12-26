@@ -25,6 +25,14 @@ All other DevSpace code is in new files:
 
 Licence files and notices stay as upstream wrote them.
 
+## Branding
+
+The DevSpace assistant app is named **Devsist**. Its user-facing name and brand
+slug are defined in src/main/devspace/brand.ts. Keep technical identifiers,
+environment variables, and data paths compatible with existing automation.
+When updating documentation, use Devsist for the DevSpace app and OpenBot only
+for the upstream project or unchanged technical identifiers.
+
 ## Take a new upstream version
 
 1. Check out `main` and fast-forward it to the new upstream `main`. Do not add

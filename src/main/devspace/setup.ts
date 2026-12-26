@@ -10,6 +10,7 @@ import { readAgentInstructionsFile, saveAgentInstructionsFile } from "../../back
 import { AgentLifecycleFailed, type AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { readSetupState, writeSetupState } from "../setup-store";
+import { installDevSpaceBranding } from "./branding";
 import { replaceDevSpaceBridge } from "./bridge";
 import {
   DEVSPACE_BOT_AVATAR_SEED,
@@ -63,6 +64,7 @@ export async function prepareDevSpaceFirstStart(setupFile: string): Promise<void
   const config = readDevSpaceConfig();
   if (!config) return;
   assertDevSpaceRelease(config.expectedVersion);
+  await installDevSpaceBranding();
   prepareDevSpacePersonalHome(config, dirname(setupFile));
   const setup = await runCauseEffect(readSetupState(setupFile));
   if (setup.completed) return;

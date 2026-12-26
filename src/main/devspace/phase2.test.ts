@@ -370,7 +370,7 @@ describe("DevSpace release and shutdown", () => {
     const pkg = readJsonText(readFileSync(join(import.meta.dirname, "../../../package.json"), "utf8"));
     expect(pkg?.version).toBe(DEVSPACE_RELEASE.upstreamVersion);
     expect(() => assertDevSpaceRelease(DEVSPACE_RELEASE.version)).not.toThrow();
-    expect(() => assertDevSpaceRelease("0.0.1")).toThrow("DevSpace expected OpenBot");
+    expect(() => assertDevSpaceRelease("0.0.1")).toThrow("DevSpace expected Devsist");
   });
 
   it("clears the stopped status and does not overwrite another instance", () => {
@@ -392,6 +392,8 @@ describe("DevSpace release and shutdown", () => {
     const stop = startDevSpaceStatus(options);
     expect(readJsonText(readFileSync(path, "utf8"))).toMatchObject({
       running: true,
+      displayName: "Devsist",
+      brandSlug: "devsist",
       pid: process.pid,
       version: DEVSPACE_RELEASE.version,
       executionMode: "local",
@@ -400,6 +402,8 @@ describe("DevSpace release and shutdown", () => {
     stop();
     expect(readJsonText(readFileSync(path, "utf8"))).toMatchObject({
       running: false,
+      displayName: "Devsist",
+      brandSlug: "devsist",
       ready: false,
       pid: null,
       updatedAt: null,

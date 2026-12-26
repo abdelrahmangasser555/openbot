@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { chromium } from "playwright-core";
+import { DEVSPACE_ASSISTANT_APP_NAME } from "../../src/main/devspace/brand";
 import { stopDevSpaceInstance } from "../../src/main/devspace/instance";
 import { readJsonText } from "../../src/main/devspace/json";
 import { withoutElectronRuntimeFlags } from "../electron-spawn-env";
@@ -217,7 +218,7 @@ async function connectPage() {
       const page = ranked[0]?.page;
       if (!page) {
         await browser.close();
-        throw new Error("The OpenBot window is missing.");
+        throw new Error(`The ${DEVSPACE_ASSISTANT_APP_NAME} window is missing.`);
       }
       await page.waitForFunction("document.body && document.body.innerText.length > 20", null, { timeout: 30_000 });
       return { browser, page };

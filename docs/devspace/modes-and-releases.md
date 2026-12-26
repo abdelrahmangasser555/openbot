@@ -1,7 +1,7 @@
 # DevSpace execution modes, G3 Code, and releases
 
 These settings apply only when \`OPENBOT_DEVSPACE=1\`. The launcher
-\`bun scripts/devspace/start.ts\` sets that flag. OS Dev Box opens OpenBot in its own
+\`bun scripts/devspace/start.ts\` sets that flag. OS Dev Box opens Devsist in its own
 managed window.
 
 ## Pooled subscription on a remote pod
@@ -21,7 +21,7 @@ Remote mode uses the pooled DevSpace subscription as the locked default. Claude
 and Codex provider environments are overridden to use \`DEVSPACE_AI_PROXY_URL\` and
 the user's DevSpace token, even if the user saved other provider credentials.
 Mount the same user's Longhorn \`ReadWriteMany\` volume at \`/workspaces\` in both the
-OpenBot pod and the G3 Code pod.
+Devsist pod and the G3 Code pod.
 
 ## Personal subscription on the user's device
 
@@ -38,11 +38,11 @@ Local mode does not require a DevSpace token or AI proxy and does not route AI
 calls through the proxy. The user signs in to their own Claude or Codex account or
 provides their own keys. The launcher records the original home directory in
 \`DEVSPACE_USER_HOME\` before switching \`HOME\` to the isolated data directory.
-OpenBot links the existing \`.claude\`, \`.claude.json\`, and \`.codex\` entries into
+Devsist links the existing \`.claude\`, \`.claude.json\`, and \`.codex\` entries into
 that isolated home without copying credentials or replacing existing entries.
 Switching the same data directory to remote mode removes those links.
 \`CLAUDE_CONFIG_DIR\` and \`CODEX_HOME\` can point to custom provider directories.
-Give both OpenBot and the local G3 Code sidecar the same
+Give both Devsist and the local G3 Code sidecar the same
 \`DEVSPACE_WORKSPACES_DIR\`.
 
 ## Environment variables
@@ -67,8 +67,8 @@ Give both OpenBot and the local G3 Code sidecar the same
 | \`DEVSPACE_LOCAL_PROVIDER\` | Initial local Assistant provider: \`claude\` (default) or \`codex\`. |
 | \`DEVSPACE_LOCAL_MODEL\` | Initial local Assistant model. Required for Codex. |
 | \`DEVSPACE_OPENBOT_CONFIG\` | Optional JSON file with non-secret settings. Environment variables override it. |
-| \`DEVSPACE_OPENBOT_EXECUTABLE\` | Packaged OpenBot executable for the launcher. Without it, the launcher uses the preview build. |
-| \`DEVSPACE_EXPECTED_VERSION\` | Exact OpenBot release expected by OS Dev Box. Startup fails if the build differs. |
+| \`DEVSPACE_OPENBOT_EXECUTABLE\` | Packaged Devsist executable for the launcher. Without it, the launcher uses the preview build. |
+| \`DEVSPACE_EXPECTED_VERSION\` | Exact Devsist release expected by OS Dev Box. Startup fails if the build differs. |
 
 The earlier names \`OPENBOT_DEVSPACE_TOKEN\`, \`OPENBOT_DEVSPACE_PROXY_BASE\`,
 \`OPENBOT_DEVSPACE_MCP_GATEWAY\`, and \`OPENBOT_DEVSPACE_MCP_CONFIG\` remain supported.
@@ -83,7 +83,7 @@ through the environment.
 
 ## Shared workspaces and G3 Code MCP
 
-OpenBot adds the shared folder to the default Assistant's additional folders and
+Devsist adds the shared folder to the default Assistant's additional folders and
 registers two MCP servers:
 
 - \`devspace_workspace\`: \`list_files\`, \`read_file\`, \`write_file\`, and \`edit_file\`.
@@ -99,21 +99,21 @@ eight tasks and sends concurrent \`create_thread\` requests with \`worktree: tru
 so G3 Code creates a separate git worktree for each task.
 
 Both servers are exposed through an authenticated MCP bridge bound to
-\`127.0.0.1\`. OpenBot saves a per-launch bridge token in its MCP database; the G3
+\`127.0.0.1\`. Devsist saves a per-launch bridge token in its MCP database; the G3
 Code token stays in memory. Listing tools does not wake G3 Code. The first tool
 call connects to it.
 
 For remote G3 Code, either:
 
-1. Set \`DEVSPACE_G3CODE_WAKE_URL\`. Before connecting, OpenBot sends
+1. Set \`DEVSPACE_G3CODE_WAKE_URL\`. Before connecting, Devsist sends
    \`POST\` to that URL with the scoped bearer token and body \`{}\`. A 2xx response
-   means the wake request was accepted. OpenBot then retries initialization until
+   means the wake request was accepted. Devsist then retries initialization until
    G3 Code is ready or the timeout expires.
 2. Or point \`DEVSPACE_G3CODE_MCP_URL\` at a gateway that wakes the pod itself.
    Return \`503\` while the pod is starting and before forwarding the request.
 
 If a connected remote pod goes to sleep, \`404\` or \`503\` on a tool call causes
-OpenBot to reconnect and retry that call once. The gateway must return these
+Devsist to reconnect and retry that call once. The gateway must return these
 statuses only when the original request was not delivered. Other failures after
 sending a tool call are not retried automatically, to avoid creating duplicate
 threads. Local mode connects directly to the sidecar and never calls a wake
@@ -130,7 +130,7 @@ bun scripts/devspace/stop.ts
 The launcher prints the process id and returns. Poll health until \`healthy\` is
 true. \`status.ts --json\` exits with 0 only when the process is alive, ready, has a
 heartbeat no older than 10 seconds, and matches \`DEVSPACE_EXPECTED_VERSION\` if
-set. The status file contains \`appId\`, \`version\`, \`contractVersion\`,
+set. The status file contains \`appId\`, \`displayName\`, \`brandSlug\`, \`version\`, \`contractVersion\`,
 \`executionMode\`, \`subscription\`, \`subscriptionLocked\`, \`workspacesDir\`, and
 \`g3CodeConfigured\`. It contains no tokens.
 
@@ -148,7 +148,7 @@ bun scripts/devspace/release.ts --channel beta --image-digest sha256:<64 hex cha
   --artifact /path/to/OpenBot.AppImage --output /tmp/openbot-release.json
 \`\`\`
 
-The manifest includes \`appId\`, the DevSpace version, the upstream
+The manifest includes \`appId\`, \`name\`, \`displayName\` (Devsist), \`brandSlug\` (\`devsist\`), the DevSpace version, the upstream
 version, the source commit, image reference, artifact SHA-256 checksums,
 capabilities, and the launch contract. \`adminRelease\` contains the \`appId\`,
 \`version\`, \`channel\`, and \`notes\` fields used by Admin Releases. Channels are
@@ -156,7 +156,7 @@ capabilities, and the launch contract. \`adminRelease\` contains the \`appId\`,
 
 To update or roll back:
 
-1. Wait until OpenBot is idle, or ask the user before interrupting work.
+1. Wait until Devsist is idle, or ask the user before interrupting work.
 2. Stop the current version and confirm \`running: false\`.
 3. Select the new or previous release from Admin Releases and verify its image
    digest or artifact checksum.

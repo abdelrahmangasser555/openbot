@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { withoutWorkflowBuilder } from "@openbot/contracts/ipc";
 import { isNumber, isString } from "@openbot/contracts/runtime-values";
+import { DEVSPACE_ASSISTANT_APP_NAME, DEVSPACE_ASSISTANT_APP_SLUG } from "./brand";
 import { closeDevSpaceBridge } from "./bridge";
 import { DEVSPACE_STATUS_FILE, type DevSpaceExecutionMode, readDevSpaceConfig } from "./config";
 import { readJsonText } from "./json";
@@ -21,6 +22,8 @@ export interface DevSpaceStatus {
   updatedAt: string | null;
   stoppedAt?: string | null;
   appId?: "openbot";
+  displayName?: string;
+  brandSlug?: string;
   version?: string;
   contractVersion?: number;
   executionMode?: DevSpaceExecutionMode;
@@ -62,6 +65,8 @@ export function readDevSpaceStatusFile(path: string): Partial<DevSpaceStatus> | 
     return {
       ...releaseMetadata({
         ...(parsed.appId === "openbot" ? { appId: "openbot" as const } : {}),
+        ...(isString(parsed.displayName) ? { displayName: parsed.displayName } : {}),
+        ...(isString(parsed.brandSlug) ? { brandSlug: parsed.brandSlug } : {}),
         ...(isString(parsed.version) ? { version: parsed.version } : {}),
         ...(isNumber(parsed.contractVersion) ? { contractVersion: parsed.contractVersion } : {}),
         ...(parsed.executionMode === "remote" || parsed.executionMode === "local"
@@ -108,6 +113,8 @@ function releaseMetadata(previous?: Partial<DevSpaceStatus>): Partial<DevSpaceSt
   if (!previous) return {};
   const result: Partial<DevSpaceStatus> = {};
   if (previous.appId !== undefined) result.appId = previous.appId;
+  if (previous.displayName !== undefined) result.displayName = previous.displayName;
+  if (previous.brandSlug !== undefined) result.brandSlug = previous.brandSlug;
   if (previous.version !== undefined) result.version = previous.version;
   if (previous.contractVersion !== undefined) result.contractVersion = previous.contractVersion;
   if (previous.executionMode !== undefined) result.executionMode = previous.executionMode;
@@ -125,6 +132,8 @@ export function startDevSpaceStatus(options: DevSpaceStatusOptions): () => void 
   const metadata: Partial<DevSpaceStatus> = config
     ? {
         appId: "openbot",
+        displayName: DEVSPACE_ASSISTANT_APP_NAME,
+        brandSlug: DEVSPACE_ASSISTANT_APP_SLUG,
         version: DEVSPACE_RELEASE.version,
         contractVersion: DEVSPACE_CONTRACT_VERSION,
         executionMode: config.executionMode,

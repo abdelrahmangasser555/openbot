@@ -7,3 +7,7 @@
 ### Fixed
 
 - Clear the DevSpace running status after a clean stop.
+
+### Changed
+
+- Name the DevSpace assistant app Devsist, keeping existing integrations and data paths.

@@ -3,6 +3,7 @@ import { existsSync, openSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
+import { DEVSPACE_ASSISTANT_APP_NAME } from "../../src/main/devspace/brand";
 import { type DevSpaceConfig, readDevSpaceConfig } from "../../src/main/devspace/config";
 import { runningDevSpacePid } from "../../src/main/devspace/instance";
 import { assertDevSpaceRelease } from "../../src/main/devspace/release";
@@ -44,7 +45,7 @@ try {
 ensureDevSpacePaths(paths);
 const running = runningDevSpacePid(paths);
 if (running !== null) {
-  logger.error(`OpenBot is already running for this data directory (pid ${running}).`);
+  logger.error(`${DEVSPACE_ASSISTANT_APP_NAME} is already running for this data directory (pid ${running}).`);
   process.exit(1);
 }
 const logFd = openSync(paths.logFile, "a");
@@ -87,7 +88,7 @@ const child = spawn(command, args, {
   stdio: ["ignore", logFd, logFd],
 });
 if (!child.pid) {
-  logger.error("OpenBot did not start.");
+  logger.error(`${DEVSPACE_ASSISTANT_APP_NAME} did not start.`);
   process.exit(1);
 }
 writeFileSync(paths.pidFile, `${child.pid}\n`);

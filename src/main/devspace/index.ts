@@ -1,3 +1,4 @@
+export { DEVSPACE_ASSISTANT_APP_NAME, DEVSPACE_ASSISTANT_APP_SLUG, devSpaceBrandText } from "./brand";
 export { readDevSpaceConfig } from "./config";
 export { devSpaceEnabled } from "./enabled";
 export {
