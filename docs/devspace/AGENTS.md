@@ -22,6 +22,8 @@ All other DevSpace code is in new files:
 - `src/main/devspace/`
 - `scripts/devspace/`
 - `docs/devspace/`
+- `.cursor/skills/sync/` and `.cursor/skills/versioning/`, with discovery links in
+  `.agents/skills/` (also available through `.claude/skills/`)
 
 Licence files and notices stay as upstream wrote them.
 
@@ -35,16 +37,18 @@ for the upstream project or unchanged technical identifiers.
 
 ## Take a new upstream version
 
-1. Check out `main` and fast-forward it to the new upstream `main`. Do not add
-   DevSpace commits on `main`.
-2. Check out `devspace` and merge or rebase `main` into it.
-3. If `src/main/application-services.ts` moved, put the four hooks back at the
-   same jobs: setup file, provider environment, after agent start, status file.
-4. Run the upstream tests with DevSpace off.
-5. Run `bun scripts/devspace/e2e.ts` with DevSpace on.
+Follow the [sync skill](../../.cursor/skills/sync/SKILL.md). It updates fork `main`
+from upstream, integrates it on a separate branch from `devspace`, and opens a pull
+request into `devspace`. Keep all DevSpace-owned files and preserve the four gated
+hooks in `src/main/application-services.ts`. If upstream changed
+`.github/workflows/`, the owner syncs through the GitHub UI first.
 
-Prefer a merge of `main` into `devspace` when the history must stay easy to
-follow. Rebase only when the owner asks.
+Record notable upstream updates in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
+## Versions and releases
+
+Follow the [versioning skill](../../.cursor/skills/versioning/SKILL.md). Devsist
+versions use `<upstream-semver>-devspace.<N>`.
 
 ## Roll back
 

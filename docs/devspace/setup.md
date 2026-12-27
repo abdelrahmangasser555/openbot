@@ -21,6 +21,12 @@ the OS Dev Box launch and release contract, see [modes and releases](modes-and-r
 DevSpace is off unless `OPENBOT_DEVSPACE=1`. Without that flag, the app behaves as
 upstream OpenBot.
 
+## Sync and releases
+
+- [Sync with upstream OpenBot](../../.cursor/skills/sync/SKILL.md)
+- [Version and release Devsist](../../.cursor/skills/versioning/SKILL.md)
+- [Devsist release notes](RELEASE_NOTES.md)
+
 ## Start
 
 Keep all data in one directory:
