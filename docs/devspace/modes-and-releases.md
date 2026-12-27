@@ -154,6 +154,11 @@ capabilities, and the launch contract. \`adminRelease\` contains the \`appId\`,
 \`version\`, \`channel\`, and \`notes\` fields used by Admin Releases. Channels are
 \`stable\`, \`beta\`, and \`canary\`.
 
+For version numbers, git tags, and GitHub Releases, follow the
+[versioning skill](../../.cursor/skills/versioning/SKILL.md). Record each release in
+[RELEASE_NOTES.md](RELEASE_NOTES.md). To bring in upstream OpenBot changes, follow the
+[sync skill](../../.cursor/skills/sync/SKILL.md).
+
 To update or roll back:
 
 1. Wait until Devsist is idle, or ask the user before interrupting work.
