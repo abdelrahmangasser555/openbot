@@ -137,37 +137,59 @@ Unpackaged preview, development host sign-in, Electron processes only:
 
 ## Dev Box launcher HTTP
 
-OS Dev Box starts Devsist with `DEVSPACE_APP_ID=openbot`, `PORT` (default 3198),
-and a one-time `dsh_` ticket in the `Authorization` header or in
-`DEVSPACE_TOKEN_FILE` (mode 0600). The ticket must not appear in a query string.
-Devsist consumes the ticket at DevSpace
+OS Dev Box opens Devsist in its own native window (a Tauri `WebviewWindow`, or a
+browser window in web mode). The window loads the local Devsist origin. The
+address must not contain a token.
+
+The launcher spawn command is `bun run devspace:start` (`bun scripts/devspace/start.ts`).
+It stays in the foreground: it binds `PORT` (default 3198), writes `devsist ready
+port=… origin=…`, starts the Electron agent, and exits only on `SIGTERM`. Pass
+`PORT`, `DEVSPACE_TOKEN_FILE` (mode 0600), workspace, skills, brain, and MCP
+values from the Dev Box launcher.
+
+Hand-off is one of:
+
+- a one-time `dsh_` ticket in the `Authorization` header or in `DEVSPACE_TOKEN_FILE`
+  at process start
+- `POST /devspace/bootstrap` with JSON `{ "code": "dsh_…" }` or form `code=`. The
+  code is single-use, origin-bound, and valid for at most 60 seconds. The
+  response sets an `httpOnly` `SameSite=Strict` `DevsistSession` cookie and
+  redirects to `/`.
+
+The ticket must not appear in a query string. Devsist consumes it at DevSpace
 `POST /internal/launcher/handoff/consume`, then answers `GET /health` when it can
 serve. `POST /open` with `{ "kind": "chat", "chatId": "brain-today" }` opens the
-morning briefing. CSP `frame-ancestors` allows only Dev Box origins from
-`DEVSPACE_FRAME_ANCESTORS`, `DEVELOPER_ORIGIN`, and `ADMIN_ORIGIN`.
+morning briefing. CSP `frame-ancestors` still lists only Dev Box origins from
+`DEVSPACE_FRAME_ANCESTORS`, `DEVELOPER_ORIGIN`, and `ADMIN_ORIGIN`. The native
+window does not need to be framed.
 
-To run the HTTP surface without Electron:
+HTTP-only window origin (no Electron):
 
 ```sh
 export OPENBOT_DEVSPACE=1
 export DEVSPACE_LAUNCHER=1
 export DEVSPACE_APP_ID=openbot
-export DEVSPACE_TOKEN=...
+export DEVSPACE_TOKEN_FILE=/run/devspace/openbot.token
 export DEVSPACE_AI_PROXY_URL=https://proxy.example
 export DEVSPACE_WORKSPACES_DIR=/workspaces
 export DEVSPACE_SKILLS_DIR=/workspaces/.devspace/skills
 export DEVSPACE_BRAIN_DIR=/workspaces/.devspace/brain
 export MCP_GATEWAY_URL=http://127.0.0.1:3200/mcp
 export PORT=3198
-bun scripts/devspace/serve.ts
+bun run devspace:serve
 ```
 
-HTTP launcher on this machine (`bun scripts/devspace/serve.ts`, Node process only):
+Playwright check: `bun scripts/devspace/launcher-ui-e2e.ts`. Screenshots are in
+[docs/devspace/screenshots/](screenshots/).
+
+Measured on this machine (`bun scripts/devspace/launcher-ui-e2e.ts`):
 
 | Sample | Result |
 | --- | --- |
-| Cold start to `GET /health` 200 | 88 ms |
-| Idle RSS | 38.5 MB |
+| HTTP `devspace:serve` cold start to `GET /health` 200 | 57 ms |
+| HTTP idle RSS | 41.3 MB |
+| `devspace:start` (HTTP parent + Electron) cold start to `GET /health` 200 | 215 ms |
+| `devspace:start` idle RSS (process tree) | 1773 MB |
 
 The Electron preview idle RSS remains in [Memory with one bot](#memory-with-one-bot).
 
