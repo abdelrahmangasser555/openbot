@@ -367,7 +367,7 @@ describe("DevSpace native-window bootstrap", () => {
     const cookie = box.headers.get("set-cookie") ?? "";
     expect(cookie).toMatch(/DevsistSession=/);
     expect(cookie).toMatch(/HttpOnly/i);
-    expect(cookie).toMatch(/SameSite=Strict/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
     expect(cookie).not.toContain(TICKET);
     const sessionId = /DevsistSession=([^;]+)/.exec(cookie)?.[1] ?? "";
     expect(sessionId.length).toBeGreaterThan(8);

@@ -156,7 +156,7 @@ Hand-off is one of:
   at process start
 - `POST /devspace/bootstrap` with JSON `{ "code": "dsh_…" }` or form `code=`. The
   code is single-use, origin-bound, and valid for at most 60 seconds. The
-  response sets an `httpOnly` `SameSite=Strict` `DevsistSession` cookie and
+  response sets an `httpOnly` `SameSite=Lax` `DevsistSession` cookie and
   redirects to `/`.
 
 The ticket must not appear in a query string. Devsist consumes it at DevSpace

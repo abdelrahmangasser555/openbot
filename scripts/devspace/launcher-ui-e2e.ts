@@ -263,8 +263,8 @@ try {
   });
   if (boot.status() !== 303) throw new Error(`Bootstrap returned ${boot.status()} instead of 303.`);
   const cookie = boot.headers()["set-cookie"] ?? "";
-  if (!/HttpOnly/i.test(cookie) || !/SameSite=Strict/i.test(cookie))
-    throw new Error("Bootstrap cookie is missing HttpOnly SameSite=Strict.");
+  if (!/HttpOnly/i.test(cookie) || !/SameSite=Lax/i.test(cookie))
+    throw new Error("Bootstrap cookie is missing HttpOnly SameSite=Lax.");
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("text=Morning briefing");
   const body = await page.locator("body").innerText();

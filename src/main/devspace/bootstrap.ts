@@ -1,8 +1,14 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
-import { isString } from "@openbot/contracts/runtime-values";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { registerSecretValue } from "@openbot/logging";
 import type { DevSpaceHandoffSession } from "./handoff";
+
+export interface DevSpaceBootstrapOpen {
+  kind: "chat";
+  chatId: string;
+}
+
 import { readJsonText } from "./json";
 
 export const BOOTSTRAP_TTL_MS = 60_000;
@@ -49,7 +55,7 @@ export function parseSessionCookie(header: string | undefined): string {
 }
 
 export function sessionCookieHeader(id: string): string {
-  return `${SESSION_COOKIE}=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`;
+  return `${SESSION_COOKIE}=${id}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`;
 }
 
 export function codeFromBootstrapBody(text: string): string {
@@ -57,13 +63,44 @@ export function codeFromBootstrapBody(text: string): string {
   if (!trimmed) return "";
   if (trimmed.startsWith("{")) {
     const parsed = readJsonText(trimmed);
-    return parsed && isString(parsed.code) ? parsed.code.trim() : "";
+    if (!parsed) return "";
+    if (isString(parsed.code) && parsed.code.trim()) return parsed.code.trim();
+    if (isString(parsed.ticket) && parsed.ticket.trim()) return parsed.ticket.trim();
+    return "";
   }
-  return (new URLSearchParams(trimmed).get("code") ?? "").trim();
+  const params = new URLSearchParams(trimmed);
+  return (params.get("code") ?? params.get("ticket") ?? "").trim();
+}
+
+function asOpenRequest(value: unknown): DevSpaceBootstrapOpen | null {
+  if (!isDynamicRecord(value) || value.kind !== "chat" || !isString(value.chatId) || !value.chatId.trim()) {
+    return null;
+  }
+  return { kind: "chat", chatId: value.chatId.trim() };
+}
+
+export function openFromBootstrapBody(text: string): DevSpaceBootstrapOpen | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("{")) {
+    const parsed = readJsonText(trimmed);
+    return asOpenRequest(parsed?.open);
+  }
+  const rawOpen = new URLSearchParams(trimmed).get("open");
+  if (!rawOpen) return null;
+  return asOpenRequest(readJsonText(rawOpen));
 }
 
 export function requestOrigin(request: IncomingMessage): string {
-  return stripSlash(headerValue(request.headers.origin) ?? "");
+  const origin = stripSlash(headerValue(request.headers.origin) ?? "");
+  if (origin) return origin;
+  const referer = headerValue(request.headers.referer)?.trim();
+  if (!referer) return "";
+  try {
+    return stripSlash(new URL(referer).origin);
+  } catch {
+    return "";
+  }
 }
 
 export function hostOrigin(request: IncomingMessage, fallback: string): string {

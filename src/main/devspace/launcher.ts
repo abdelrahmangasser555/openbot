@@ -9,6 +9,7 @@ import {
   DevSpaceBootstrapError,
   DevSpaceBootstrapStore,
   hostOrigin,
+  openFromBootstrapBody,
   originAllowed,
   parseSessionCookie,
   requestOrigin,
@@ -185,7 +186,7 @@ function appHtml(input: {
     return `<!doctype html>
 <html lang="en-GB">
 <meta charset="utf-8">
-<title>Devsist</title>
+<title>Devsist — DevSpace</title>
 <body>
 <main>
   <h1>Devsist</h1>
@@ -210,11 +211,11 @@ function appHtml(input: {
   return `<!doctype html>
 <html lang="en-GB">
 <meta charset="utf-8">
-<title>Devsist</title>
+<title>Devsist — DevSpace</title>
 <style>
   html, body { margin: 0; height: 100%; font-family: ui-sans-serif, system-ui, sans-serif; background: #111; color: #f4f4f5; }
   body { display: grid; grid-template-columns: 16rem 1fr; }
-  aside { background: #1c1c1f; padding: 1rem; border-right: 1px solid #2a2a2e; }
+  aside { background: #1c1c1f; padding: 1rem; border-right: 1px solid #2a2a2e; overflow-wrap: anywhere; }
   main { padding: 1.5rem; overflow: auto; }
   h1, h2 { font-weight: 600; }
   a { color: #e4e4e7; }
@@ -393,6 +394,15 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
         send(response, 200, { accepted: true, open: lastOpen }, environment);
         return;
       }
+      if (request.method === "GET" && url.pathname === BOOTSTRAP_PATH) {
+        send(
+          response,
+          405,
+          { error: "Use POST /devspace/bootstrap with a code in the body.", code: "method_not_allowed" },
+          environment,
+        );
+        return;
+      }
       if (request.method === "POST" && url.pathname === BOOTSTRAP_PATH) {
         if (!serving) {
           send(response, 503, { error: "unready", code: "unready" }, environment);
@@ -404,7 +414,9 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
           send(response, 403, { error: "Bootstrap origin is not allowed.", code: "invalid_origin" }, environment);
           return;
         }
-        const code = codeFromBootstrapBody(await readBody(request));
+        const rawBody = await readBody(request);
+        const code = codeFromBootstrapBody(rawBody) || ticketFromRequest(request);
+        const bootOpen = openFromBootstrapBody(rawBody);
         try {
           let handoff: DevSpaceHandoffSession;
           try {
@@ -419,6 +431,9 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
             const next = await consume(code, launcherOrigin);
             if (!next) throw error;
             handoff = bootstrap.consume(code, launcherOrigin);
+          }
+          if (bootOpen) {
+            lastOpen = isBrainTodayChat(bootOpen.chatId) ? { kind: "chat", chatId: brainTodayChatId() } : bootOpen;
           }
           sendRedirect(response, "/", environment, sessionCookieHeader(bootstrap.putCookie(handoff)));
         } catch (error) {
