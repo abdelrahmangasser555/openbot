@@ -3,6 +3,17 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, join } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { registerSecretValue } from "@openbot/logging";
+import {
+  BOOTSTRAP_PATH,
+  codeFromBootstrapBody,
+  DevSpaceBootstrapError,
+  DevSpaceBootstrapStore,
+  hostOrigin,
+  originAllowed,
+  parseSessionCookie,
+  requestOrigin,
+  sessionCookieHeader,
+} from "./bootstrap";
 import { brainTodayChatId, type DevSpaceBriefing, isBrainTodayChat, loadMorningBriefing } from "./briefing";
 import { type DevSpaceConfig, isHttpUrl, readDevSpaceConfig } from "./config";
 import { confineDevSpacePath, hostWorkspaceRoot, mapVirtualToHost, virtualWorkspaceRoot } from "./confine";
@@ -49,6 +60,7 @@ export interface DevSpaceLauncherOptions {
   config?: DevSpaceConfig | null;
   consume?: (ticket: string) => Promise<DevSpaceHandoffSession>;
   log?: (line: string) => void;
+  now?: () => number;
 }
 
 let running: DevSpaceLauncher | null = null;
@@ -66,6 +78,7 @@ export function frameAncestors(environment: NodeJS.ProcessEnv = process.env): st
 }
 
 export function launcherPort(environment: NodeJS.ProcessEnv = process.env): number | null {
+  if (environment.DEVSPACE_HTTP_PARENT === "1") return null;
   const launched =
     environment.DEVSPACE_APP_ID === "openbot" ||
     Boolean(environment.DEVSPACE_LAUNCHER_ORIGIN?.trim()) ||
@@ -92,13 +105,37 @@ function send(response: ServerResponse, status: number, body: unknown, environme
   response.end(typeof body === "string" ? body : JSON.stringify(body));
 }
 
-function sendHtml(response: ServerResponse, html: string, environment: NodeJS.ProcessEnv): void {
-  response.writeHead(200, {
+function sendHtml(
+  response: ServerResponse,
+  html: string,
+  environment: NodeJS.ProcessEnv,
+  cookie?: string,
+  status = 200,
+): void {
+  const headers: { [name: string]: string } = {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
     "content-security-policy": contentSecurityPolicy(environment),
-  });
+  };
+  if (cookie) headers["set-cookie"] = cookie;
+  response.writeHead(status, headers);
   response.end(html);
+}
+
+function sendRedirect(
+  response: ServerResponse,
+  location: string,
+  environment: NodeJS.ProcessEnv,
+  cookie?: string,
+): void {
+  const headers: { [name: string]: string } = {
+    location,
+    "cache-control": "no-store",
+    "content-security-policy": contentSecurityPolicy(environment),
+  };
+  if (cookie) headers["set-cookie"] = cookie;
+  response.writeHead(303, headers);
+  response.end();
 }
 
 function urlOf(request: IncomingMessage, origin: string): URL {
@@ -126,26 +163,77 @@ function escapeHtml(value: string): string {
   return value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;");
 }
 
-function embedHtml(input: {
+function chatsOf(lastOpen: DevSpaceOpenRequest | null): { id: string; title: string }[] {
+  const chats = [
+    { id: brainTodayChatId(), title: "Chat: brain-today" },
+    { id: "assistant", title: "Assistant" },
+  ];
+  if (lastOpen && !chats.some((chat) => chat.id === lastOpen.chatId)) {
+    chats.push({ id: lastOpen.chatId, title: `Chat: ${lastOpen.chatId}` });
+  }
+  return chats;
+}
+
+function appHtml(input: {
   briefing: DevSpaceBriefing | null;
   lastOpen: DevSpaceOpenRequest | null;
   ready: boolean;
+  userName: string;
+  needsBootstrap: boolean;
 }): string {
-  const openLabel = input.lastOpen ? `Chat: ${input.lastOpen.chatId}` : "";
-  const briefing = input.briefing;
-  const card = briefing
-    ? `<section><h2>Morning briefing</h2><p><a href="/workspaces/.devspace/brain">${escapeHtml(briefing.folderLabel)}</a></p><pre>${escapeHtml(briefing.markdown)}</pre></section>`
-    : "";
-  return `<!doctype html>
+  if (input.needsBootstrap) {
+    return `<!doctype html>
 <html lang="en-GB">
 <meta charset="utf-8">
 <title>Devsist</title>
 <body>
 <main>
   <h1>Devsist</h1>
+  <p>Open this window from Dev Box. Do not put a token in the address.</p>
+</main>
+</body>
+</html>`;
+  }
+  const userName = input.userName.trim() || "user";
+  const chats = chatsOf(input.lastOpen);
+  const activeId = input.lastOpen?.chatId || brainTodayChatId();
+  const briefing = input.briefing;
+  const card = briefing
+    ? `<article class="briefing"><h2>Morning briefing</h2><p><a href="/workspaces/.devspace/brain">${escapeHtml(briefing.folderLabel)}</a></p><pre>${escapeHtml(briefing.markdown)}</pre></article>`
+    : `<article class="briefing"><h2>Morning briefing</h2><p>No digest yet for ${escapeHtml(userName)}.</p></article>`;
+  const chatItems = chats
+    .map(
+      (chat) =>
+        `<li${chat.id === activeId ? ' aria-current="page"' : ""}><a href="/?chat=${encodeURIComponent(chat.id)}">${escapeHtml(chat.title)}</a></li>`,
+    )
+    .join("");
+  return `<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<title>Devsist</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: ui-sans-serif, system-ui, sans-serif; background: #111; color: #f4f4f5; }
+  body { display: grid; grid-template-columns: 16rem 1fr; }
+  aside { background: #1c1c1f; padding: 1rem; border-right: 1px solid #2a2a2e; }
+  main { padding: 1.5rem; overflow: auto; }
+  h1, h2 { font-weight: 600; }
+  a { color: #e4e4e7; }
+  pre { white-space: pre-wrap; }
+  .briefing { background: #18181b; padding: 1rem; border-radius: 0.75rem; }
+  ul { list-style: none; padding: 0; }
+  li[aria-current="page"] a { font-weight: 700; }
+</style>
+<body>
+<aside>
+  <h1>Devsist</h1>
+  <p>${escapeHtml(userName)}</p>
   <p>${input.ready ? "ready" : "starting"}</p>
+  <h2>Chats</h2>
+  <ul>${chatItems}</ul>
+</aside>
+<main>
   ${card}
-  <p id="open">${escapeHtml(openLabel)}</p>
+  <p id="open">${escapeHtml(input.lastOpen ? `Chat: ${input.lastOpen.chatId}` : "Chat: brain-today")}</p>
 </main>
 </body>
 </html>`;
@@ -229,9 +317,10 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
   let lastOpen: DevSpaceOpenRequest | null = null;
   let briefing: DevSpaceBriefing | null = null;
   let serving = false;
+  const bootstrap = new DevSpaceBootstrapStore(options.now);
   const hostRoot = hostWorkspaceRoot(config.workspacesDir || virtualWorkspaceRoot(environment), environment);
 
-  const consume = async (ticket: string): Promise<DevSpaceHandoffSession | null> => {
+  const consume = async (ticket: string, launcherOrigin: string): Promise<DevSpaceHandoffSession | null> => {
     if (ticket && ticket === acceptedTicket) return session;
     const next = options.consume ? await options.consume(ticket) : await consumeHandoffTicket(ticket, environment);
     session = next;
@@ -242,6 +331,7 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
       if (!environment[name]) environment[name] = value;
     }
     registerSecretValue(ticket);
+    bootstrap.register(ticket, launcherOrigin, next);
     return next;
   };
 
@@ -250,14 +340,14 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
     void (async () => {
       const origin = `http://${host}:${boundPort}`;
       const url = urlOf(request, origin);
-      if (url.searchParams.has("token") || url.searchParams.has("ticket")) {
+      if (url.searchParams.has("token") || url.searchParams.has("ticket") || url.searchParams.has("code")) {
         send(response, 400, { error: "token must not appear in the URL" }, environment);
         return;
       }
       const headerTicket = ticketFromRequest(request);
       if (headerTicket) {
         try {
-          await consume(headerTicket);
+          await consume(headerTicket, origin);
         } catch (error) {
           if (error instanceof DevSpaceHandoffError) {
             send(
@@ -303,19 +393,73 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
         send(response, 200, { accepted: true, open: lastOpen }, environment);
         return;
       }
+      if (request.method === "POST" && url.pathname === BOOTSTRAP_PATH) {
+        if (!serving) {
+          send(response, 503, { error: "unready", code: "unready" }, environment);
+          return;
+        }
+        const launcherOrigin = hostOrigin(request, origin);
+        const originHeader = requestOrigin(request);
+        if (!originAllowed(originHeader, launcherOrigin, frameAncestors(environment))) {
+          send(response, 403, { error: "Bootstrap origin is not allowed.", code: "invalid_origin" }, environment);
+          return;
+        }
+        const code = codeFromBootstrapBody(await readBody(request));
+        try {
+          let handoff: DevSpaceHandoffSession;
+          try {
+            handoff = bootstrap.consume(code, launcherOrigin);
+          } catch (error) {
+            if (
+              !(error instanceof DevSpaceBootstrapError) ||
+              error.code !== "handoff_expired" ||
+              !isDevSpaceHandoffTicket(code)
+            )
+              throw error;
+            const next = await consume(code, launcherOrigin);
+            if (!next) throw error;
+            handoff = bootstrap.consume(code, launcherOrigin);
+          }
+          sendRedirect(response, "/", environment, sessionCookieHeader(bootstrap.putCookie(handoff)));
+        } catch (error) {
+          if (error instanceof DevSpaceBootstrapError || error instanceof DevSpaceHandoffError) {
+            send(
+              response,
+              error.status,
+              { error: redactDevSpaceSecrets(error.message), code: error.code },
+              environment,
+            );
+            return;
+          }
+          throw error;
+        }
+        return;
+      }
       if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/embed")) {
         if (!serving) {
           send(response, 503, { error: "unready", code: "unready" }, environment);
           return;
         }
+        const cookieHeader = Array.isArray(request.headers.cookie) ? request.headers.cookie[0] : request.headers.cookie;
+        const cookieSession = bootstrap.sessionForCookie(parseSessionCookie(cookieHeader));
+        let issuedCookie: string | undefined;
+        if (!cookieSession && session && headerTicket) {
+          issuedCookie = sessionCookieHeader(bootstrap.putCookie(session));
+        }
+        const userName = session?.userName || environment.DEVSPACE_USER_NAME?.trim() || config.userName || "user";
+        const needsBootstrap = Boolean(session) && !cookieSession && !issuedCookie;
         sendHtml(
           response,
-          embedHtml({
+          appHtml({
             briefing,
             lastOpen,
             ready: serving,
+            userName,
+            needsBootstrap,
           }),
           environment,
+          issuedCookie,
+          needsBootstrap ? 401 : 200,
         );
         return;
       }
@@ -352,7 +496,7 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
 
   try {
     const ticket = await readProcessHandoffTicket(environment);
-    if (ticket) session = await consume(ticket);
+    if (ticket) session = await consume(ticket, origin);
     serving = true;
   } catch (error) {
     serving = false;
