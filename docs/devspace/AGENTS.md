@@ -15,7 +15,7 @@ work across branches that need a merge to run.
 
 | File | Why |
 | --- | --- |
-| `src/main/application-services.ts` | Four hooks, all no-ops unless `OPENBOT_DEVSPACE=1`: write setup before the first read, merge proxy variables into the provider environment, run first-start setup after agents start, write the ready and idle status file. |
+| `src/main/application-services.ts` | Five hooks, all no-ops unless `OPENBOT_DEVSPACE=1`: write setup before the first read, merge proxy variables into the provider environment, run first-start setup after agents start, write the ready and idle status file, and stop the launcher HTTP server on teardown. |
 
 All other DevSpace code is in new files:
 
@@ -39,7 +39,7 @@ for the upstream project or unchanged technical identifiers.
 
 Follow the [sync skill](../../.cursor/skills/sync/SKILL.md). It updates fork `main`
 from upstream, integrates it on a separate branch from `devspace`, and opens a pull
-request into `devspace`. Keep all DevSpace-owned files and preserve the four gated
+request into `devspace`. Keep all DevSpace-owned files and preserve the five gated
 hooks in `src/main/application-services.ts`. If upstream changed
 `.github/workflows/`, the owner syncs through the GitHub UI first.
 
@@ -66,6 +66,8 @@ With DevSpace on, a fresh start gives one bot, the bot answers through the proxy
 and a tool call reaches the MCP server. A stop and start keeps that data.
 `bun run test:desktop -- src/main/devspace/overlay.test.ts` covers the flag-off
 path, URL checks, token scope, status, and start or stop.
+`bun run test:desktop -- src/main/devspace/launcher.test.ts` covers Dev Box
+hand-off, health, CSP, symlink confinement, briefing, and log redaction.
 
 The first bot uses Claude Sonnet 5.5, because that is the model the bundled Claude
 CLI lists. Claude Sonnet 5.6 is kept at create time, then OpenBot switches it after

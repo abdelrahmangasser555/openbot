@@ -135,6 +135,42 @@ Unpackaged preview, development host sign-in, Electron processes only:
 | Idle, ready | 1799 MB | 1052 MB |
 | After one Claude turn | 2025 MB | 1225 MB |
 
+## Dev Box launcher HTTP
+
+OS Dev Box starts Devsist with `DEVSPACE_APP_ID=openbot`, `PORT` (default 3198),
+and a one-time `dsh_` ticket in the `Authorization` header or in
+`DEVSPACE_TOKEN_FILE` (mode 0600). The ticket must not appear in a query string.
+Devsist consumes the ticket at DevSpace
+`POST /internal/launcher/handoff/consume`, then answers `GET /health` when it can
+serve. `POST /open` with `{ "kind": "chat", "chatId": "brain-today" }` opens the
+morning briefing. CSP `frame-ancestors` allows only Dev Box origins from
+`DEVSPACE_FRAME_ANCESTORS`, `DEVELOPER_ORIGIN`, and `ADMIN_ORIGIN`.
+
+To run the HTTP surface without Electron:
+
+```sh
+export OPENBOT_DEVSPACE=1
+export DEVSPACE_LAUNCHER=1
+export DEVSPACE_APP_ID=openbot
+export DEVSPACE_TOKEN=...
+export DEVSPACE_AI_PROXY_URL=https://proxy.example
+export DEVSPACE_WORKSPACES_DIR=/workspaces
+export DEVSPACE_SKILLS_DIR=/workspaces/.devspace/skills
+export DEVSPACE_BRAIN_DIR=/workspaces/.devspace/brain
+export MCP_GATEWAY_URL=http://127.0.0.1:3200/mcp
+export PORT=3198
+bun scripts/devspace/serve.ts
+```
+
+HTTP launcher on this machine (`bun scripts/devspace/serve.ts`, Node process only):
+
+| Sample | Result |
+| --- | --- |
+| Cold start to `GET /health` 200 | 88 ms |
+| Idle RSS | 38.5 MB |
+
+The Electron preview idle RSS remains in [Memory with one bot](#memory-with-one-bot).
+
 ## Local stand-ins
 
 ```sh

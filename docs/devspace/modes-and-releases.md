@@ -53,8 +53,16 @@ Give both Devsist and the local G3 Code sidecar the same
 | \`DEVSPACE_SUBSCRIPTION_MODE\` | Compatible with G3 Code: \`pooled\` means \`remote\`, \`personal\` means \`local\`. Conflicting mode settings stop startup. |
 | \`DEVSPACE_TOKEN\` | Scoped DevSpace user token. Required in remote mode. |
 | \`DEVSPACE_AI_PROXY_URL\` | DevSpace AI proxy base URL. Required in remote mode; ignored in local mode. |
-| \`DEVSPACE_MCP_GATEWAY_URL\` | Optional DevSpace MCP gateway URL. |
+| \`DEVSPACE_MCP_GATEWAY_URL\` | Optional DevSpace MCP gateway URL. \`MCP_GATEWAY_URL\` is an alias. |
 | \`DEVSPACE_MCP_CONFIG\` | Optional generated MCP configuration file. Accepts \`http\` and \`streamable-http\`, with headers as an object or a list. The DevSpace bearer token placeholder is resolved only for trusted servers. |
+| \`DEVSPACE_WORKSPACE_ROOT\` | Virtual workspace root. Defaults to \`/workspaces\`. \`WORKSPACE_ROOT\` is an alias. |
+| \`DEVSPACE_SKILLS_DIR\` | Canonical skills folder. Defaults to \`/workspaces/.devspace/skills\`. Follows symbolic links. Does not copy files. |
+| \`DEVSPACE_BRAIN_DIR\` | Canonical brain folder. Defaults to \`/workspaces/.devspace/brain\`. |
+| \`DEVSPACE_TOKEN_FILE\` | Path to a mode \`0600\` file with a one-time \`dsh_\` hand-off ticket. Never a query string. |
+| \`DEVSPACE_FRAME_ANCESTORS\` | Space-separated Dev Box origins for CSP \`frame-ancestors\`. |
+| \`DEVSPACE_USER_NAME\` | Display name for the morning briefing folder label \`[username]/\`. |
+| \`PORT\` | Launcher HTTP port when \`DEVSPACE_APP_ID=openbot\`. Defaults to 3198. \`HOST\` defaults to \`127.0.0.1\`. |
+| \`DEVSPACE_HANDOFF_URL\` | Optional full URL for \`POST\` consume. Defaults to \`{DEVSPACE_API_URL}/internal/launcher/handoff/consume\`. |
 | \`DEVSPACE_WORKSPACES_DIR\` | Absolute shared folder. Defaults to \`/workspaces\` in explicit remote mode and \`DEVSPACE_USER_HOME/DevSpace/workspaces\` in local mode. |
 | \`DEVSPACE_USER_HOME\` | The user's original home in local mode. Set automatically by the launcher. |
 | \`DEVSPACE_API_URL\` | Optional DevSpace API base URL used to derive remote G3 Code endpoints. |
