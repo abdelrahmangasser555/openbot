@@ -312,6 +312,108 @@ describe("DevSpace secret redaction", () => {
   });
 });
 
+describe("DevSpace native-window bootstrap", () => {
+  it("sets an httpOnly cookie from a one-time origin-bound code and rejects replay, expiry, and query codes", async () => {
+    const root = directory();
+    mkdirSync(join(root, ".devspace", "brain", "digests"), { recursive: true });
+    writeFileSync(
+      join(root, ".devspace", "brain", "digests", "2026-12-31.md"),
+      "# 31 December\nShipped the launcher.\n",
+    );
+    const api = await listenMock((request, response, url) => {
+      if (request.method !== "POST" || url.pathname !== "/internal/launcher/handoff/consume") {
+        json(response, 404, {});
+        return;
+      }
+      json(response, 200, sessionBody());
+    });
+    let now = 1_000;
+    const env = enabledEnv(root, {
+      DEVSPACE_API_URL: api.origin,
+      DEVSPACE_TOKEN: TICKET,
+      DEVSPACE_USER_NAME: "alice",
+      DEVSPACE_FRAME_ANCESTORS: "http://127.0.0.1:1421",
+    });
+    const logs: string[] = [];
+    const launcher = await startDevSpaceLauncher({
+      environment: env,
+      config: readDevSpaceConfig(env),
+      log: (line) => logs.push(line),
+      now: () => now,
+    });
+    if (!launcher) throw new Error("launcher did not start");
+    expect((await fetch(`${launcher.origin}/health`)).status).toBe(200);
+    const splash = await fetch(launcher.origin);
+    expect(splash.status).toBe(401);
+    expect(await splash.text()).toContain("Do not put a token in the address");
+    const query = await fetch(`${launcher.origin}/devspace/bootstrap?code=${TICKET}`, { method: "POST" });
+    expect(query.status).toBe(400);
+    const wrongOrigin = await fetch(`${launcher.origin}/devspace/bootstrap`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://evil.example" },
+      body: JSON.stringify({ code: TICKET }),
+      redirect: "manual",
+    });
+    expect(wrongOrigin.status).toBe(403);
+    expect(await wrongOrigin.json()).toMatchObject({ code: "invalid_origin" });
+    const box = await fetch(`${launcher.origin}/devspace/bootstrap`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://127.0.0.1:1421" },
+      body: JSON.stringify({ code: TICKET }),
+      redirect: "manual",
+    });
+    expect(box.status).toBe(303);
+    expect(box.headers.get("location")).toBe("/");
+    const cookie = box.headers.get("set-cookie") ?? "";
+    expect(cookie).toMatch(/DevsistSession=/);
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Strict/i);
+    expect(cookie).not.toContain(TICKET);
+    const sessionId = /DevsistSession=([^;]+)/.exec(cookie)?.[1] ?? "";
+    expect(sessionId.length).toBeGreaterThan(8);
+    const app = await fetch(launcher.origin, { headers: { cookie: `DevsistSession=${sessionId}` } });
+    expect(app.status).toBe(200);
+    const html = await app.text();
+    expect(html).toContain("Morning briefing");
+    expect(html).toContain("[alice]/");
+    expect(html).toContain("Shipped the launcher.");
+    expect(html).toContain("Chat: brain-today");
+    expect(html).toContain("Assistant");
+    expect(html).not.toContain(TICKET);
+    const replay = await fetch(`${launcher.origin}/devspace/bootstrap`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: launcher.origin },
+      body: `code=${TICKET}`,
+      redirect: "manual",
+    });
+    expect(replay.status).toBe(401);
+    expect(await replay.json()).toMatchObject({ code: "handoff_consumed" });
+    await stopDevSpaceLauncher();
+    const expiredEnv = enabledEnv(root, {
+      DEVSPACE_API_URL: api.origin,
+      DEVSPACE_TOKEN: TICKET,
+    });
+    now = 1_000;
+    const expired = await startDevSpaceLauncher({
+      environment: expiredEnv,
+      config: readDevSpaceConfig(expiredEnv),
+      now: () => now,
+    });
+    if (!expired) throw new Error("launcher did not restart");
+    now = 1_000 + 60_001;
+    const late = await fetch(`${expired.origin}/devspace/bootstrap`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: expired.origin },
+      body: JSON.stringify({ code: TICKET }),
+      redirect: "manual",
+    });
+    expect(late.status).toBe(401);
+    expect(await late.json()).toMatchObject({ code: "handoff_expired" });
+    expect(logs.join("\n")).not.toContain(TICKET);
+    expect(logs.join("\n")).not.toMatch(/dsh_/);
+  });
+});
+
 describe("DevSpace MCP gateway alias", () => {
   it("accepts MCP_GATEWAY_URL and does not attach a dsh_ ticket to MCP", () => {
     const env = {
