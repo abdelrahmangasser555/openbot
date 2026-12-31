@@ -68,6 +68,9 @@ and a tool call reaches the MCP server. A stop and start keeps that data.
 path, URL checks, token scope, status, and start or stop.
 `bun run test:desktop -- src/main/devspace/launcher.test.ts` covers Dev Box
 hand-off, health, CSP, symlink confinement, briefing, and log redaction.
+`bun run test:desktop -- src/main/devspace/headless.test.ts` covers the Bun
+agent, skill links, and the MCP bridge without Electron.
+`bun run devspace:start` must not start Electron.
 
 The first bot uses Claude Sonnet 5.5, because that is the model the bundled Claude
 CLI lists. Claude Sonnet 5.6 is kept at create time, then OpenBot switches it after

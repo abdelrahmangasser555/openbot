@@ -64,8 +64,7 @@ Give both Devsist and the local G3 Code sidecar the same
 | \`DEVSPACE_FRAME_ANCESTORS\` | Space-separated Dev Box origins for CSP \`frame-ancestors\`. |
 | \`DEVSPACE_USER_NAME\` | Display name for the morning briefing folder label \`[username]/\`. |
 | \`PORT\` | Launcher HTTP port when \`DEVSPACE_APP_ID=openbot\`. Defaults to 3198. \`HOST\` defaults to \`127.0.0.1\`. |
-| \`DEVSPACE_LAUNCHER\` | Set to \`1\` so \`devspace:start\` stays in the foreground, binds \`PORT\`, and starts the Electron agent. |
-| \`DEVSPACE_HTTP_PARENT\` | Set by \`devspace:start\` on the Electron child so only the parent binds \`PORT\`. |
+| \`DEVSPACE_LAUNCHER\` | Set to \`1\` so \`devspace:start\` binds \`PORT\` and stays in the foreground as a Bun process. |
 | \`DEVSPACE_HANDOFF_URL\` | Optional full URL for \`POST\` consume. Defaults to \`{DEVSPACE_API_URL}/internal/launcher/handoff/consume\`. |
 | \`DEVSPACE_WORKSPACES_DIR\` | Absolute shared folder. Defaults to \`/workspaces\` in explicit remote mode and \`DEVSPACE_USER_HOME/DevSpace/workspaces\` in local mode. |
 | \`DEVSPACE_USER_HOME\` | The user's original home in local mode. Set automatically by the launcher. |
@@ -79,7 +78,7 @@ Give both Devsist and the local G3 Code sidecar the same
 | \`DEVSPACE_LOCAL_PROVIDER\` | Initial local Assistant provider: \`claude\` (default) or \`codex\`. |
 | \`DEVSPACE_LOCAL_MODEL\` | Initial local Assistant model. Required for Codex. |
 | \`DEVSPACE_OPENBOT_CONFIG\` | Optional JSON file with non-secret settings. Environment variables override it. |
-| \`DEVSPACE_OPENBOT_EXECUTABLE\` | Packaged Devsist executable for the launcher. Without it, the launcher uses the preview build. |
+| \`DEVSPACE_OPENBOT_EXECUTABLE\` | Ignored. \`devspace:start\` is a Bun process and does not start Electron. |
 | \`DEVSPACE_EXPECTED_VERSION\` | Exact Devsist release expected by OS Dev Box. Startup fails if the build differs. |
 
 The earlier names \`OPENBOT_DEVSPACE_TOKEN\`, \`OPENBOT_DEVSPACE_PROXY_BASE\`,
@@ -139,10 +138,9 @@ bun scripts/devspace/status.ts --json
 bun scripts/devspace/stop.ts
 \`\`\`
 
-When Dev Box sets \`DEVSPACE_APP_ID=openbot\` or \`DEVSPACE_LAUNCHER=1\`, the
-launcher stays in the foreground, prints \`devsist ready port=… origin=…\`, and
-answers \`GET {origin}/health\`. Poll that URL until it returns 200. A daemon
-start without those flags still prints the process id and returns. \`status.ts --json\` exits with 0 only when the process is alive, ready, has a
+\`bun run devspace:start\` is one Bun process. It does not start Electron. It
+prints \`devsist ready port=… origin=… runtime=bun\` and answers
+\`GET {origin}/health\`. Poll that URL until it returns 200. \`status.ts --json\` exits with 0 only when the process is alive, ready, has a
 heartbeat no older than 10 seconds, and matches \`DEVSPACE_EXPECTED_VERSION\` if
 set. The status file contains \`appId\`, \`displayName\`, \`brandSlug\`, \`version\`, \`contractVersion\`,
 \`executionMode\`, \`subscription\`, \`subscriptionLocked\`, \`workspacesDir\`, and

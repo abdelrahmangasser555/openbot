@@ -5,5 +5,5 @@
   the morning briefing in a native Devsist window.
 - Accept `POST /devspace/bootstrap` with a single-use origin-bound code, set an
   httpOnly SameSite=Strict session cookie, and redirect to the app.
-- Keep `bun run devspace:start` in the foreground when Dev Box spawns Devsist,
-  bind `PORT`, and start the Electron agent from that one command.
+- Run `bun run devspace:start` as one Bun process: HTTP, the Assistant, skills,
+  brain links, and the MCP bridge. Do not start Electron at idle.

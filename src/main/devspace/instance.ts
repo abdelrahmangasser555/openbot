@@ -37,7 +37,13 @@ export function processCommand(pid: number): string {
 export function processBelongsToDataDir(pid: number, paths: DevSpaceInstancePaths): boolean {
   if (!pidAlive(pid)) return false;
   const command = processCommand(pid);
-  return command.includes(paths.userData);
+  if (command.includes(paths.userData)) return true;
+  try {
+    const entries = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
+    return entries.includes(`OPENBOT_DEVSPACE_DATA=${paths.dataRoot}`);
+  } catch {
+    return false;
+  }
 }
 
 export function listProcessIds(): number[] {
@@ -61,10 +67,21 @@ export function readPidFile(path: string): number | null {
   }
 }
 
-export function runningDevSpacePid(paths: DevSpaceInstancePaths): number | null {
+function ancestorPids(pid = process.pid): Set<number> {
+  const ids = new Set<number>();
+  let current: number | null = pid;
+  while (current && current > 1 && !ids.has(current)) {
+    ids.add(current);
+    current = parentPid(current);
+  }
+  return ids;
+}
+
+export function runningDevSpacePid(paths: DevSpaceInstancePaths, selfPid = process.pid): number | null {
+  const ignore = ancestorPids(selfPid);
   const recorded = readPidFile(paths.pidFile);
-  if (recorded !== null && processBelongsToDataDir(recorded, paths)) return recorded;
-  return findDevSpacePids(paths)[0] ?? null;
+  if (recorded !== null && !ignore.has(recorded) && processBelongsToDataDir(recorded, paths)) return recorded;
+  return findDevSpacePids(paths).find((pid) => !ignore.has(pid)) ?? null;
 }
 
 export function statusIsFresh(

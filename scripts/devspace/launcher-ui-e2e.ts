@@ -6,6 +6,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
+import { readJsonText } from "../../src/main/devspace/json";
 
 const projectRoot = resolve(import.meta.dirname, "../..");
 const OUT = resolve(projectRoot, ".openbot-build/devspace-launcher-ui-e2e");
@@ -70,20 +71,21 @@ function rssMb(pid: number): number {
   }
 }
 
-function treeRssMb(rootPid: number): number {
+function treeSample(rootPid: number): { rssMb: number; commands: string[] } {
   try {
-    const stdout = execFileSync("ps", ["-eo", "pid,ppid,rss"], { encoding: "utf8" });
+    const stdout = execFileSync("ps", ["-eo", "pid,ppid,rss,cmd"], { encoding: "utf8" });
     const rows = stdout
       .split("\n")
       .slice(1)
       .flatMap((line) => {
         const parts = line.trim().split(/\s+/);
-        if (parts.length < 3) return [];
+        if (parts.length < 4) return [];
         const pid = Number(parts[0]);
         const ppid = Number(parts[1]);
         const rss = Number(parts[2]);
+        const cmd = parts.slice(3).join(" ");
         if (!Number.isFinite(pid) || !Number.isFinite(rss)) return [];
-        return [{ pid, ppid, rss }];
+        return [{ pid, ppid, rss, cmd }];
       });
     const owned = new Set([rootPid]);
     let grew = true;
@@ -95,12 +97,18 @@ function treeRssMb(rootPid: number): number {
         grew = true;
       }
     }
-    let total = 0;
-    for (const row of rows) if (owned.has(row.pid)) total += row.rss;
-    return total / 1024;
+    const ownedRows = rows.filter((row) => owned.has(row.pid));
+    return {
+      rssMb: ownedRows.reduce((sum, row) => sum + row.rss, 0) / 1024,
+      commands: ownedRows.map((row) => row.cmd),
+    };
   } catch {
-    return rssMb(rootPid);
+    return { rssMb: rssMb(rootPid), commands: [] };
   }
+}
+
+function isElectronCommand(command: string): boolean {
+  return /electron(?:-vite)?(?:\s|$|\/)/i.test(command) || command.includes("Electron");
 }
 
 async function waitHealth(origin: string, limitMs: number): Promise<number> {
@@ -197,13 +205,29 @@ const report: {
   passed: boolean;
   error: string;
   http: { origin: string; coldStartMs: number; idleRssMb: number; pid: number | null };
-  app: { origin: string; coldStartMs: number; idleRssMb: number; pid: number | null; readyLine: string };
+  app: {
+    origin: string;
+    coldStartMs: number;
+    idleRssMb: number;
+    pid: number | null;
+    readyLine: string;
+    electronCommands: string[];
+    agentCount: number;
+  };
   screenshots: string[];
 } = {
   passed: false,
   error: "",
   http: { origin: "", coldStartMs: 0, idleRssMb: 0, pid: null },
-  app: { origin: "", coldStartMs: 0, idleRssMb: 0, pid: null, readyLine: "" },
+  app: {
+    origin: "",
+    coldStartMs: 0,
+    idleRssMb: 0,
+    pid: null,
+    readyLine: "",
+    electronCommands: [],
+    agentCount: 0,
+  },
   screenshots: [],
 };
 
@@ -271,27 +295,47 @@ try {
     DEVSPACE_G3CODE_ENABLED: "0",
     PORT: appPort,
     HOST: "127.0.0.1",
-    DISPLAY: process.env.DISPLAY ?? ":1",
   };
   const appStarted = Date.now();
   const app = spawnLogged("bun", ["run", "devspace:start"], appEnv);
   children.push(app.child);
   const appOrigin = `http://127.0.0.1:${appPort}`;
   report.app.origin = appOrigin;
-  report.app.coldStartMs = await waitHealth(appOrigin, 90_000);
-  await delay(2_000);
+  try {
+    report.app.coldStartMs = await waitHealth(appOrigin, 15_000);
+  } catch (error) {
+    writeFileSync(join(OUT, "start.log"), `${app.log()}\n`);
+    throw new Error(`${error instanceof Error ? error.message : String(error)} log=${app.log()}`);
+  }
+  await delay(500);
   report.app.pid = app.child.pid ?? null;
-  report.app.idleRssMb = app.child.pid ? treeRssMb(app.child.pid) : 0;
+  const sample = app.child.pid ? treeSample(app.child.pid) : { rssMb: 0, commands: [] };
+  report.app.idleRssMb = sample.rssMb;
+  report.app.electronCommands = sample.commands.filter(isElectronCommand);
   report.app.readyLine =
     app
       .log()
       .split("\n")
       .find((line) => line.includes("devsist ready")) ?? "";
+  const statusPath = join(dataRoot, ".config", "OpenBot", "devspace-status-v1.json");
+  try {
+    const status = readJsonText(readFileSync(statusPath, "utf8"));
+    report.app.agentCount = typeof status?.agentCount === "number" ? status.agentCount : 0;
+  } catch {
+    report.app.agentCount = 0;
+  }
   writeFileSync(join(OUT, "start.log"), `${app.log()}\n`);
   writeFileSync(
     join(OUT, "app-timing.json"),
     `${JSON.stringify({ spawnToHealthMs: Date.now() - appStarted, ...report.app }, null, 2)}\n`,
   );
+  if (!report.app.readyLine.includes("runtime=bun")) throw new Error("devspace:start did not report runtime=bun.");
+  if (report.app.electronCommands.length > 0)
+    throw new Error(`devspace:start still has Electron: ${report.app.electronCommands.join(" | ")}`);
+  if (report.app.coldStartMs >= 3_000) throw new Error(`Cold start ${report.app.coldStartMs} ms is not under 3 s.`);
+  if (report.app.idleRssMb >= 300)
+    throw new Error(`Idle RSS ${report.app.idleRssMb.toFixed(1)} MB is not under 300 MB.`);
+  if (report.app.agentCount < 1) throw new Error("Headless agent count is 0.");
   app.child.kill("SIGTERM");
   report.passed = true;
 } catch (error) {

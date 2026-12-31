@@ -97,9 +97,7 @@ A second `start.ts` for the same data directory refuses and leaves `openbot.pid`
 unchanged. `stop.ts` kills a PID only when it belongs to this data directory, and
 falls back to the process whose `--user-data-dir` matches.
 
-Stop sends one `SIGTERM` to the main Devsist process. The preview launcher forwards
-signals, so signalling the whole process group would deliver a second signal and
-terminate Electron before cleanup. On a clean stop, Devsist atomically writes
+Stop sends one `SIGTERM` to the main Devsist process. On a clean stop, Devsist atomically writes
 `ready: false`, `running: false`, `pid: null`, and `updatedAt: null`, and records
 the shutdown time in `stoppedAt`. `nextRoutineDueAt` is preserved so the next
 wake-up can still be scheduled. If the process has already exited, `stop.ts`
@@ -142,10 +140,15 @@ browser window in web mode). The window loads the local Devsist origin. The
 address must not contain a token.
 
 The launcher spawn command is `bun run devspace:start` (`bun scripts/devspace/start.ts`).
-It stays in the foreground: it binds `PORT` (default 3198), writes `devsist ready
-port=… origin=…`, starts the Electron agent, and exits only on `SIGTERM`. Pass
-`PORT`, `DEVSPACE_TOKEN_FILE` (mode 0600), workspace, skills, brain, and MCP
-values from the Dev Box launcher.
+It stays in the foreground as one Bun process: it binds `PORT` (default 3198),
+writes `devsist ready port=… origin=… runtime=bun`, starts the headless
+Assistant, skills, brain links, and MCP bridge, and exits only on `SIGTERM`.
+It does not start Electron. Pass `PORT`, `DEVSPACE_TOKEN_FILE` (mode 0600),
+workspace, skills, brain, and MCP values from the Dev Box launcher.
+
+Electron in the overlay is the Chromium UI, renderer IPC, and in-process
+browser automation (`BrowserWindow`, `WebContents`, CDP). DevSpace mode does
+not load those at idle. Browser tooling starts only if a later task needs it.
 
 Hand-off is one of:
 
@@ -184,14 +187,16 @@ Playwright check: `bun scripts/devspace/launcher-ui-e2e.ts`. Screenshots are in
 
 Measured on this machine (`bun scripts/devspace/launcher-ui-e2e.ts`):
 
-| Sample | Result |
-| --- | --- |
-| HTTP `devspace:serve` cold start to `GET /health` 200 | 57 ms |
-| HTTP idle RSS | 41.3 MB |
-| `devspace:start` (HTTP parent + Electron) cold start to `GET /health` 200 | 215 ms |
-| `devspace:start` idle RSS (process tree) | 1773 MB |
+| Sample | Before (Electron child) | After (Bun only) |
+| --- | --- | --- |
+| HTTP `devspace:serve` cold start to `GET /health` 200 | 57–58 ms | 58 ms |
+| HTTP idle RSS | 41.3 MB | 41.3 MB |
+| `devspace:start` cold start to `GET /health` 200 | 215 ms | 107 ms |
+| `devspace:start` idle RSS (process tree) | 1773 MB | 63.4 MB |
 
-The Electron preview idle RSS remains in [Memory with one bot](#memory-with-one-bot).
+HTTP `devspace:serve` stays a Node launcher without the agent (about 40 MB).
+The Electron preview idle RSS in [Memory with one bot](#memory-with-one-bot)
+applies only if someone still starts the overlay desktop app.
 
 ## Local stand-ins
 
