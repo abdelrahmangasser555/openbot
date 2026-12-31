@@ -7,6 +7,7 @@ export {
   runningDevSpacePid,
   statusOwnerIsLive,
 } from "./instance";
+export { startDevSpaceLauncher, stopDevSpaceLauncher } from "./launcher";
 export { mergeDevSpaceProviderEnvironment } from "./provider-environment";
 export { applyDevSpaceSetup, prepareDevSpaceFirstStart } from "./setup";
 export { readVisibleAgentCount, startDevSpaceStatus } from "./status";

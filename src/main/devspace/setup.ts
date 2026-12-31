@@ -24,7 +24,9 @@ import {
   type DevSpaceConfig,
   readDevSpaceConfig,
 } from "./config";
+import { mapVirtualToHost } from "./confine";
 import { readJsonText } from "./json";
+import { ensureSkillAdapters, startDevSpaceLauncher } from "./launcher";
 import { loadDevSpaceMcpServers, toMcpServerConfig } from "./mcp";
 import { prepareDevSpacePersonalHome } from "./personal-home";
 import { assertDevSpaceRelease } from "./release";
@@ -66,6 +68,7 @@ export async function prepareDevSpaceFirstStart(setupFile: string): Promise<void
   assertDevSpaceRelease(config.expectedVersion);
   await installDevSpaceBranding();
   prepareDevSpacePersonalHome(config, dirname(setupFile));
+  await startDevSpaceLauncher({ config });
   const setup = await runCauseEffect(readSetupState(setupFile));
   if (setup.completed) return;
   await runCauseEffect(
@@ -145,13 +148,28 @@ export const applyDevSpaceSetup = Effect.fn("applyDevSpaceSetup")(function* ({
             return "";
           }
         });
-        const next = [
-          ...folders.filter((folder) => folder !== previous || folder === config.workspacesDir),
-          ...(folders.includes(config.workspacesDir) ? [] : [config.workspacesDir]),
-        ];
+        const extras = extraWorkspaceFolders(config);
+        const kept = folders.filter((folder) => folder !== previous || extras.includes(folder));
+        const next = [...kept, ...extras.filter((folder) => !kept.includes(folder))];
         if (next.length !== folders.length || next.some((folder, index) => folder !== folders[index])) {
           yield* service.updateAgent({ agentId: agent.id, additionalFolders: next });
         }
+        yield* Effect.tryPromise({
+          try: () =>
+            ensureSkillAdapters({
+              agentWorkspace: agent.workspacePath,
+              skillsDir: config.skillsDir,
+              brainDir: config.brainDir,
+              hostRoot: config.workspacesDir,
+            }),
+          catch: (cause) => new AgentLifecycleFailed({ operation: "link DevSpace skills", cause }),
+        }).pipe(
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              logger.warn("DevSpace could not link skills or brain folders.", toLogValue(error));
+            }),
+          ),
+        );
         yield* Effect.promise(() =>
           writeFile(statePath, `${JSON.stringify({ workspacesDir: config.workspacesDir }, null, 2)}\n`, {
             mode: 0o600,
@@ -217,11 +235,29 @@ export const applyDevSpaceSetup = Effect.fn("applyDevSpaceSetup")(function* ({
 const INSTRUCTIONS_START = "<!-- devspace:start -->";
 const INSTRUCTIONS_END = "<!-- devspace:end -->";
 
+export function extraWorkspaceFolders(config: DevSpaceConfig): string[] {
+  if (!config.workspacesDir) return [];
+  const folders = [config.workspacesDir];
+  if (config.skillsDir) folders.push(mapVirtualToHost(config.workspacesDir, config.skillsDir));
+  if (config.brainDir) folders.push(mapVirtualToHost(config.workspacesDir, config.brainDir));
+  return [...new Set(folders)];
+}
+
 export function devSpaceInstructions(config: DevSpaceConfig): string {
   const lines = [INSTRUCTIONS_START, "## DevSpace"];
   if (config.workspacesDir) {
     lines.push(
-      `The shared workspace folder is ${config.workspacesDir}. Read and edit files there directly for quick changes, using your file tools or the ${DEVSPACE_WORKSPACE_SERVER_NAME} MCP tools. Direct edits do not need G3 Code.`,
+      `The shared workspace folder is ${config.workspacesDir}. Read and edit files there directly for quick changes, using your file tools or the ${DEVSPACE_WORKSPACE_SERVER_NAME} MCP tools. Direct edits do not need G3 Code. Follow symbolic links. Do not copy skills or brain files.`,
+    );
+  }
+  if (config.skillsDir) {
+    lines.push(
+      `Installed skills live in ${config.skillsDir} as SKILL.md folders. Follow the .agents/skills and .claude/skills symbolic links. Do not copy them.`,
+    );
+  }
+  if (config.brainDir) {
+    lines.push(
+      `The user's personal brain is ${config.brainDir}, shown as [${config.userName || "username"}]/. Show the latest file in ${config.brainDir}/digests as the morning briefing, the first message of the day. Open Chat: brain-today for that briefing.`,
     );
   }
   if (config.g3) {
