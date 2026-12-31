@@ -6,6 +6,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { DEVSPACE_ASSISTANT_APP_NAME } from "../../src/main/devspace/brand";
 import { type DevSpaceConfig, readDevSpaceConfig } from "../../src/main/devspace/config";
 import { runningDevSpacePid } from "../../src/main/devspace/instance";
+import { startDevSpaceLauncher, stopDevSpaceLauncher } from "../../src/main/devspace/launcher";
 import { assertDevSpaceRelease } from "../../src/main/devspace/release";
 import { withoutElectronRuntimeFlags } from "../electron-spawn-env";
 import { packageCommand, resolvePackageBin } from "../package-bin";
@@ -81,16 +82,60 @@ const environment = {
   ...(config.executionMode === "local" ? { DEVSPACE_USER_HOME: process.env.DEVSPACE_USER_HOME || launchHome } : {}),
   ...claudePathEnvironment(),
 };
+
+function launchedByDevBox(env: NodeJS.ProcessEnv): boolean {
+  return (
+    env.DEVSPACE_APP_ID === "openbot" ||
+    env.DEVSPACE_LAUNCHER === "1" ||
+    Boolean(env.DEVSPACE_TOKEN_FILE?.trim()) ||
+    env.DEVSPACE_FOREGROUND === "1"
+  );
+}
+
+const foreground = launchedByDevBox(process.env);
+if (foreground) {
+  const launcherEnv: NodeJS.ProcessEnv = {
+    ...environment,
+    DEVSPACE_LAUNCHER: "1",
+    OPENBOT_DEVSPACE: "1",
+  };
+  const launcher = await startDevSpaceLauncher({ environment: launcherEnv });
+  if (!launcher) {
+    logger.error("Devsist launcher HTTP did not start. Set OPENBOT_DEVSPACE=1 and PORT.");
+    process.exit(1);
+  }
+  process.stdout.write(
+    `devsist ready port=${launcher.port} origin=${launcher.origin} tokenFile=${
+      launcherEnv.DEVSPACE_TOKEN_FILE ? "yes" : "no"
+    }\n`,
+  );
+}
+
 const child = spawn(command, args, {
   cwd: projectRoot,
-  env: environment,
-  detached: true,
+  env: foreground ? { ...environment, DEVSPACE_HTTP_PARENT: "1" } : environment,
+  detached: !foreground,
   stdio: ["ignore", logFd, logFd],
 });
 if (!child.pid) {
   logger.error(`${DEVSPACE_ASSISTANT_APP_NAME} did not start.`);
+  if (foreground) await stopDevSpaceLauncher();
   process.exit(1);
 }
 writeFileSync(paths.pidFile, `${child.pid}\n`);
-child.unref();
-process.stdout.write(`${child.pid}\n`);
+
+if (!foreground) {
+  child.unref();
+  process.stdout.write(`${child.pid}\n`);
+} else {
+  const shutdown = async (code = 0) => {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+    await stopDevSpaceLauncher();
+    process.exit(code);
+  };
+  process.on("SIGTERM", () => void shutdown(0));
+  process.on("SIGINT", () => void shutdown(0));
+  child.on("exit", (code, signal) => {
+    void stopDevSpaceLauncher().then(() => process.exit(code ?? (signal ? 1 : 0)));
+  });
+}
