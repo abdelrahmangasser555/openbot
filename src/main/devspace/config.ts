@@ -54,6 +54,12 @@ export interface DevSpaceConfig {
   statusPath: string;
   dataRoot: string;
   workspacesDir: string;
+  workspaceRoot: string;
+  skillsDir: string;
+  brainDir: string;
+  tokenFile: string;
+  userName: string;
+  apiUrl: string;
   userHome: string;
   g3: DevSpaceG3Config | null;
   localProvider: "claude" | "codex";
@@ -210,7 +216,8 @@ export function readDevSpaceConfig(input: NodeJS.ProcessEnv = process.env): DevS
 
   const tokenSetting = alias(environment, ["DEVSPACE_TOKEN", "OPENBOT_DEVSPACE_TOKEN"]);
   const token = secret(tokenSetting.value, tokenSetting.name);
-  if (!token && !local) throw new Error("OPENBOT_DEVSPACE_TOKEN is missing.");
+  const tokenFile = trimmed(environment.DEVSPACE_TOKEN_FILE);
+  if (!token && !local && !tokenFile) throw new Error("OPENBOT_DEVSPACE_TOKEN is missing.");
 
   let proxyBase = "";
   if (!local) {
@@ -222,7 +229,7 @@ export function readDevSpaceConfig(input: NodeJS.ProcessEnv = process.env): DevS
         : requireHttpUrl(proxy.value, proxy.name);
   }
 
-  const gateway = alias(environment, ["DEVSPACE_MCP_GATEWAY_URL", "OPENBOT_DEVSPACE_MCP_GATEWAY"]);
+  const gateway = alias(environment, ["DEVSPACE_MCP_GATEWAY_URL", "OPENBOT_DEVSPACE_MCP_GATEWAY", "MCP_GATEWAY_URL"]);
   const mcpGateway = gateway.value ? requireHttpUrl(gateway.value, gateway.name) : "";
   const mcpConfig = alias(environment, ["DEVSPACE_MCP_CONFIG", "OPENBOT_DEVSPACE_MCP_CONFIG"]);
 
@@ -235,6 +242,14 @@ export function readDevSpaceConfig(input: NodeJS.ProcessEnv = process.env): DevS
   if (workspaceRaw) workspacesDir = absoluteDirectory(workspaceRaw, "DEVSPACE_WORKSPACES_DIR");
   else if (local) workspacesDir = join(userHome, "DevSpace", "workspaces");
   else if (modeRaw || subscriptionRaw) workspacesDir = "/workspaces";
+
+  const workspaceRoot =
+    trimmed(environment.DEVSPACE_WORKSPACE_ROOT) || trimmed(environment.WORKSPACE_ROOT) || "/workspaces";
+  const skillsDir =
+    trimmed(environment.DEVSPACE_SKILLS_DIR) || (workspacesDir ? join(workspaceRoot, ".devspace", "skills") : "");
+  const brainDir =
+    trimmed(environment.DEVSPACE_BRAIN_DIR) || (workspacesDir ? join(workspaceRoot, ".devspace", "brain") : "");
+  const userName = trimmed(environment.DEVSPACE_USER_NAME);
 
   const apiRaw = trimmed(environment.DEVSPACE_API_URL);
   const apiUrl = apiRaw ? safeUrl(apiRaw, "DEVSPACE_API_URL") : "";
@@ -253,8 +268,8 @@ export function readDevSpaceConfig(input: NodeJS.ProcessEnv = process.env): DevS
 
   const dedicated = alias(environment, ["DEVSPACE_G3CODE_MCP_TOKEN", "DEVSPACE_MCP_TOKEN"]);
   const dedicatedToken = secret(dedicated.value, dedicated.name);
-  // A dedicated token is scoped to G3 Code. Only the remote DevSpace token is a fallback.
-  const g3Token = dedicatedToken || (!local ? token : "");
+  const lastingToken = token.startsWith("dsh_") ? "" : token;
+  const g3Token = dedicatedToken || (!local ? lastingToken : "");
 
   const wakeRaw = trimmed(environment.DEVSPACE_G3CODE_WAKE_URL);
   let wakeUrl = "";
@@ -271,7 +286,7 @@ export function readDevSpaceConfig(input: NodeJS.ProcessEnv = process.env): DevS
   let g3: DevSpaceG3Config | null = null;
   if (g3Url) {
     if (g3Token) g3 = { url: g3Url, token: g3Token, wakeUrl, wakeTimeoutMs };
-    else if (g3Raw || g3Enabled === "1" || !local)
+    else if (g3Raw || g3Enabled === "1" || (!local && lastingToken))
       throw new Error(
         local
           ? "DEVSPACE_G3CODE_MCP_TOKEN is missing for the local G3 Code sidecar."
@@ -298,6 +313,12 @@ export function readDevSpaceConfig(input: NodeJS.ProcessEnv = process.env): DevS
     statusPath: trimmed(environment.OPENBOT_DEVSPACE_STATUS_FILE),
     dataRoot,
     workspacesDir,
+    workspaceRoot,
+    skillsDir,
+    brainDir,
+    tokenFile,
+    userName,
+    apiUrl,
     userHome,
     g3,
     localProvider,
@@ -367,6 +388,7 @@ export function decodeDevSpaceMcpConfig(value: unknown): DevSpaceMcpServer[] {
 }
 
 export function gatewayMcpServer(url: string, token: string): DevSpaceMcpServer {
+  const lasting = token.startsWith("dsh_") ? "" : token;
   return {
     name: DEVSPACE_MCP_SERVER_NAME,
     transport: "http",
@@ -377,7 +399,7 @@ export function gatewayMcpServer(url: string, token: string): DevSpaceMcpServer 
     envPassthrough: [],
     workingDirectory: "",
     url,
-    headers: token ? [{ key: "Authorization", value: `Bearer ${token}` }] : [],
+    headers: lasting ? [{ key: "Authorization", value: `Bearer ${lasting}` }] : [],
     internal: true,
   };
 }
