@@ -1,14 +1,14 @@
-import { spawn } from "node:child_process";
-import { existsSync, openSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
 import { DEVSPACE_ASSISTANT_APP_NAME } from "../../src/main/devspace/brand";
 import { type DevSpaceConfig, readDevSpaceConfig } from "../../src/main/devspace/config";
+import { startDevSpaceHeadless } from "../../src/main/devspace/headless";
 import { runningDevSpacePid } from "../../src/main/devspace/instance";
+import { startDevSpaceLauncher, stopDevSpaceLauncher } from "../../src/main/devspace/launcher";
 import { assertDevSpaceRelease } from "../../src/main/devspace/release";
 import { withoutElectronRuntimeFlags } from "../electron-spawn-env";
-import { packageCommand, resolvePackageBin } from "../package-bin";
 import { ensureDevSpacePaths, resolveDevSpacePaths } from "./paths";
 
 const logger = createOpenBotLogger("devspace-start", (line) => process.stderr.write(`${line}\n`));
@@ -48,49 +48,54 @@ if (running !== null) {
   logger.error(`${DEVSPACE_ASSISTANT_APP_NAME} is already running for this data directory (pid ${running}).`);
   process.exit(1);
 }
-const logFd = openSync(paths.logFile, "a");
-const packaged = process.env.DEVSPACE_OPENBOT_EXECUTABLE?.trim() ?? "";
-if (packaged && !existsSync(packaged)) {
-  logger.error("DEVSPACE_OPENBOT_EXECUTABLE does not exist.");
-  process.exit(1);
-}
-const { command, args } = packaged
-  ? { command: resolve(packaged), args: [`--user-data-dir=${paths.userData}`] }
-  : packageCommand(resolvePackageBin(projectRoot, "electron-vite"), [
-      "preview",
-      "--",
-      `--user-data-dir=${paths.userData}`,
-    ]);
 const launchHome = process.env.HOME ?? homedir();
-const environment = {
+const environment: NodeJS.ProcessEnv = {
   ...withoutElectronRuntimeFlags(process.env),
   HOME: paths.home,
-  DISPLAY: process.env.DISPLAY ?? ":1",
-  XAUTHORITY: process.env.XAUTHORITY || join(launchHome, ".Xauthority"),
-  ...(packaged
-    ? {}
-    : {
-        OPENBOT_APP_VARIANT: "preview",
-        OPENBOT_DEV_REMOTE_DEBUGGING_PORT: process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT ?? "9334",
-        OPENBOT_DEV_REMOTE_ROLE: process.env.OPENBOT_DEV_REMOTE_ROLE ?? "host",
-        OPENBOT_AUTH_API_URL: process.env.OPENBOT_AUTH_API_URL ?? "http://127.0.0.1:3100",
-      }),
   OPENBOT_DEVSPACE: "1",
   OPENBOT_DEVSPACE_DATA: paths.dataRoot,
   OPENBOT_DEVSPACE_STATUS_FILE: paths.statusFile,
+  DEVSPACE_LAUNCHER: process.env.DEVSPACE_LAUNCHER || "1",
   ...(config.executionMode === "local" ? { DEVSPACE_USER_HOME: process.env.DEVSPACE_USER_HOME || launchHome } : {}),
   ...claudePathEnvironment(),
 };
-const child = spawn(command, args, {
-  cwd: projectRoot,
-  env: environment,
-  detached: true,
-  stdio: ["ignore", logFd, logFd],
-});
-if (!child.pid) {
-  logger.error(`${DEVSPACE_ASSISTANT_APP_NAME} did not start.`);
+for (const [name, value] of Object.entries(environment)) {
+  if (value === undefined) continue;
+  process.env[name] = value;
+}
+
+writeFileSync(paths.pidFile, `${process.pid}\n`);
+
+const launcher = await startDevSpaceLauncher({ environment, config });
+if (!launcher) {
+  logger.error("Devsist launcher HTTP did not start. Set OPENBOT_DEVSPACE=1 and PORT.");
+  rmSync(paths.pidFile, { force: true });
   process.exit(1);
 }
-writeFileSync(paths.pidFile, `${child.pid}\n`);
-child.unref();
-process.stdout.write(`${child.pid}\n`);
+
+const headless = await startDevSpaceHeadless({
+  config,
+  userDataPath: paths.userData,
+  home: paths.home,
+  environment,
+});
+if (!headless) {
+  logger.error("Devsist headless agent did not start.");
+  await stopDevSpaceLauncher();
+  rmSync(paths.pidFile, { force: true });
+  process.exit(1);
+}
+
+const ready = `devsist ready port=${launcher.port} origin=${launcher.origin} pid=${process.pid} runtime=bun tokenFile=${
+  environment.DEVSPACE_TOKEN_FILE ? "yes" : "no"
+} agent=${headless.agent.id}\n`;
+appendFileSync(paths.logFile, ready);
+process.stdout.write(ready);
+
+const shutdown = async (code = 0) => {
+  await headless.close();
+  await stopDevSpaceLauncher();
+  process.exit(code);
+};
+process.on("SIGTERM", () => void shutdown(0));
+process.on("SIGINT", () => void shutdown(0));

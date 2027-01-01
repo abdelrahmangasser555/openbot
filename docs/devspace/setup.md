@@ -97,9 +97,7 @@ A second `start.ts` for the same data directory refuses and leaves `openbot.pid`
 unchanged. `stop.ts` kills a PID only when it belongs to this data directory, and
 falls back to the process whose `--user-data-dir` matches.
 
-Stop sends one `SIGTERM` to the main Devsist process. The preview launcher forwards
-signals, so signalling the whole process group would deliver a second signal and
-terminate Electron before cleanup. On a clean stop, Devsist atomically writes
+Stop sends one `SIGTERM` to the main Devsist process. On a clean stop, Devsist atomically writes
 `ready: false`, `running: false`, `pid: null`, and `updatedAt: null`, and records
 the shutdown time in `stoppedAt`. `nextRoutineDueAt` is preserved so the next
 wake-up can still be scheduled. If the process has already exited, `stop.ts`
@@ -134,6 +132,71 @@ Unpackaged preview, development host sign-in, Electron processes only:
 | --- | --- | --- |
 | Idle, ready | 1799 MB | 1052 MB |
 | After one Claude turn | 2025 MB | 1225 MB |
+
+## Dev Box launcher HTTP
+
+OS Dev Box opens Devsist in its own native window (a Tauri `WebviewWindow`, or a
+browser window in web mode). The window loads the local Devsist origin. The
+address must not contain a token.
+
+The launcher spawn command is `bun run devspace:start` (`bun scripts/devspace/start.ts`).
+It stays in the foreground as one Bun process: it binds `PORT` (default 3198),
+writes `devsist ready port=… origin=… runtime=bun`, starts the headless
+Assistant, skills, brain links, and MCP bridge, and exits only on `SIGTERM`.
+It does not start Electron. Pass `PORT`, `DEVSPACE_TOKEN_FILE` (mode 0600),
+workspace, skills, brain, and MCP values from the Dev Box launcher.
+
+Electron in the overlay is the Chromium UI, renderer IPC, and in-process
+browser automation (`BrowserWindow`, `WebContents`, CDP). DevSpace mode does
+not load those at idle. Browser tooling starts only if a later task needs it.
+
+Hand-off is one of:
+
+- a one-time `dsh_` ticket in the `Authorization` header or in `DEVSPACE_TOKEN_FILE`
+  at process start
+- `POST /devspace/bootstrap` with JSON `{ "code": "dsh_…" }` or form `code=`. The
+  code is single-use, origin-bound, and valid for at most 60 seconds. The
+  response sets an `httpOnly` `SameSite=Lax` `DevsistSession` cookie and
+  redirects to `/`.
+
+The ticket must not appear in a query string. Devsist consumes it at DevSpace
+`POST /internal/launcher/handoff/consume`, then answers `GET /health` when it can
+serve. `POST /open` with `{ "kind": "chat", "chatId": "brain-today" }` opens the
+morning briefing. CSP `frame-ancestors` still lists only Dev Box origins from
+`DEVSPACE_FRAME_ANCESTORS`, `DEVELOPER_ORIGIN`, and `ADMIN_ORIGIN`. The native
+window does not need to be framed.
+
+HTTP-only window origin (no Electron):
+
+```sh
+export OPENBOT_DEVSPACE=1
+export DEVSPACE_LAUNCHER=1
+export DEVSPACE_APP_ID=openbot
+export DEVSPACE_TOKEN_FILE=/run/devspace/openbot.token
+export DEVSPACE_AI_PROXY_URL=https://proxy.example
+export DEVSPACE_WORKSPACES_DIR=/workspaces
+export DEVSPACE_SKILLS_DIR=/workspaces/.devspace/skills
+export DEVSPACE_BRAIN_DIR=/workspaces/.devspace/brain
+export MCP_GATEWAY_URL=http://127.0.0.1:3200/mcp
+export PORT=3198
+bun run devspace:serve
+```
+
+Playwright check: `bun scripts/devspace/launcher-ui-e2e.ts`. Screenshots are in
+[docs/devspace/screenshots/](screenshots/).
+
+Measured on this machine (`bun scripts/devspace/launcher-ui-e2e.ts`):
+
+| Sample | Before (Electron child) | After (Bun only) |
+| --- | --- | --- |
+| HTTP `devspace:serve` cold start to `GET /health` 200 | 57–58 ms | 58 ms |
+| HTTP idle RSS | 41.3 MB | 41.3 MB |
+| `devspace:start` cold start to `GET /health` 200 | 215 ms | 107 ms |
+| `devspace:start` idle RSS (process tree) | 1773 MB | 63.4 MB |
+
+HTTP `devspace:serve` stays a Node launcher without the agent (about 40 MB).
+The Electron preview idle RSS in [Memory with one bot](#memory-with-one-bot)
+applies only if someone still starts the overlay desktop app.
 
 ## Local stand-ins
 

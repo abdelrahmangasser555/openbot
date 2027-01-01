@@ -350,6 +350,7 @@ import {
   prepareDevSpaceFirstStart,
   readVisibleAgentCount,
   startDevSpaceStatus,
+  stopDevSpaceLauncher,
 } from "./devspace";
 import { DOWNLOAD_URL } from "./download-url";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
@@ -6218,7 +6219,10 @@ export async function createApplicationServices({
       nextRoutineDueAt: () => service.nextRoutineDueAt(),
       onError: (error) => logger.warn("DevSpace could not write the status file.", toLogValue(error)),
     });
-    teardown.push(TEARDOWN_ORDER.devSpaceStatus, "the DevSpace status file", stopDevSpaceStatus);
+    teardown.push(TEARDOWN_ORDER.devSpaceStatus, "the DevSpace status file", async () => {
+      stopDevSpaceStatus();
+      await stopDevSpaceLauncher();
+    });
   }
   if (hostedServer) {
     const hostedServerStartRetry = new HostedServerStartRetry({

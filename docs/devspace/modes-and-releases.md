@@ -1,8 +1,10 @@
 # DevSpace execution modes, G3 Code, and releases
 
 These settings apply only when \`OPENBOT_DEVSPACE=1\`. The launcher
-\`bun scripts/devspace/start.ts\` sets that flag. OS Dev Box opens Devsist in its own
-managed window.
+\`bun run devspace:start\` (\`bun scripts/devspace/start.ts\`) sets that flag. OS
+Dev Box opens Devsist in its own native window. The window loads the local
+origin with no token in the address. Use \`POST /devspace/bootstrap\` for the
+one-time code and session cookie.
 
 ## Pooled subscription on a remote pod
 
@@ -53,8 +55,17 @@ Give both Devsist and the local G3 Code sidecar the same
 | \`DEVSPACE_SUBSCRIPTION_MODE\` | Compatible with G3 Code: \`pooled\` means \`remote\`, \`personal\` means \`local\`. Conflicting mode settings stop startup. |
 | \`DEVSPACE_TOKEN\` | Scoped DevSpace user token. Required in remote mode. |
 | \`DEVSPACE_AI_PROXY_URL\` | DevSpace AI proxy base URL. Required in remote mode; ignored in local mode. |
-| \`DEVSPACE_MCP_GATEWAY_URL\` | Optional DevSpace MCP gateway URL. |
+| \`DEVSPACE_MCP_GATEWAY_URL\` | Optional DevSpace MCP gateway URL. \`MCP_GATEWAY_URL\` is an alias. |
 | \`DEVSPACE_MCP_CONFIG\` | Optional generated MCP configuration file. Accepts \`http\` and \`streamable-http\`, with headers as an object or a list. The DevSpace bearer token placeholder is resolved only for trusted servers. |
+| \`DEVSPACE_WORKSPACE_ROOT\` | Virtual workspace root. Defaults to \`/workspaces\`. \`WORKSPACE_ROOT\` is an alias. |
+| \`DEVSPACE_SKILLS_DIR\` | Canonical skills folder. Defaults to \`/workspaces/.devspace/skills\`. Follows symbolic links. Does not copy files. |
+| \`DEVSPACE_BRAIN_DIR\` | Canonical brain folder. Defaults to \`/workspaces/.devspace/brain\`. |
+| \`DEVSPACE_TOKEN_FILE\` | Path to a mode \`0600\` file with a one-time \`dsh_\` hand-off ticket. Never a query string. |
+| \`DEVSPACE_FRAME_ANCESTORS\` | Space-separated Dev Box origins for CSP \`frame-ancestors\`. |
+| \`DEVSPACE_USER_NAME\` | Display name for the morning briefing folder label \`[username]/\`. |
+| \`PORT\` | Launcher HTTP port when \`DEVSPACE_APP_ID=openbot\`. Defaults to 3198. \`HOST\` defaults to \`127.0.0.1\`. |
+| \`DEVSPACE_LAUNCHER\` | Set to \`1\` so \`devspace:start\` binds \`PORT\` and stays in the foreground as a Bun process. |
+| \`DEVSPACE_HANDOFF_URL\` | Optional full URL for \`POST\` consume. Defaults to \`{DEVSPACE_API_URL}/internal/launcher/handoff/consume\`. |
 | \`DEVSPACE_WORKSPACES_DIR\` | Absolute shared folder. Defaults to \`/workspaces\` in explicit remote mode and \`DEVSPACE_USER_HOME/DevSpace/workspaces\` in local mode. |
 | \`DEVSPACE_USER_HOME\` | The user's original home in local mode. Set automatically by the launcher. |
 | \`DEVSPACE_API_URL\` | Optional DevSpace API base URL used to derive remote G3 Code endpoints. |
@@ -67,7 +78,7 @@ Give both Devsist and the local G3 Code sidecar the same
 | \`DEVSPACE_LOCAL_PROVIDER\` | Initial local Assistant provider: \`claude\` (default) or \`codex\`. |
 | \`DEVSPACE_LOCAL_MODEL\` | Initial local Assistant model. Required for Codex. |
 | \`DEVSPACE_OPENBOT_CONFIG\` | Optional JSON file with non-secret settings. Environment variables override it. |
-| \`DEVSPACE_OPENBOT_EXECUTABLE\` | Packaged Devsist executable for the launcher. Without it, the launcher uses the preview build. |
+| \`DEVSPACE_OPENBOT_EXECUTABLE\` | Ignored. \`devspace:start\` is a Bun process and does not start Electron. |
 | \`DEVSPACE_EXPECTED_VERSION\` | Exact Devsist release expected by OS Dev Box. Startup fails if the build differs. |
 
 The earlier names \`OPENBOT_DEVSPACE_TOKEN\`, \`OPENBOT_DEVSPACE_PROXY_BASE\`,
@@ -127,8 +138,9 @@ bun scripts/devspace/status.ts --json
 bun scripts/devspace/stop.ts
 \`\`\`
 
-The launcher prints the process id and returns. Poll health until \`healthy\` is
-true. \`status.ts --json\` exits with 0 only when the process is alive, ready, has a
+\`bun run devspace:start\` is one Bun process. It does not start Electron. It
+prints \`devsist ready port=… origin=… runtime=bun\` and answers
+\`GET {origin}/health\`. Poll that URL until it returns 200. \`status.ts --json\` exits with 0 only when the process is alive, ready, has a
 heartbeat no older than 10 seconds, and matches \`DEVSPACE_EXPECTED_VERSION\` if
 set. The status file contains \`appId\`, \`displayName\`, \`brandSlug\`, \`version\`, \`contractVersion\`,
 \`executionMode\`, \`subscription\`, \`subscriptionLocked\`, \`workspacesDir\`, and

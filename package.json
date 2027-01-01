@@ -222,6 +222,8 @@
     "perf:joined-stream": "bun scripts/joined-stream-perf-e2e.ts",
     "perf:long-transcript": "bun scripts/long-transcript-perf-e2e.ts",
     "preview": "bun scripts/preview.ts",
+    "devspace:start": "bun scripts/devspace/start.ts",
+    "devspace:serve": "bun scripts/devspace/serve.ts",
     "storybook": "bun scripts/dev-storybook.ts",
     "storybook:static": "bun scripts/dev-storybook.ts --static",
     "storybook:shot": "bun scripts/storybook-shot.ts",

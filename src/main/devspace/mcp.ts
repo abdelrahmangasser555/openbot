@@ -43,9 +43,9 @@ function resolvePlaceholders(
   const trusted = server.transport === "http" && (server.internal || (origin !== null && owned.includes(origin)));
   const headers = server.headers.flatMap((header) => {
     if (header.key.toLowerCase() !== "authorization" || !TOKEN_PLACEHOLDERS.has(header.value)) return [header];
-    if (!trusted || !config.token)
-      throw new Error(`MCP server ${server.name} cannot use the DevSpace token placeholder.`);
-    return [{ key: header.key, value: `Bearer ${config.token}` }];
+    const lasting = config.token.startsWith("dsh_") ? "" : config.token;
+    if (!trusted || !lasting) throw new Error(`MCP server ${server.name} cannot use the DevSpace token placeholder.`);
+    return [{ key: header.key, value: `Bearer ${lasting}` }];
   });
   return { ...server, headers };
 }
@@ -58,7 +58,11 @@ export async function loadDevSpaceMcpServers(config: DevSpaceConfig): Promise<De
     loaded.push(
       ...decodeDevSpaceMcpConfig(parsed).map((server) => {
         requireMcpHttpUrl(server);
-        return resolvePlaceholders(withDevSpaceToken(server, config.token, owned), config, owned);
+        return resolvePlaceholders(
+          withDevSpaceToken(server, config.token.startsWith("dsh_") ? "" : config.token, owned),
+          config,
+          owned,
+        );
       }),
     );
   }
