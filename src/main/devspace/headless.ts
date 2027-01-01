@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isString } from "@openbot/contracts/runtime-values";
+import { fetchOpenBotMcpConfig } from "./app-mcp-config";
 import { replaceDevSpaceBridge } from "./bridge";
 import {
   DEVSPACE_BOT_NAME,
@@ -88,9 +89,16 @@ export async function startDevSpaceHeadless(options: {
     ? await listDevSpaceSkills(config.workspacesDir, config.skillsDir, environment)
     : [];
   const loaded = await loadDevSpaceMcpServers(config);
+  const appMcp = await fetchOpenBotMcpConfig({ config, environment });
+  const gatewayServers = appMcp?.servers ?? [];
   const bridge = await replaceDevSpaceBridge(config);
+  const takenNames = new Set([
+    ...gatewayServers.map((item) => item.name.toLowerCase()),
+    ...bridge.map((item) => item.name.toLowerCase()),
+  ]);
   const mcpServers = [
-    ...loaded.filter((server) => !bridge.some((item) => item.name.toLowerCase() === server.name.toLowerCase())),
+    ...loaded.filter((server) => !takenNames.has(server.name.toLowerCase())),
+    ...gatewayServers,
     ...bridge,
   ];
   await writeFile(

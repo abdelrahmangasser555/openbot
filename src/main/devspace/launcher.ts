@@ -1,6 +1,7 @@
-import { lstat, mkdir, symlink } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { lstat, mkdir, readFile, symlink } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { dirname, join } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { registerSecretValue } from "@openbot/logging";
 import {
@@ -25,6 +26,7 @@ import {
   readProcessHandoffTicket,
   ticketFromRequest,
 } from "./handoff";
+import type { DevSpaceHeadlessIpc } from "./headless-ipc";
 import { readJsonText } from "./json";
 import { isDevSpaceHandoffTicket, redactDevSpaceSecrets } from "./redact";
 import { listDevSpaceSkills } from "./skills-dir";
@@ -32,6 +34,42 @@ import { listDevSpaceSkills } from "./skills-dir";
 const DEFAULT_PORT = 3198;
 const DEFAULT_HOST = "127.0.0.1";
 const MAX_BODY = 16_384;
+const MAX_IPC_BODY = 8_388_608;
+
+export type DevSpaceReadinessStage = "starting" | "signing_in" | "ready";
+
+const MIME_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".wasm": "application/wasm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+};
+
+function resolveRendererDir(environment: NodeJS.ProcessEnv): string | null {
+  const explicit = environment.OPENBOT_DEVSPACE_RENDERER_DIR?.trim();
+  if (explicit && existsSync(join(explicit, "index.html"))) return resolve(explicit);
+  const candidates = [
+    resolve(process.cwd(), "out/renderer"),
+    resolve(dirname(process.argv[1] || process.cwd()), "../../out/renderer"),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(join(dir, "index.html"))) return dir;
+  }
+  return null;
+}
 const DEFAULT_ANCESTORS = [
   "http://127.0.0.1:1421",
   "http://localhost:1421",
@@ -50,6 +88,9 @@ export interface DevSpaceLauncher {
   host: string;
   close: () => Promise<void>;
   ready: () => boolean;
+  stage: () => DevSpaceReadinessStage;
+  broadcast: (channel: string, args: unknown[]) => void;
+  setIpc: (ipc: DevSpaceHeadlessIpc | null) => void;
   session: () => DevSpaceHandoffSession | null;
   lastOpen: () => DevSpaceOpenRequest | null;
   briefing: () => DevSpaceBriefing | null;
@@ -62,6 +103,7 @@ export interface DevSpaceLauncherOptions {
   consume?: (ticket: string) => Promise<DevSpaceHandoffSession>;
   log?: (line: string) => void;
   now?: () => number;
+  ipc?: DevSpaceHeadlessIpc | null;
 }
 
 let running: DevSpaceLauncher | null = null;
@@ -143,13 +185,13 @@ function urlOf(request: IncomingMessage, origin: string): URL {
   return new URL(request.url ?? "/", origin);
 }
 
-async function readBody(request: IncomingMessage): Promise<string> {
+async function readBody(request: IncomingMessage, maxBytes = MAX_BODY): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > MAX_BODY) throw new Error("Request body is too large.");
+    if (size > maxBytes) throw new Error("Request body is too large.");
     chunks.push(buffer);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -318,6 +360,26 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
   let lastOpen: DevSpaceOpenRequest | null = null;
   let briefing: DevSpaceBriefing | null = null;
   let serving = false;
+  let stage: DevSpaceReadinessStage = "starting";
+  let ipc: DevSpaceHeadlessIpc | null = options.ipc ?? null;
+  const rendererDir = resolveRendererDir(environment);
+  const sseClients = new Set<ServerResponse>();
+  const broadcast = (channel: string, args: unknown[]) => {
+    if (sseClients.size === 0) return;
+    let frame: string;
+    try {
+      frame = `data: ${JSON.stringify({ channel, args })}\n\n`;
+    } catch {
+      return;
+    }
+    for (const client of [...sseClients]) {
+      try {
+        client.write(frame);
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  };
   const bootstrap = new DevSpaceBootstrapStore(options.now);
   const hostRoot = hostWorkspaceRoot(config.workspacesDir || virtualWorkspaceRoot(environment), environment);
 
@@ -362,12 +424,144 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
           throw error;
         }
       }
+      if (request.method === "GET" && url.pathname === "/devspace/readiness") {
+        send(response, 200, { ok: serving, ready: serving, stage, appId: "openbot" }, environment);
+        return;
+      }
       if (request.method === "GET" && url.pathname === "/health") {
         if (!serving) {
-          send(response, 503, { ok: false, ready: false, error: "unready", code: "unready" }, environment);
+          send(response, 503, { ok: false, ready: false, stage, error: "unready", code: "unready" }, environment);
           return;
         }
-        send(response, 200, { ok: true, ready: true, appId: "openbot" }, environment);
+        send(response, 200, { ok: true, ready: true, stage, appId: "openbot" }, environment);
+        return;
+      }
+      if (request.method === "POST" && url.pathname === "/mcp") {
+        if (!serving) {
+          send(response, 503, { error: "unready", code: "unready" }, environment);
+          return;
+        }
+        const rawMcp = await readBody(request, MAX_IPC_BODY);
+        const rpc = readJsonText(rawMcp);
+        if (rpc?.jsonrpc !== "2.0" || !isString(rpc.method)) {
+          send(
+            response,
+            400,
+            { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request." } },
+            environment,
+          );
+          return;
+        }
+        const rpcId = rpc.id ?? null;
+        if (rpc.method === "notifications/initialized") {
+          response.writeHead(202).end();
+          return;
+        }
+        if (rpc.method === "initialize") {
+          send(
+            response,
+            200,
+            {
+              jsonrpc: "2.0",
+              id: rpcId,
+              result: {
+                protocolVersion: "2025-03-26",
+                capabilities: { tools: {} },
+                serverInfo: { name: "devsist", version: "0.96.5-devspace" },
+              },
+            },
+            environment,
+          );
+          return;
+        }
+        if (rpc.method === "ping") {
+          send(response, 200, { jsonrpc: "2.0", id: rpcId, result: {} }, environment);
+          return;
+        }
+        if (rpc.method === "tools/list") {
+          send(
+            response,
+            200,
+            {
+              jsonrpc: "2.0",
+              id: rpcId,
+              result: {
+                tools: [
+                  {
+                    name: "list_chats",
+                    description: "List Devsist assistant chats for this user.",
+                    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+                  },
+                  {
+                    name: "send_chat_message",
+                    description: "Send a message into a Devsist assistant chat.",
+                    inputSchema: {
+                      type: "object",
+                      properties: {
+                        agentId: { type: "string" },
+                        text: { type: "string", minLength: 1 },
+                      },
+                      required: ["text"],
+                      additionalProperties: false,
+                    },
+                  },
+                ],
+              },
+            },
+            environment,
+          );
+          return;
+        }
+        if (rpc.method === "tools/call" && isDynamicRecord(rpc.params) && isString(rpc.params.name)) {
+          const toolName = rpc.params.name;
+          const args = isDynamicRecord(rpc.params.arguments) ? rpc.params.arguments : {};
+          if (!ipc) {
+            send(
+              response,
+              200,
+              {
+                jsonrpc: "2.0",
+                id: rpcId,
+                result: { isError: true, content: [{ type: "text", text: "Devsist IPC not attached." }] },
+              },
+              environment,
+            );
+            return;
+          }
+          if (toolName === "list_chats") {
+            const list = await ipc.invoke("agent:list", {});
+            send(
+              response,
+              200,
+              { jsonrpc: "2.0", id: rpcId, result: { content: [{ type: "text", text: JSON.stringify(list) }] } },
+              environment,
+            );
+            return;
+          }
+          if (toolName === "send_chat_message" && isString(args.text)) {
+            const receipt = await ipc.invoke("agent:send-message", { agentId: args.agentId, text: args.text });
+            send(
+              response,
+              200,
+              { jsonrpc: "2.0", id: rpcId, result: { content: [{ type: "text", text: JSON.stringify(receipt) }] } },
+              environment,
+            );
+            return;
+          }
+          send(
+            response,
+            200,
+            { jsonrpc: "2.0", id: rpcId, error: { code: -32601, message: `Unknown tool: ${toolName}` } },
+            environment,
+          );
+          return;
+        }
+        send(
+          response,
+          200,
+          { jsonrpc: "2.0", id: rpcId, error: { code: -32601, message: `Unknown method: ${rpc.method}` } },
+          environment,
+        );
         return;
       }
       if (request.method === "GET" && url.pathname === "/open") {
@@ -450,6 +644,110 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
         }
         return;
       }
+      const cookieHeaderAuth = Array.isArray(request.headers.cookie)
+        ? request.headers.cookie[0]
+        : request.headers.cookie;
+      const authedCookie = bootstrap.sessionForCookie(parseSessionCookie(cookieHeaderAuth));
+      const isAuthed = !session || Boolean(authedCookie) || Boolean(headerTicket);
+
+      if (request.method === "GET" && url.pathname === "/devspace/state") {
+        if (!serving) {
+          send(response, 503, { error: "unready", code: "unready" }, environment);
+          return;
+        }
+        if (!isAuthed) {
+          send(response, 401, { error: "unauthorized" }, environment);
+          return;
+        }
+        const userName = session?.userName || environment.DEVSPACE_USER_NAME?.trim() || config.userName || "user";
+        send(response, 200, { ready: serving, stage, userName, briefing, lastOpen }, environment);
+        return;
+      }
+
+      if (request.method === "POST" && url.pathname === "/devspace/ipc/invoke") {
+        if (!serving || !ipc) {
+          send(response, 503, { ok: false, error: "IPC not ready" }, environment);
+          return;
+        }
+        if (!isAuthed) {
+          send(response, 401, { ok: false, error: "unauthorized" }, environment);
+          return;
+        }
+        const rawBody = await readBody(request, MAX_IPC_BODY);
+        const parsed = readJsonText(rawBody);
+        const channel = parsed && isString(parsed.channel) ? parsed.channel : "";
+        if (!channel) {
+          send(response, 400, { ok: false, error: "channel is required" }, environment);
+          return;
+        }
+        try {
+          const result = await ipc.invoke(channel, parsed?.payload);
+          send(response, 200, { ok: true, result: result === undefined ? null : result }, environment);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          const name = error instanceof Error ? error.name : "Error";
+          send(response, 200, { ok: false, error: redactDevSpaceSecrets(message), name }, environment);
+        }
+        return;
+      }
+
+      if (request.method === "GET" && url.pathname === "/devspace/ipc/events") {
+        if (!serving) {
+          send(response, 503, { error: "unready" }, environment);
+          return;
+        }
+        if (!isAuthed) {
+          send(response, 401, { error: "unauthorized" }, environment);
+          return;
+        }
+        response.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache, no-transform",
+          connection: "keep-alive",
+        });
+        response.write(": connected\n\n");
+        sseClients.add(response);
+        request.on("close", () => {
+          sseClients.delete(response);
+        });
+        return;
+      }
+
+      if (request.method === "GET" && url.pathname === "/devspace/preload.js" && rendererDir) {
+        const preloadPath = join(rendererDir, "devspace-preload.js");
+        if (existsSync(preloadPath)) {
+          const body = await readFile(preloadPath);
+          response.writeHead(200, {
+            "content-type": "application/javascript; charset=utf-8",
+            "cache-control": "no-store",
+          });
+          response.end(body);
+          return;
+        }
+      }
+
+      if (
+        request.method === "GET" &&
+        rendererDir &&
+        ipc &&
+        url.pathname !== "/" &&
+        url.pathname !== "/embed" &&
+        !url.pathname.startsWith("/devspace/")
+      ) {
+        const rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+        const candidate = resolve(rendererDir, rel);
+        if (candidate.startsWith(`${rendererDir}/`) && existsSync(candidate)) {
+          const mime = MIME_TYPES[extname(candidate).toLowerCase()] ?? "application/octet-stream";
+          const body = await readFile(candidate);
+          response.writeHead(200, {
+            "content-type": mime,
+            "cache-control": rel.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-store",
+          });
+          response.end(body);
+          return;
+        }
+      }
+
       if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/embed")) {
         if (!serving) {
           send(response, 503, { error: "unready", code: "unready" }, environment);
@@ -463,6 +761,25 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
         }
         const userName = session?.userName || environment.DEVSPACE_USER_NAME?.trim() || config.userName || "user";
         const needsBootstrap = Boolean(session) && !cookieSession && !issuedCookie;
+        if (!needsBootstrap && rendererDir && ipc) {
+          const indexPath = join(rendererDir, "index.html");
+          let html = await readFile(indexPath, "utf8");
+          html = html.replace(/<title>[^<]*<\/title>/i, "<title>Devsist — DevSpace</title>");
+          const preloadTag = '<script src="/devspace/preload.js"></script>';
+          html = html.includes("</head>") ? html.replace("</head>", `${preloadTag}</head>`) : `${preloadTag}${html}`;
+          const ancestors = frameAncestors(environment).join(" ");
+          const headers: Record<string, string> = {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-store",
+            "content-security-policy": `default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data: blob:; connect-src 'self' ws: wss: http://127.0.0.1:* http://localhost:* https:; frame-ancestors ${ancestors}`,
+            "x-content-type-options": "nosniff",
+            "referrer-policy": "no-referrer",
+          };
+          if (issuedCookie) headers["set-cookie"] = issuedCookie;
+          response.writeHead(200, headers);
+          response.end(html);
+          return;
+        }
         sendHtml(
           response,
           appHtml({
@@ -494,12 +811,25 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
     port: boundPort,
     host,
     ready: () => serving,
+    stage: () => stage,
+    broadcast,
+    setIpc: (next) => {
+      ipc = next;
+    },
     session: () => session,
     lastOpen: () => lastOpen,
     briefing: () => briefing,
     logs: () => [...logs],
     close: () =>
       new Promise((resolve, reject) => {
+        for (const client of sseClients) {
+          try {
+            client.end();
+          } catch {
+            // ignore
+          }
+        }
+        sseClients.clear();
         server.close((error) => {
           if (running === launcher) running = null;
           if (error) reject(error);
@@ -510,8 +840,10 @@ export async function startDevSpaceLauncher(options: DevSpaceLauncherOptions = {
   running = launcher;
 
   try {
+    stage = "signing_in";
     const ticket = await readProcessHandoffTicket(environment);
     if (ticket) session = await consume(ticket, origin);
+    stage = "ready";
     serving = true;
   } catch (error) {
     serving = false;
